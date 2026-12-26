@@ -16,6 +16,10 @@ permissions:
 env:
   SEED_URL: https://github.com/rafael-fj/mtf-recompiled/releases/download/v1.0.2/MTF-Recomp-v1.0.2-Windows-x64.zip
   SEED_SHA256: c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f
+  # The full llvm-mingw for compiling the runtime here: the seed's llvm/ is trimmed for the players' build of the game
+  # and has no C++ headers (tools/make_release.py takes toolchain/llvm-mingw-* first)
+  LLVM_URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20261104/llvm-mingw-20261104-ucrt-x86_64.zip
+  LLVM_SHA256: 552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f
 
 jobs:
   windows:
@@ -61,6 +65,11 @@ jobs:
             build/release-bundle/deps/lib/libmtfrt.a, build/release-bundle/deps/lib/libmtf-recomp.dll.a,
             build/release-bundle/deps/lib/mtf.rc.obj
           Remove-Item -Recurse -Force build/seed
+          Invoke-WebRequest -Uri $env:LLVM_URL -OutFile build/llvm.zip
+          $sha = (Get-FileHash build/llvm.zip -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne $env:LLVM_SHA256) { throw "llvm-mingw zip sha256 $sha, expected $env:LLVM_SHA256" }
+          Expand-Archive -Path build/llvm.zip -DestinationPath toolchain -Force
+          Remove-Item -Force build/llvm.zip
 
       - name: Runtime and zip
         shell: pwsh
