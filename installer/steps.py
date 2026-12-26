@@ -87,6 +87,35 @@ def file_sha256(path):
     return h.hexdigest()
 
 
+def tree_sha256(root, rels):
+    """One hash over the files at rels under root (a folder: every file below it, by relative path), for a step's key:
+    what its output depends on, not the release's version. Each test build has its own version (the CI writes
+    0.1.0-test.<commit> into VERSION); with that version in the keys every update lifted and built the game again, ten
+    minutes, for a change of the runtime alone (the maintainer, 26/12/2026: avoid installing everything again)."""
+    h = hashlib.sha256()
+    for rel in rels:
+        base = root / rel
+        files = sorted(p for p in base.rglob('*') if p.is_file() and '__pycache__' not in p.parts) if base.is_dir() \
+            else [base] if base.is_file() else []
+        for f in files:
+            h.update(f.relative_to(root).as_posix().encode() + b'\0' + file_sha256(f).encode() + b'\0')
+    return h.hexdigest()
+
+
+def lifter_hash(lay):
+    """The recompiler and the game's patches: what the lifted C depends on beside the game's code."""
+    return tree_sha256(lay.root, ['recomp', f'profiles/{TITLE}/patches.txt', f'profiles/{TITLE}/profile.json'])
+
+
+def game_build_hash(lay):
+    """What mtf-game.dll depends on beside the lifted C: the runtime headers the lifted C and the glue include (the
+    functions it calls in mtf-recomp.exe, bound by name, and MTF_GAME_ABI_VERSION) and the build's rules (this file).
+    Not the runtime itself: a new mtf-recomp.exe with the same headers loads the same mtf-game.dll."""
+    rt = ['runtime/cpu.h', 'runtime/simd.h', 'runtime/simd_fp.h', 'runtime/dispatch.h', 'runtime/host.h',
+          'runtime/game_abi.h', 'installer/steps.py']
+    return tree_sha256(lay.root, rt)
+
+
 def has_c_files(folder):
     return folder.is_dir() and next(folder.rglob('*.c'), None) is not None
 
@@ -585,7 +614,7 @@ class Lift(Step):
     readers = ('capture', 'build')
 
     def key(self, ctx):
-        return fingerprint('lift-1', ctx.keys['extract'], ctx.layout.release)
+        return fingerprint('lift-2', ctx.keys['extract'], lifter_hash(ctx.layout))
 
     def current(self, ctx, record):
         return has_c_files(gen(ctx, 'main')) and has_c_files(gen(ctx, 'sdk'))
@@ -632,7 +661,7 @@ class LiftNro(Step):
     readers = ('build',)
 
     def key(self, ctx):
-        return fingerprint('lift-nro-1', ctx.keys['capture'], ctx.layout.release)
+        return fingerprint('lift-nro-2', ctx.keys['capture'], lifter_hash(ctx.layout))
 
     def current(self, ctx, record):
         return has_c_files(gen(ctx, 'nro'))
@@ -684,7 +713,7 @@ class Build(Step):
     id = 'build'
 
     def key(self, ctx):
-        return fingerprint('build-1', ctx.keys['lift'], ctx.keys['lift-nro'], ctx.layout.release, cpu_level())
+        return fingerprint('build-2', ctx.keys['lift'], ctx.keys['lift-nro'], game_build_hash(ctx.layout), cpu_level())
 
     def current(self, ctx, record):
         return (ctx.dest / EXE).is_file()

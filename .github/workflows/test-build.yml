@@ -81,7 +81,7 @@ jobs:
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --target (git rev-parse HEAD) --prerelease --latest=false `
-              --title "Test build $sha" --notes "Test build of $(git rev-parse HEAD). Not a release."
+              --title "Test build $sha" --notes "Test build $sha: $(git log -1 --format=%s). Not a release."
           }
           gh release upload $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --clobber
 

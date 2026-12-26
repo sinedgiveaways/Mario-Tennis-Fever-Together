@@ -6,7 +6,9 @@
 // Its own window and SDL_Renderer (Dear ImGui's SDL3 and SDL_Renderer back ends), not the game's Vulkan device: nothing
 // of the game runs yet. The look is the start screen's of MKW Together and Orbitals Together (launcher_look.h, shared
 // through sinedgiveaways/bibliotheque-commune), and the setup's child process is their shared launcher_setup.cpp over
-// tools/prepare/prepare.py. The page layout, the Play button, the menu rows and the step list follow Orbitals Together's
+// tools/prepare/prepare.py. The update (launcher_update.h, tools/prepare/update.py, Orbitals Together's) offers the
+// maintainer's test builds at start with the key saved on the Game files page; once installed the program starts again
+// and sets up again what changed only (prepare.py without --source). The page layout, the Play button, the menu rows and the step list follow Orbitals Together's
 // runtime/ui/launcher/launcher.cpp (sinedgiveaways/Orbitals-Together @ 7bd0cf1, the maintainer's code), itself after
 // SavageWindRecomp's runtime/ui/launcher.mm (https://github.com/Revivedx/SavageWindRecomp @ 5173d27, MIT).
 //
@@ -24,6 +26,7 @@
 #include "ui/launcher/launcher.h"
 #include "ui/launcher/launcher_look.h"
 #include "ui/launcher/launcher_setup.h"
+#include "ui/launcher/launcher_update.h"
 
 extern "C" {
 #include "cfg.h"
@@ -43,7 +46,10 @@ static struct {
     ImGuiStyle base_style;
     float scale;
     ImFont *body, *head, *big, *item;
-    int page, result, focus_main, picking, tools;
+    int page, result, focus_main, picking, tools, relaunch;
+    char updated[96];          // the update the previous run installed, for the Game files page's note
+    char key[256];             // the test builds key being typed (never kept: saved encrypted, then wiped)
+    int key_note;              // the key field's last result: UI_TEXT_COUNT none
     unsigned picked_event;
     char exe_dir[PLAT_PATH_MAX * 3];
     char source[PLAT_PATH_MAX * 3];
@@ -65,7 +71,27 @@ extern "C" int launcher_game_ready(const char *dir) {
     return plat_file_exists(dll) && plat_dir_exists(shaders);
 }
 
-static bool ready(void) { return launcher_game_ready(L.exe_dir) && !setup_state().running; }
+static bool ready(void) {
+    return launcher_game_ready(L.exe_dir) && !setup_state().running && update_state().phase != UPDATE_FETCHING;
+}
+
+// The game files were set up by another version than this program (mtf-install.json's "release"): after an update by
+// hand (the zip extracted over the folder) as after the start screen's own.
+static bool setup_from_other_version(void) {
+    char path[PLAT_PATH_MAX * 3 + 32];
+    snprintf(path, sizeof path, "%s/mtf-install.json", L.exe_dir);
+    uint64_t size = 0;
+    char *json = (char *)plat_file_read(path, &size);
+    if (!json) return false;
+    const char *at = strstr(json, "\"release\"");
+    bool other = false;
+    if (at && (at = strchr(at + 9, '"')) && (at = strchr(at + 1, '"'))) {
+        const char *end = strchr(++at, '"');
+        other = end && ((size_t)(end - at) != strlen(rt_port_version) || strncmp(at, rt_port_version, (size_t)(end - at)));
+    }
+    free(json);
+    return other;
+}
 
 // ---- fonts and scale: the interface is laid out at 1080 lines and scaled to the window's height
 // Latin-1 (English, French), French's oe ligature and the dashes and quotes, as the in-game menu's (ui/menu.cpp)
@@ -172,6 +198,81 @@ static void state_line(bool ok, const char *text) {
     ImGui::TextColored(col4(ok ? LOOK_HEADING : LOOK_WARN), "%s", text);
 }
 
+// ---- the update: offered above Play, its download's progress, then the files swapped and the program started again
+static void update_row(float bw) {
+    UpdateState u = update_state();
+    char line[700];
+    if (u.phase == UPDATE_OFFER) {
+        snprintf(line, sizeof line, menu_text(UI_LAUNCH_UPDATE_OFFER), u.tag);
+        ImGui::TextColored(col4(LOOK_OK), "%s", line);
+        ImGui::SameLine();
+        if (ImGui::Button(menu_text(UI_LAUNCH_UPDATE_GET))) update_fetch_start(L.exe_dir);
+    } else if (u.phase == UPDATE_FETCHING) {
+        int pct = u.total > 0 ? (int)(u.done * 100 / u.total) : 0;
+        snprintf(line, sizeof line, menu_text(UI_LAUNCH_UPDATE_FETCHING), u.tag, pct);
+        ImGui::TextColored(col4(LOOK_HEADING), "%s", line);
+        ImGui::ProgressBar(u.total > 0 ? (float)u.done / (float)u.total : 0.0f, ImVec2(bw, 8 * L.scale), "");
+    } else if (u.phase == UPDATE_READY) {
+        if (update_apply(L.exe_dir)) {   // the new files are in place: start them once this window is gone
+            L.relaunch = 1;
+            L.result = LAUNCHER_QUIT;
+        }
+    } else if (u.phase == UPDATE_FAILED) {
+        snprintf(line, sizeof line, menu_text(UI_LAUNCH_UPDATE_FAILED), u.error);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + bw);
+        ImGui::TextColored(col4(LOOK_BAD), "%s", line);
+        ImGui::PopTextWrapPos();
+    }
+}
+
+// A new check, unless one or a download is under way (one child process at a time: launcher_update.cpp keeps one).
+static void check_again(void) {
+    int ph = update_state().phase;
+    if (ph != UPDATE_CHECKING && ph != UPDATE_FETCHING) update_check_start(L.exe_dir);
+}
+
+// The Game files page's test builds: the option, the key and what GitHub said of it.
+static void test_builds_section(float act_h) {
+    float s = L.scale;
+    ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_TEST_TITLE));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + fminf(ImGui::GetContentRegionAvail().x, 940 * s));
+    ImGui::TextUnformatted(menu_text(UI_LAUNCH_TEST_HELP));
+    ImGui::PopTextWrapPos();
+    bool on = cfg_bool("MTF_UPDATE_TEST") != 0;
+    if (ImGui::Checkbox(menu_text(UI_LAUNCH_TEST_ON), &on)) {
+        cfg_set("MTF_UPDATE_TEST", on ? "1" : "0");
+        cfg_save();
+        if (on) check_again();
+    }
+    if (!on) return;
+    bool saved = update_test_key_saved() != 0;
+    int st = update_test_key_status();
+    UiTextId note = st == TEST_KEY_REFUSED ? UI_LAUNCH_TEST_REFUSED : st == TEST_KEY_OK ? UI_LAUNCH_TEST_OK
+                  : saved ? UI_LAUNCH_TEST_SAVED : UI_LAUNCH_TEST_MISSING;
+    ImGui::TextColored(col4(st == TEST_KEY_REFUSED || !saved ? LOOK_WARN : LOOK_OK), "%s", menu_text(note));
+    ImGui::SetNextItemWidth(fminf(ImGui::GetContentRegionAvail().x, 700 * s));
+    ImGui::InputTextWithHint("##key", menu_text(UI_LAUNCH_TEST_KEY), L.key, sizeof L.key, ImGuiInputTextFlags_Password);
+    ImGui::BeginDisabled(!L.key[0]);
+    if (ImGui::Button(menu_text(UI_LAUNCH_TEST_SAVE), ImVec2(0, act_h))) {
+        L.key_note = update_test_key_set(L.key) ? (int)UI_TEXT_COUNT : (int)UI_LAUNCH_TEST_BAD;
+        memset(L.key, 0, sizeof L.key);
+        if (L.key_note == (int)UI_TEXT_COUNT) check_again();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!saved);
+    if (ImGui::Button(menu_text(UI_LAUNCH_TEST_FORGET), ImVec2(0, act_h))) update_test_key_forget();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    UpdateState u = update_state();
+    ImGui::BeginDisabled(u.phase == UPDATE_CHECKING || u.phase == UPDATE_FETCHING || !saved);
+    if (ImGui::Button(menu_text(UI_LAUNCH_TEST_CHECK), ImVec2(0, act_h))) check_again();
+    ImGui::EndDisabled();
+    if (L.key_note != (int)UI_TEXT_COUNT) ImGui::TextColored(col4(LOOK_BAD), "%s", menu_text((UiTextId)L.key_note));
+    if (u.phase == UPDATE_IDLE && st == TEST_KEY_OK) ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_TEST_LATEST));
+    if (u.phase == UPDATE_OFFER || u.phase == UPDATE_FETCHING || u.phase == UPDATE_FAILED) update_row(ImGui::GetContentRegionAvail().x * 0.5f);
+}
+
 // ---- the main page
 static void page_main(float w, float h) {
     float s = L.scale, left = 96 * s, cw = 440 * s, lh = ImGui::GetTextLineHeight();
@@ -196,6 +297,7 @@ static void page_main(float w, float h) {
         ImGui::SetKeyboardFocusHere();
         L.focus_main = 0;
     }
+    update_row(cw);
     if (play_button(menu_text(UI_LAUNCH_PLAY), ImVec2(cw, play_h), ok)) L.result = LAUNCHER_PLAY;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     ImGui::Dummy(ImVec2(0, gap));
@@ -321,6 +423,11 @@ static void page_files(float w, float h) {
     SetupState st = setup_state();
     ImGui::BeginDisabled(L.picking != 0);
     state_line(ok, menu_text(ok ? UI_LAUNCH_FILES_READY : UI_LAUNCH_FILES_MISSING));
+    if (L.updated[0]) {
+        char note[300];
+        snprintf(note, sizeof note, menu_text(UI_LAUNCH_UPDATED), L.updated);
+        ImGui::TextColored(col4(LOOK_OK), "%s", note);
+    }
     // a line of some 75 letters at most: wider, the eye loses its place on the way back
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + fminf(ImGui::GetContentRegionAvail().x, 940 * s));
     ImGui::TextUnformatted(menu_text(UI_LAUNCH_FILES_HELP));
@@ -375,6 +482,10 @@ static void page_files(float w, float h) {
             setup_progress(st);
         }
     }
+    ImGui::Dummy(ImVec2(0, 8 * s));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(0, 8 * s));
+    test_builds_section(act_h);
     ImGui::EndDisabled();
     ImGui::EndChild();
     // Not set up: this page is the start screen and its bottom button quits; set up, it goes back. While the setup runs
@@ -448,7 +559,20 @@ extern "C" int launcher_run(void) {
     ImGui_ImplSDL3_InitForSDLRenderer(L.win, L.ren);
     ImGui_ImplSDLRenderer3_Init(L.ren);
     L.tools = setup_available(L.exe_dir);
+    L.key_note = UI_TEXT_COUNT;
     L.page = L.shot_at ? L.shot_page : launcher_game_ready(L.exe_dir) ? PAGE_MAIN : PAGE_FILES;
+    int updated = !L.shot_at && update_just_installed(L.exe_dir, L.updated, sizeof L.updated);
+    char state[PLAT_PATH_MAX * 3 + 32];
+    snprintf(state, sizeof state, "%s/mtf-install.json", L.exe_dir);
+    int other = !updated && !L.shot_at && setup_from_other_version();
+    if ((updated || other) && L.tools && plat_file_exists(state)) {
+        // set up again what the new version changed, from the last setup's copy (prepare.py without --source)
+        rt_log("launcher: %s: setting up again what changed", updated ? "updated" : "the game files are another version's");
+        L.page = PAGE_FILES;
+        setup_start(L.exe_dir, L.exe_dir, nullptr, -1);
+    } else if (!L.shot_at) {
+        update_check_start(L.exe_dir);
+    }
     rt_log("launcher: start screen in %s, game files %s, setup tools %s", L.exe_dir,
            launcher_game_ready(L.exe_dir) ? "ready" : "not set up", L.tools ? "present" : "missing");
     for (long frame = 1; L.result < 0; frame++) {
@@ -496,6 +620,7 @@ extern "C" int launcher_run(void) {
     SDL_DestroyRenderer(L.ren);
     SDL_DestroyWindow(L.win);
     SDL_Quit();
-    rt_log("launcher: %s", L.result == LAUNCHER_PLAY ? "play" : "quit");
+    rt_log("launcher: %s", L.result == LAUNCHER_PLAY ? "play" : L.relaunch ? "the update starts" : "quit");
+    if (L.relaunch) update_relaunch(L.exe_dir);
     return L.result;
 }

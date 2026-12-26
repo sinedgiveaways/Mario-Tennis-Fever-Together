@@ -152,6 +152,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ui/launcher/launcher_look.cpp
     runtime/ui/launcher/launcher_process.cpp
     runtime/ui/launcher/launcher_setup.cpp
+    runtime/ui/launcher/launcher_update.cpp
     runtime/ui_text.c
     runtime/third_party/imgui/imgui.cpp
     runtime/third_party/imgui/imgui_draw.cpp

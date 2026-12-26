@@ -170,6 +170,17 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   **Pas testé sous Windows** : à essayer par le mainteneur.
 - Le zip se décompresse **toujours dans `Mtf-together/`** (le mainteneur, 26/12/2026 : « le dossier devra être tout
   le temps Mtf-together »), sans version dans le nom ; le nom du zip garde la version.
+- **Ne pas tout réinstaller** (le mainteneur, 26/12/2026 : « si on peut éviter de tout réinstaller, fais-le ») : les
+  clés des étapes `lift`, `lift-nro` et `build` ne contiennent plus la version mais l'empreinte de ce dont leur
+  sortie dépend (`installer/steps.py` `lifter_hash` : `recomp/`, `patches.txt`, `profile.json` ; `game_build_hash` :
+  `cpu.h`, `simd.h`, `simd_fp.h`, `dispatch.h`, `host.h`, `game_abi.h`, `steps.py`). Un build qui ne change que le
+  runtime garde `mtf-game.dll` et les shaders : la préparation ne fait que vérifier et finir.
+- **Mise à jour des builds de test** (demandée le même jour) : `launcher_update` et `tools/prepare/update.py`, copiés
+  d'Orbitals (pas partagés, choix du mainteneur) et adaptés : les builds de test sont les pré-releases `test-<commit>`
+  de ce dépôt privé, lues avec un jeton GitHub (fine-grained, Contents en lecture seule) que le mainteneur colle une
+  fois dans Fichiers du jeu > Builds de test ; gardé chiffré (DPAPI) dans `test-builds.key` à côté du programme.
+  `own_commit` lit les versions `0.1.0-test.<commit>`. Pas de release finale encore : `releases/latest` donne 404,
+  traité comme « aucune ». Après l'installation, le programme redémarre et relance la préparation sans `--source`.
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
   l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
   noms (`mtf-recomp.exe`, `mtf.ini`).
