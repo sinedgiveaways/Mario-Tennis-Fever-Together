@@ -212,11 +212,6 @@ static void update_row(float bw) {
         snprintf(line, sizeof line, menu_text(UI_LAUNCH_UPDATE_FETCHING), u.tag, pct);
         ImGui::TextColored(col4(LOOK_HEADING), "%s", line);
         ImGui::ProgressBar(u.total > 0 ? (float)u.done / (float)u.total : 0.0f, ImVec2(bw, 8 * L.scale), "");
-    } else if (u.phase == UPDATE_READY) {
-        if (update_apply(L.exe_dir)) {   // the new files are in place: start them once this window is gone
-            L.relaunch = 1;
-            L.result = LAUNCHER_QUIT;
-        }
     } else if (u.phase == UPDATE_FAILED) {
         snprintf(line, sizeof line, menu_text(UI_LAUNCH_UPDATE_FAILED), u.error);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + bw);
@@ -602,6 +597,13 @@ extern "C" int launcher_run(void) {
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)pw, (float)ph), LOOK_BG);
         if (L.page == PAGE_MAIN) page_main((float)pw, (float)ph);
         else page_files((float)pw, (float)ph);
+        // a downloaded update goes in place whatever the page: started from the Game files page of a folder not set up
+        // yet (which has no way back to the main page), it waited in update/ and was never installed (the maintainer,
+        // test-48c45d8 to test-6a891e1, 26/12/2026)
+        if (update_state().phase == UPDATE_READY && !setup_state().running && update_apply(L.exe_dir)) {
+            L.relaunch = 1;   // the new files are in place: start them once this window is gone
+            L.result = LAUNCHER_QUIT;
+        }
         ImGui::Render();
         SDL_SetRenderDrawColor(L.ren, 0, 0, 0, 255);
         SDL_RenderClear(L.ren);

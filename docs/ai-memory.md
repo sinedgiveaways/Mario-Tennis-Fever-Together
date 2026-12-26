@@ -188,6 +188,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `python314._pth` (`python314.zip`, `.`, `..`, `Lib`, `import site`) qui ignore PYTHONPATH, et son `..` était la
   racine de la release de MTF ; chez nous les sources sont dans `setup/src`. Corrigé : `make_release.py` ajoute
   `../src` à ce fichier dans le zip (`python_pth`).
+- **Mise à jour téléchargée mais pas installée** (mainteneur, `test-48c45d8` vers `test-6a891e1`, 26/12/2026) : le
+  remplacement des fichiers (`update_apply`) n'était appelé que par la ligne de mise à jour de la page principale ;
+  lancée depuis Fichiers du jeu d'un dossier pas encore préparé (pas de retour possible à la page principale), elle
+  restait dans `update/`. Corrigé : la boucle de l'écran d'accueil l'installe quelle que soit la page.
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
   l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
   noms (`mtf-recomp.exe`, `mtf.ini`).
