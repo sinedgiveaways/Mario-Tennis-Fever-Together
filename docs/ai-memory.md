@@ -147,6 +147,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
   choisir dans F1 > Menu et F1 > Jeu.
 
+## Pause (26/12/2026, le mainteneur : « on fait une pause et on repasse sur Mario Kart World »)
+
+- Dernier build de test : `test-1c73459` (lanceur, `Mtf-together.exe`, logo, mise à jour des builds de test,
+  préparation qui ne refait que ce qui a changé). PR #9 fusionnée.
+- À reprendre, dans l'ordre du plan : vérifier `test-1c73459` chez le mainteneur (icône, nom, mise à jour depuis la
+  page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
+  Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
+  du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
 ## Le lanceur du mainteneur à la place de l'installateur de MTF (26/12/2026, Kiro, branche `feat/launcher`)
 
 - Demandé par le mainteneur (« pourquoi l'installateur n'est pas le même esprit que celui d'Orbitals ou MKW » puis
