@@ -4,7 +4,7 @@
 // runtime reads (cfg.c's settings table says what each accepts and whether it applies at once). A change goes to cfg_set
 // at once and to mtf.ini a moment later; a setting read at start says so, and the menu then offers a restart. A setting
 // the environment sets (MTF_<KEY>) wins over the menu: its row is shown greyed out. The text comes from the menu
-// catalog (ui_text.c) in the menu language (MTF_MENU_LANG, else the system's: English or Brazilian Portuguese).
+// catalog (ui_text.c) in the menu language (MTF_MENU_LANG, else the system's: English or French).
 //
 // Navigation: D-pad or left stick move, left / right change a value, A steps it, B or Esc closes, L / R (Q / E) switch
 // tabs; the mouse works too. The game keeps running and gets a released controller while the menu is open.
@@ -55,7 +55,7 @@ int fs_save_profile_delete(const char *name);
 extern const char rt_port_version[];
 }
 
-// Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt): Latin-1 covers the menu in English and Portuguese.
+// Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt): Latin-1 and U+0152-0153 cover the menu in English and French.
 #if defined(__clang__) && __clang_major__ >= 19
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wc23-extensions"   // #embed in C++
@@ -284,9 +284,9 @@ static int vk_up(const MenuTarget *t) {
     return 1;
 }
 
-// Roboto at 26 px per 1080 lines, Latin-1 (English, Portuguese, the multiplication sign) and the dashes and quotes; made
-// again when the window height changes.
-static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x2010, 0x2027, 0};
+// Roboto at 26 px per 1080 lines, Latin-1 (English, French, the multiplication sign), French's oe ligature (U+0152-0153)
+// and the dashes and quotes; made again when the window height changes.
+static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x0152, 0x0153, 0x2010, 0x2027, 0};
 
 static int fonts_up(float scale) {
     ImFontAtlas *fa = ImGui::GetIO().Fonts;
@@ -1093,7 +1093,7 @@ static void tab_multiplayer(float scale) {
 
 static void tab_menu(float scale) {
     opt_begin("##menu", scale);
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_PT_BR};
+    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_FR};
     opt_choice("MTF_MENU_LANG", UI_MENU_MENU_LANG, langs, 3, UI_MENU_MENU_LANG_DESC);
     opt_end();
 }

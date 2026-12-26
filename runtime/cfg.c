@@ -182,7 +182,7 @@ static CfgMeta metas[] = {
     {"MOTION", NULL, "0|1", LIVE},
     {"RUMBLE_STRENGTH", "100", "0..300", LIVE}, {"RUMBLE_CURVE", "1", "0.2..1.5", LIVE},
     {"STICK_DEADZONE", NULL, "0..50", LIVE},
-    {"MENU_LANG", "", "en|pt-BR", LIVE},
+    {"MENU_LANG", "", "en|fr", LIVE},
     // Advanced: scheduling
     {"ASYNC_PREEMPT", NULL, "0|1|2", RESTART}, {"REPLAY_ASYNC", "0", "0|1", RESTART}, {"TIMER_1MS", NULL, "0|1", RESTART},
     // shaders and pipelines

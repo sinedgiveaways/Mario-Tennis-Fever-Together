@@ -1,5 +1,5 @@
 // The menu catalog (runtime/ui_text.c): the text of the in-game menu and its overlay, keyed by stable ids, in English
-// and Brazilian Portuguese. Generated from the ids ui/menu.cpp and ui/option_rows.cpp use; edit the texts in ui_text.c.
+// and French. Generated from the ids ui/menu.cpp and ui/option_rows.cpp use; edit the texts in ui_text.c.
 #pragma once
 
 typedef enum {
@@ -362,6 +362,6 @@ typedef enum {
 
 enum { UI_DESC_BYTES = 2048 };   // a row's description with its notes (ui/option_rows.cpp)
 
-// The text of id in the menu language: MTF_MENU_LANG ("en", "pt-BR"), unset the system's (Portuguese on a
-// Portuguese Windows, else English). A text the language lacks is the English one.
+// The text of id in the menu language: MTF_MENU_LANG ("en", "fr"), unset the system's (French on a French Windows,
+// else English). A text the language lacks is the English one.
 const char *menu_text(UiTextId id);
