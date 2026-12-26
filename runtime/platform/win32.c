@@ -1270,9 +1270,12 @@ const char *plat_user_locale(void) {
     static char tag[LOCALE_NAME_MAX_LENGTH];
     static int done;
     if (!done) {
+        // Windows' display language first (what the player reads), then the regional format: a French Windows with an
+        // English regional format, or the reverse, follows the display language
         wchar_t w[LOCALE_NAME_MAX_LENGTH];
         size_t i = 0;
-        if (GetUserDefaultLocaleName(w, LOCALE_NAME_MAX_LENGTH))
+        if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), w, LOCALE_NAME_MAX_LENGTH, 0) ||
+            GetUserDefaultLocaleName(w, LOCALE_NAME_MAX_LENGTH))
             for (; w[i] && w[i] < 0x80 && i + 1 < sizeof tag; i++) tag[i] = (char)w[i];
         tag[i] = 0;
         done = 1;
