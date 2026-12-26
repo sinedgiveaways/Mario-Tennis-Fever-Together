@@ -29,11 +29,12 @@
 unsigned rt_trace;
 
 // Log file. A game run whose stderr is not a file already (started from Explorer, a shortcut or a console) also
-// writes its log to logs\mtf.log next to mtf-recomp.exe, so a player has one to attach to a report; a run with
-// `2> file` keeps that file. Each start moves the earlier logs to mtf.1.log .. mtf.4.log. A file stops at 64 MiB
+// writes its log to logs\mtf-together-<date>-<time>.log next to mtf-recomp.exe, so a player has one to attach to a
+// report; a run with `2> file` keeps that file. Each start has its own name, as the diagnostics do (the maintainer,
+// 26/12/2026: two logs sent one after the other must never be confused); the LOG_KEEP newest stay. A file stops at 64 MiB
 // (MTF_TRACE can write that much). Lines from before log_open wait in a static buffer: mem_init runs first so that
 // nothing else lands in the guest address space, and an earlier open would put the CRT's heap there.
-#define LOG_KEEP 5
+#define LOG_KEEP 10
 #define LOG_CAP (64ull << 20)
 enum { LOG_EARLY, LOG_FILE, LOG_OFF };
 static int g_log_state;
@@ -86,10 +87,21 @@ void rt_log(const char *fmt, ...) {
     rt_log_raw(buf, n);
 }
 
+// The names of logs/'s dated logs (mtf-together-YYYYMMDD-HHMMSS[-n].log), for keeping the newest: their names sort
+// by date.
+typedef struct { char names[64][64]; int n; } LogNames;
+static int log_name(const char *name, void *ctx) {
+    LogNames *l = ctx;
+    if (!strncmp(name, "mtf-together-", 13) && strlen(name) < sizeof l->names[0] && l->n < 64)
+        strcpy(l->names[l->n++], name);
+    return 1;
+}
+static int log_name_cmp(const void *a, const void *b) { return strcmp(a, b); }
+
 // Opens the log file for a game run (game = 1) and writes the buffered lines to it; anything else drops them. Runs on
 // the main thread before the boot starts other threads.
 static void log_open(int game) {
-    char dir[PLAT_PATH_MAX * 3], from[PLAT_PATH_MAX * 3 + 16], to[PLAT_PATH_MAX * 3 + 16];
+    char dir[PLAT_PATH_MAX * 3], from[PLAT_PATH_MAX * 3 + 80];
     char *cut = NULL;
     if (game && !plat_stderr_path(dir, sizeof dir) && plat_exe_path(dir, sizeof dir)) {
         cut = plat_last_sep(dir);
@@ -99,13 +111,23 @@ static void log_open(int game) {
     if (cut && (size_t)(cut - dir) + sizeof "/logs" <= sizeof dir) {
         strcpy(cut, "/logs");
         plat_file_mkdir_p(dir);
-        for (int i = LOG_KEEP - 1; i > 0; i--) {   // mtf.3.log -> mtf.4.log, ..., mtf.log -> mtf.1.log
-            if (i > 1) snprintf(from, sizeof from, "%s/mtf.%d.log", dir, i - 1);
-            else snprintf(from, sizeof from, "%s/mtf.log", dir);
-            snprintf(to, sizeof to, "%s/mtf.%d.log", dir, i);
-            if (plat_file_exists(from)) plat_file_replace(from, to);
+        // the oldest dated logs go first, so that this one makes LOG_KEEP
+        static LogNames old;
+        old.n = 0;
+        plat_file_list(dir, ".log", log_name, &old);
+        qsort(old.names, (size_t)old.n, sizeof old.names[0], log_name_cmp);
+        for (int i = 0; i + LOG_KEEP - 1 < old.n; i++) {
+            snprintf(from, sizeof from, "%s/%s", dir, old.names[i]);
+            plat_fs_unlink(from);
         }
-        snprintf(g_log_path, sizeof g_log_path, "%s/mtf.log", dir);
+        struct tm t;
+        plat_local_time(&t);
+        char stamp[32];
+        snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                 t.tm_hour, t.tm_min, t.tm_sec);
+        snprintf(g_log_path, sizeof g_log_path, "%s/mtf-together-%s.log", dir, stamp);
+        for (int k = 2; plat_file_exists(g_log_path) && k < 100; k++)   // two starts in the same second
+            snprintf(g_log_path, sizeof g_log_path, "%s/mtf-together-%s-%d.log", dir, stamp, k);
         g_log_file = plat_append_open(g_log_path);
     }
     if (!g_log_file) {
