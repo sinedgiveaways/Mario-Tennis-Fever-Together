@@ -16,4 +16,5 @@ what it establishes there. The files of each tool all point to those two.
 | `.github/copilot-instructions.md` | GitHub Copilot |
 | `.cursorrules` | Cursor (old format) |
 | `.kiro/steering/shared-memory.md` | Kiro |
+| `LICENSE` | The GPL-3.0 |
 | `docs/` | The documentation, with the shared memory ([docs/README.md](docs/README.md)) |

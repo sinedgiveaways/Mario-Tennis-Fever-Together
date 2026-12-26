@@ -34,8 +34,11 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
 - 26/12/2026 : dépôt privé ; une mémoire partagée pour toutes les IA, dans ce fichier.
 - 26/12/2026 : un dépôt d'analyse privé, `sinedgiveaways/mtf-analysis`, **sans aucune règle ni restriction** sur ce
   qu'il reçoit (voir « Échanger des données »).
-- Licence MIT (AGENTS.md), comme MKW Together et `bibliotheque-commune`, pour que le code passe de l'un à l'autre :
-  proposée par Kiro le 26/12/2026, **à confirmer** par le mainteneur avant la première release publique.
+- 26/12/2026 : licence **GPL-3.0-or-later** (`LICENSE`), comme Orbitals Together. Raison du mainteneur : « que tout le
+  monde puisse reprendre le projet pour faire mieux, à partir du moment où ça bénéficie à tout le monde ». MIT écarté
+  (permet une reprise fermée). Le code écrit par le mainteneur, ou pour lui par une IA, peut aussi aller sous MIT dans
+  MKW Together et `bibliotheque-commune` ; le code d'un contributeur extérieur reste ici. Le code repris de MTF Recomp
+  et de `bibliotheque-commune` garde sa licence MIT et sa mention d'origine.
 
 ## Préférences du mainteneur
 

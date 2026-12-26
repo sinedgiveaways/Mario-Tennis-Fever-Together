@@ -57,9 +57,12 @@ Vulkan.
 - **Take only what we need from MTF Recomp.** [rafael-fj/mtf-recompiled](https://github.com/rafael-fj/mtf-recompiled)
   (MIT) is not forked: each piece we take is chosen, adapted, and cited with its source and commit in the code and in
   `docs/research.md` (the maintainer, 26/12/2026).
-- **Licenses.** Copy code only from MIT-compatible projects, citing source and commit. From GPL and unlicensed
-  projects, ideas only. This project's licence is MIT, like MKW Together and `bibliotheque-commune`, so code can move
-  between them.
+- **Licenses.** The project is GPL-3.0-or-later ([LICENSE](LICENSE)): anyone may take it and make it better, as long
+  as what they publish stays open for everyone (the maintainer, 26/12/2026). Copy code only from GPL-3.0-compatible
+  projects (MIT, BSD, Apache-2.0, LGPL, GPL-2.0-or-later, GPL-3.0), keeping their headers and citing source and
+  commit in the code and in `docs/research.md`. From GPL-2.0-only and unlicensed projects, ideas only.
+- **Sharing with MKW Together (MIT).** Code written by the maintainer, or for him by an AI, may also go to MKW Together
+  and `bibliotheque-commune` under MIT, as for Orbitals Together; code from anyone else stays here.
 - **The shared library is a synchronised copy.** Files shared with MKW Together and Orbitals Together come from the
   private `sinedgiveaways/bibliotheque-commune` through its `tools/sync.py`, never edited here alone; per-project
   settings live beside them (`common_config.h`).
