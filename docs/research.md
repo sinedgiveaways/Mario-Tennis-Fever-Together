@@ -1,0 +1,26 @@
+# Research and sources
+
+Every piece of code taken from another project, with its source, the revision it was taken from and its licence.
+The per-file detail of what MTF Recomp itself took from others is in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md),
+kept as MTF Recomp wrote it.
+
+## Sources
+
+| Source | Revision | Licence | Taken |
+|---|---|---|---|
+| [rafael-fj/mtf-recompiled](https://github.com/rafael-fj/mtf-recompiled) (MTF Recomp 1.0.2), Copyright (c) 2026 Kayo Chiaradia and the MTF Recomp contributors | `abdf720` (29/11/2026) | MIT ([text](../licenses/MTF-Recomp.txt)) | `recomp/`, `runtime/`, `profiles/`, `installer/`, `tests/diff/`, `tools/` (but `tools/docs/`), `licenses/`, `.githooks/`, `CMakeLists.txt`, `config.example.toml`, `THIRD_PARTY_NOTICES.md`, `VERSION`, `.gitattributes`, `.gitignore`: copied unmodified on 26/12/2026, then changed by later commits of this repository |
+| [sinedgiveaways/mkw-remote-together](https://github.com/sinedgiveaways/mkw-remote-together) (MKW Together) | `afab0c58` | MIT, the maintainer's own code | `tools/docs/check.py` (adapted) |
+
+Not taken from MTF Recomp `abdf720` (the maintainer, 26/12/2026: take only what we need): its README and docs, its
+`AGENTS.md` and `CONTRIBUTING.md`, its bundled CMake modules (`cmake/`), its workflows, `recomplauncher.json`, the Linux
+bundle (`tools/make_linux_bundle.py`) and its developer build scripts (`tools/build_fork.py`, `build_stage1.py`,
+`build_stage2.py`, `mtf_launcher.py`, `check_dump.py`, `build_xlate.py`).
+
+## Binaries the build uses
+
+MTF Recomp builds its release from the previous release's binaries, not from source: its Windows zip carries the
+shader translator (`bin/xlate/dmsh_xlate.exe`: Ryujinx's shader compiler with nxnative's `dmsh_xlate` front end and
+changes of MTF Recomp, all MIT, the changes not published), the C compiler (llvm-mingw 20261104), Python, Ninja, and
+the libraries (`deps/`: SDL3, libvpx, Opus, zstd, libiconv, the Vulkan loader, libdatachannel and MbedTLS, from MSYS2
+UCRT64 packages by its CMakeLists). Until we build them ourselves, this project takes the same binaries from
+`MTF-Recomp-v1.0.2-Windows-x64.zip` of MTF Recomp's v1.0.2 release, pinned by its SHA-256 `c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f`.

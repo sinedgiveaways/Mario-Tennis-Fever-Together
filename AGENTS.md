@@ -28,7 +28,9 @@ written there.
   what was tested.
 - A fix or a feature brings the test that fails without it, or the commit says why not in a `No-test: <reason>` line.
 - Every folder has a `README.md` that names each of its files; a change that adds, moves or removes a file updates it
-  in the same commit.
+  in the same commit. `python tools/docs/check.py` checks it, and the links of the .md files.
+- `python tools/check_content.py` refuses anything that looks like game content; the hook runs it on each commit
+  (`git config core.hooksPath .githooks`).
 - No test build that bundles several changes before the maintainer's go (« top »).
 
 ## What this is
