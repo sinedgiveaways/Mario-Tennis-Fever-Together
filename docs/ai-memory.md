@@ -147,6 +147,31 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
   choisir dans F1 > Menu et F1 > Jeu.
 
+## Le lanceur du mainteneur à la place de l'installateur de MTF (26/12/2026, Kiro, branche `feat/launcher`)
+
+- Demandé par le mainteneur (« pourquoi l'installateur n'est pas le même esprit que celui d'Orbitals ou MKW » puis
+  « commence maintenant »). L'écran d'accueil fait partie de `mtf-recomp.exe` : un lancement sans argument l'affiche
+  (`runtime/main.c` `want_launcher`), Jouer relance le processus avec `MTF_LAUNCHED=1`.
+- **Première version** : page principale (titre, Jouer, Fichiers du jeu, Quitter, état des fichiers, version) et
+  page Fichiers du jeu (choisir le `.nup` ou un dossier, Préparer, Annuler, étapes avec barres, erreur). Textes en
+  anglais et en français (vouvoiement, comme Orbitals). Look et préparation **partagés** avec MKW et Orbitals par la
+  bibliothèque commune (`launcher_look`, `launcher_setup`, copiés par `tools/common/sync.py`, bibliothèque à
+  `e5c35f2`) ; `launcher_lastrun` et `launcher_players` copiés mais pas encore compilés.
+- **La préparation** : `tools/prepare/prepare.py` fait tourner les étapes de l'installateur de MTF et traduit ses
+  événements en lignes `step`/`skip`/`progress`/`error`/`done` du `launcher_setup.cpp` partagé (check → check,
+  extract → exefs puis romfs, lift/capture/lift-nro → generate, build → compile, shaders, dlss → warm, finish →
+  cleanup). Journal : `<jeu>/logs/setup-<date>.log`. Le jeu est préparé **dans le dossier du programme**.
+- **Nouveau zip** : `mtf-recomp.exe` et ses DLL en haut, `setup/` (python, llvm, bin, deps) et `setup/src/`
+  (installer, profiles, recomp, runtime, tools, CMakeLists.txt, VERSION). La fenêtre Python de MTF
+  (`MTF-Recomp-Setup.exe`, `gui.py`, `guilogic.py`…) est supprimée, avec son catalogue pt-BR.
+- **Vérifié ici** : tout compile (llvm-mingw, aucun avertissement `-Wall` dans les fichiers ajoutés) ; `prepare.py`
+  avec une copie Linux des outils de MTF et le jeu extrait : lignes `step check`, `step exefs`, `step romfs`,
+  `step generate`, `progress …`, puis `error tool …` à la capture (bibliothèques Linux absentes ici, attendu).
+  **Pas testé sous Windows** : à essayer par le mainteneur.
+- **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
+  l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
+  noms (`mtf-recomp.exe`, `mtf.ini`).
+
 ## Journaux datés (26/12/2026, demandé par le mainteneur)
 
 - « Les logs du jeu n'ont jamais le même nom, comme les diagnostics d'Orbitals » : chaque lancement écrit

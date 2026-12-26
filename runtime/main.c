@@ -20,6 +20,7 @@
 #include "host.h"
 #include "ov.h"
 #include "ui_text.h"
+#include "ui/launcher/launcher.h"
 #include "platform/platform.h"
 #include "sha256.h"
 
@@ -89,18 +90,21 @@ void rt_log(const char *fmt, ...) {
 
 // The names of logs/'s dated logs (mtf-together-YYYYMMDD-HHMMSS[-n].log), for keeping the newest: their names sort
 // by date.
-typedef struct { char names[64][64]; int n; } LogNames;
+typedef struct { char names[64][64]; int n; const char *prefix; } LogNames;
 static int log_name(const char *name, void *ctx) {
     LogNames *l = ctx;
-    if (!strncmp(name, "mtf-together-", 13) && strlen(name) < sizeof l->names[0] && l->n < 64)
+    size_t k = strlen(l->prefix);
+    // this prefix's own: the start screen's "mtf-together-launcher-" logs are not the game's "mtf-together-<digit>"
+    if (!strncmp(name, l->prefix, k) && name[k] >= '0' && name[k] <= '9' && strlen(name) < sizeof l->names[0] &&
+        l->n < 64)
         strcpy(l->names[l->n++], name);
     return 1;
 }
 static int log_name_cmp(const void *a, const void *b) { return strcmp(a, b); }
 
-// Opens the log file for a game run (game = 1) and writes the buffered lines to it; anything else drops them. Runs on
-// the main thread before the boot starts other threads.
-static void log_open(int game) {
+// Opens the log file for a game run (game = 1), named prefix<date>-<time>.log, and writes the buffered lines to it;
+// anything else drops them. Runs on the main thread before the boot starts other threads.
+static void log_open_as(int game, const char *prefix) {
     char dir[PLAT_PATH_MAX * 3], from[PLAT_PATH_MAX * 3 + 80];
     char *cut = NULL;
     if (game && !plat_stderr_path(dir, sizeof dir) && plat_exe_path(dir, sizeof dir)) {
@@ -114,6 +118,7 @@ static void log_open(int game) {
         // the oldest dated logs go first, so that this one makes LOG_KEEP
         static LogNames old;
         old.n = 0;
+        old.prefix = prefix;
         plat_file_list(dir, ".log", log_name, &old);
         qsort(old.names, (size_t)old.n, sizeof old.names[0], log_name_cmp);
         for (int i = 0; i + LOG_KEEP - 1 < old.n; i++) {
@@ -125,9 +130,9 @@ static void log_open(int game) {
         char stamp[32];
         snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
                  t.tm_hour, t.tm_min, t.tm_sec);
-        snprintf(g_log_path, sizeof g_log_path, "%s/mtf-together-%s.log", dir, stamp);
+        snprintf(g_log_path, sizeof g_log_path, "%s/%s%s.log", dir, prefix, stamp);
         for (int k = 2; plat_file_exists(g_log_path) && k < 100; k++)   // two starts in the same second
-            snprintf(g_log_path, sizeof g_log_path, "%s/mtf-together-%s-%d.log", dir, stamp, k);
+            snprintf(g_log_path, sizeof g_log_path, "%s/%s%s-%d.log", dir, prefix, stamp, k);
         g_log_file = plat_append_open(g_log_path);
     }
     if (!g_log_file) {
@@ -141,6 +146,8 @@ static void log_open(int game) {
     __atomic_store_n(&g_log_state, LOG_FILE, __ATOMIC_RELEASE);
     rt_log("log: %s", g_log_path);
 }
+
+static void log_open(int game) { log_open_as(game, "mtf-together-"); }
 
 static void parse_trace(void) {
     const char *e = cfg_get("MTF_TRACE");   // no default: nothing is traced when unset
@@ -507,7 +514,29 @@ static int usage(const char *argv0) {
     return 2;
 }
 
+// The start screen (ui/launcher/launcher.cpp) comes first on a plain start: no argument, or --launcher. Play runs the
+// process again with MTF_LAUNCHED=1, so the game claims its address space in a fresh process (and the window's
+// libraries are gone). MTF_NO_LAUNCHER=1, --play or any mode go straight to the game. Before game_host_load: a folder
+// not set up yet has no mtf-game.dll.
+static int want_launcher(int argc, char **argv) {
+    const char *done = getenv("MTF_LAUNCHED"), *off = getenv("MTF_NO_LAUNCHER");
+    if ((done && *done) || (off && !strcmp(off, "1"))) return 0;
+    for (int i = 1; i < argc; i++)
+        if (strcmp(argv[i], "--launcher")) return 0;
+    return 1;
+}
+
+static int run_launcher(void) {
+    cfg_init();   // mtf.ini: the menu language
+    log_open_as(1, "mtf-together-launcher-");
+    rt_log("version: Mario Tennis Fever Together %s (start screen)", rt_port_version);
+    if (launcher_run() != LAUNCHER_PLAY) return 0;
+    plat_setenv("MTF_LAUNCHED", "1");
+    plat_reexec();
+}
+
 int main(int argc, char **argv) {
+    if (want_launcher(argc, argv)) return run_launcher();
     game_host_load();
     mem_init();   // first: claim the guest address space before anything else can land there; reads mtf.ini
     rt_log("version: Mario Tennis Fever Together %s, game 1.1.1", rt_port_version);
@@ -544,6 +573,7 @@ int main(int argc, char **argv) {
         if (path) {
             if (++i == argc) return usage(argv[0]);
             *path = argv[i];
+        } else if (!strcmp(argv[i], "--play") || !strcmp(argv[i], "--launcher")) {   // want_launcher's: the game
         } else if (!mode && !strncmp(argv[i], "--", 2)) {
             mode = argv[i];
         } else {

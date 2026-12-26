@@ -146,12 +146,20 @@ set(MTF_RUNTIME_SOURCES
     runtime/ui/menu.cpp
     runtime/ui/binds_page.cpp
     runtime/ui/option_rows.cpp
+    # the start screen before the game (ui/launcher/README.md): launcher_look and launcher_setup are shared with MKW
+    # Together and Orbitals Together (tools/common/sync.py)
+    runtime/ui/launcher/launcher.cpp
+    runtime/ui/launcher/launcher_look.cpp
+    runtime/ui/launcher/launcher_process.cpp
+    runtime/ui/launcher/launcher_setup.cpp
     runtime/ui_text.c
     runtime/third_party/imgui/imgui.cpp
     runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp
     runtime/third_party/imgui/imgui_widgets.cpp
     runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdl3.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp
 )
 if(WIN32)
     list(APPEND MTF_RUNTIME_SOURCES
@@ -192,7 +200,8 @@ set_source_files_properties(runtime/ui/menu.cpp runtime/ui/option_rows.cpp PROPE
 set_source_files_properties(runtime/ui/menu_win.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
 set_source_files_properties(runtime/third_party/imgui/imgui.cpp runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp runtime/third_party/imgui/imgui_widgets.cpp
-    runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-w")
+    runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp runtime/third_party/imgui/backends/imgui_impl_sdl3.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-w")
 
 if(WIN32)
     target_compile_definitions(mtf-recomp PRIVATE ${MTF_CPU_DEFINE} MTF_RUNTIME_SPLIT MTF_PORT_VERSION="${MTF_PORT_VERSION_STR}" _WIN32_WINNT=0x0A00 WINVER=0x0A00)

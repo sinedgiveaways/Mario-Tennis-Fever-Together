@@ -16,4 +16,5 @@ jobs:
           python-version: "3.14"
       - run: python tools/check_content.py
       - run: python tools/docs/check.py
+      - run: python tools/common/sync.py --check
       - run: python -m compileall -q recomp installer tools tests

@@ -13,7 +13,8 @@ cited in [docs/research.md](docs/research.md).
 | `recomp/` | The recompiler: the game's AArch64 code to C, run on the player's PC |
 | `runtime/` | The host runtime that replaces the console under the lifted code |
 | `profiles/` | What is specific to Mario Tennis Fever 1.1.1 |
-| `installer/` | The setup that builds the game from the player's .nup (for now MTF Recomp's) |
+| `installer/` | The setup's steps that build the game from the player's .nup (from MTF Recomp; the start screen runs them) |
+| `internet/` | Playing with friends over the internet (not built yet) |
 | `tools/` | Tools for the setup, the release and diagnostics |
 | `tests/` | Tests |
 | `licenses/` | Licence texts of the third-party code and tools |
