@@ -24,3 +24,6 @@ changes of MTF Recomp, all MIT, the changes not published), the C compiler (llvm
 the libraries (`deps/`: SDL3, libvpx, Opus, zstd, libiconv, the Vulkan loader, libdatachannel and MbedTLS, from MSYS2
 UCRT64 packages by its CMakeLists). Until we build them ourselves, this project takes the same binaries from
 `MTF-Recomp-v1.0.2-Windows-x64.zip` of MTF Recomp's v1.0.2 release, pinned by its SHA-256 `c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f`.
+The runtime itself is compiled in the CI with the full llvm-mingw 20261104
+(`llvm-mingw-20261104-ucrt-x86_64.zip`, SHA-256 `552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f`): the
+zip's `llvm/` is trimmed for the players' build of the game and has no C++ headers.
