@@ -114,7 +114,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `third_party/` | Third-party code, kept as upstream: Dear ImGui 1.91.9 (`imgui/`, MIT) |
 | `ui/` | The in-game F1 menu on Dear ImGui. |
 | `ui_text.c` | The menu catalog (ui_text.h) |
-| `ui_text.h` | The menu catalog (runtime/ui_text.c): the text of the in-game menu and its overlay, keyed by stable ids, in English and Brazilian Portuguese |
+| `ui_text.h` | The menu catalog (runtime/ui_text.c): the text of the in-game menu and its overlay, keyed by stable ids, in English and French |
 | `vk.h` | Vulkan-internal header of the graphics layer |
 | `vk_astc.c` | ASTC textures on the GPU |
 | `vk_backend.c` | The Vulkan graphics back end: gfx_vulkan_backend wires the memory and texture layer (vk_memory.c, vk_texture.c), submission and fences (vk_sync.c) and the present |
