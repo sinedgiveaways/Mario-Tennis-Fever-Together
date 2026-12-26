@@ -12,11 +12,13 @@ toute seule, lui donner cette consigne :
 - **Projet** : Mario Tennis Fever Together, le troisième jeu de sinedgiveaways après MKW Together
   (`sinedgiveaways/mkw-remote-together`) et Orbitals Together (`sinedgiveaways/Orbitals-Together`). Dépôt privé
   `sinedgiveaways/Mario-Tennis-Fever-Together`, créé le 26/12/2026.
-- **Version** : aucune. Pas encore de code.
+- **Version** : aucune. Base importée de MTF Recomp `abdf720` le 26/12/2026 (branche `feat/import-mtf-base`), pas
+  encore construite ni lancée.
 - **Jeu visé** : Mario Tennis Fever (Switch 2), mise à jour 1.1.1 (`v327680`), Title ID `0400D4201C6EA000`, la seule
   version que MTF Recomp sait compiler. **Confirmé (26/12/2026)** : le mainteneur a
   `Mario Tennis Fever [0400D4201C6EA000][v327680].nup` (jeu et mise à jour 1.1.1).
-- **Travail ouvert** : étape 1 du plan ci-dessous.
+- **Travail ouvert** : étape 1 du plan ci-dessous : base importée, puis retrait de ce qu'on ne garde pas, CI, premier
+  build de test (« Base importée » ci-dessous).
 
 ## Plan (choisi par le mainteneur le 26/12/2026)
 
@@ -68,6 +70,42 @@ Reprises de MKW Together et d'Orbitals Together.
   RecompLauncher Linux (#45).
 - Le partage navigateur de MKW Together et d'Orbitals Together vient déjà de MTF Recomp `b5ff778` (voir leurs
   `research.md`).
+
+## Base importée de MTF Recomp (26/12/2026, Kiro)
+
+Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme ça ») :
+
+- **Repris** : recompilateur, runtime et rendu Vulkan, audio et cinématiques, manettes SDL3 et jeu à 4 sur un PC,
+  menu F1 (on y ajoute le français et on retire le portugais du Brésil), partage navigateur (garder la version la plus
+  solide entre celle de MTF et celles de MKW/Orbitals), réglages d'image (résolution, FSR 1, DLSS/DLAA, HDR).
+- **Remplacé par ceux du mainteneur** : installateur, mise à jour et fichier RecompLauncher (par le lanceur, la mise à
+  jour et le fichier RecompLauncher de la bibliothèque commune et de MKW/Orbitals) ; README et documentation.
+- **Laissé de côté** : génération d'images (`vk_framegen.c`, `fg_*_spv.h`), triches (`cheats.c`,
+  `cheats_profile.h`), Linux et Steam Deck.
+
+État :
+
+- **Importé tel quel** (commit `feat: import the base of MTF Recomp abdf720`) : tout sauf docs, README, cmake/
+  (modules CMake embarqués), workflows, `recomplauncher.json`, bundle Linux et scripts de développement (liste dans
+  `docs/research.md`). Le retrait de la génération d'images, des triches, du portugais, de la mise à jour et des
+  fichiers Linux du runtime viendra dans une PR à part, vérifiée par la compilation.
+- **Vérifié (Kiro, 26/12)** : les 96 sources du runtime (sauf `loader.c` et `memory.c`, qui lisent `layout.h` généré
+  depuis le jeu) compilent avec llvm-mingw 20261104 (hôte Linux, cible `x86_64-w64-windows-gnu`) et les en-têtes de
+  `deps/` du zip v1.0.2 : 0 erreur. `tools/check_content.py --staged` : rien du jeu.
+- **Traducteur de shaders, provenance** : le zip de MTF contient `bin/xlate/dmsh_xlate.exe` (.NET, Ryujinx.Graphics.Shader
+  modifié + le front-end `dmsh_xlate` de nxnative `dm/gfx/tools/dmsh_xlate`, MIT). Ses sources (et leurs
+  modifications « (MTF Recomp) ») ne sont **pas publiées** : `tools/build_xlate.py` de MTF pointe vers
+  `tools/vendor/ryujinx` et `tools/xlate/`, absents du dépôt et du zip source. Pistes pour le reconstruire nous-mêmes :
+  nxnative (`seedds/nxnative`, MIT), TotK Recomp (`valentderah/totk-pc-recomp`, MIT, `tools/vendor/ryujinx` +
+  `tools/xlate/patches` 0001-0018), dkb-pc-recomp (`Lucas-blip-png/dkb-pc-recomp`, GPL-3.0, a le patch 0014 que MTF
+  cite). En attendant, on prend le binaire de MTF (voir `docs/research.md`).
+- **Bibliothèques et compilateur** : MTF construit chaque release avec les binaires de la précédente (`bin`, `deps`,
+  `llvm`, `python` du zip précédent ; `deps` venant de paquets MSYS2 UCRT64). Même solution chez nous au début :
+  `MTF-Recomp-v1.0.2-Windows-x64.zip`, SHA-256 `c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f`.
+  À remplacer par des binaires construits ou téléchargés à version et SHA-256 fixés.
+- **Pour l'étape 2b** : MTF a déjà un `nn::ldn` (Local Play) expérimental, `runtime/ldn.c` (838 lignes, « clean-room
+  … UDP HLE over Winsock2 »), branché dans `runtime/ov_net.c` quand `MTF_NET=ldn` (hors ligne sinon). Sa doc dit
+  pourtant « pas de `nn::ldn` ». À étudier en premier en 2b : jusqu'où il marche.
 
 ## Échanger des données
 

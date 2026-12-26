@@ -3,6 +3,28 @@
 Mario Tennis Fever (Nintendo Switch 2) on PC, for playing with friends: a static recompilation for Windows, built from
 **your own copy of the game**. Private, in preparation: nothing to download yet.
 
+The base comes from [MTF Recomp](https://github.com/rafael-fj/mtf-recompiled) (MIT): only what this project needs,
+cited in [docs/research.md](docs/research.md).
+
+## The repository
+
+| File or folder | What it is |
+|---|---|
+| `recomp/` | The recompiler: the game's AArch64 code to C, run on the player's PC |
+| `runtime/` | The host runtime that replaces the console under the lifted code |
+| `profiles/` | What is specific to Mario Tennis Fever 1.1.1 |
+| `installer/` | The setup that builds the game from the player's .nup (for now MTF Recomp's) |
+| `tools/` | Tools for the setup, the release and diagnostics |
+| `tests/` | Tests |
+| `licenses/` | Licence texts of the third-party code and tools |
+| `CMakeLists.txt` | The build of the runtime and the game (its list of runtime sources is also read by the setup) |
+| `config.example.toml` | Example of `config.local.toml`, a developer's paths to their own game files (git-ignored) |
+| `VERSION` | The version |
+| `THIRD_PARTY_NOTICES.md` | Per-file notices of the code MTF Recomp took from other projects |
+| `LICENSE` | The GPL-3.0 |
+| `.githooks/` | Git hooks (`git config core.hooksPath .githooks`) |
+| `.gitattributes`, `.gitignore` | Git settings: line endings; nothing of the game or of the build is committed |
+
 ## For AI assistants
 
 Every AI reads [AGENTS.md](AGENTS.md) first, then the shared memory [docs/ai-memory.md](docs/ai-memory.md), and writes
@@ -16,5 +38,4 @@ what it establishes there. The files of each tool all point to those two.
 | `.github/copilot-instructions.md` | GitHub Copilot |
 | `.cursorrules` | Cursor (old format) |
 | `.kiro/steering/shared-memory.md` | Kiro |
-| `LICENSE` | The GPL-3.0 |
 | `docs/` | The documentation, with the shared memory ([docs/README.md](docs/README.md)) |
