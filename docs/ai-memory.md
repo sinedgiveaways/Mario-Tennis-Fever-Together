@@ -120,6 +120,37 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   … UDP HLE over Winsock2 »), branché dans `runtime/ov_net.c` quand `MTF_NET=ldn` (hors ligne sinon). Sa doc dit
   pourtant « pas de `nn::ldn` ». À étudier en premier en 2b : jusqu'où il marche.
 
+## Analyse avec le jeu du mainteneur (26/12/2026, Kiro)
+
+- **Données** : le mainteneur a déposé son `.nup` 1.1.1 en 8 parties 7z (stockage, 15,8 Go en tout,
+  `Mario.Tennis.Fever.0400D4201C6EA000.v327680.7z.001` à `.008`) sur la release `analysis-data` de
+  **`sinedgiveaways/mkw-analysis`** (déposé là par erreur, au lieu de `mtf-analysis` ; assets 948187866 à 948234462).
+  **Ne pas les supprimer** (le mainteneur, 26/12/2026) : son autre IA fait aussi une analyse. Rien du jeu ni de ce qui
+  en sort ne va dans git.
+- **Chaîne complète faite ici (Kiro, Linux, sans GPU)** :
+  - `tools.nup_audit` + `tools.nup_extract` : `.nup` valide, base + mise à jour 327680, extraits et vérifiés (4 min).
+  - `recomp/lift.py` : main 1 589 fonctions (3 s), sdk 47 907 (17 s), 0 instruction non gérée.
+  - Capture du NRO : le runtime **Linux** de MTF Recomp v1.0.2 (`MTF-Recomp-v1.0.2-Linux-x64-Experimental.tar.gz`,
+    son installateur `--only check extract lift capture`), lancé avec des bibliothèques vides à la place de SDL3,
+    Vulkan, libvpx et curl (le glibc 2.34 de la machine est trop vieux pour les leurs, 2.38) : il démarre le jeu
+    jusqu'à `nn::ro::LoadModule` et écrit le NRO décodé, 24 764 416 octets, SHA-256
+    `1ec347bc9f4664b467fc5f9b3a9336fe91e22e119fc7fb60f8cf44f0d30ce975` (le même que la référence de MTF).
+  - `recomp/nro_lift.py` (notre dépôt) : 60 968 fonctions, 339 Mo de C, 1 instruction non gérée (comme chez MTF).
+  - **Build Windows complet de notre arbre** (branche `feat/drop-unused`, après le tri et le français) : glue
+    `--portable`, `installer.steps._write_build_ninja` en mode Windows, llvm-mingw 20261104 (hôte Linux), `deps/` du zip
+    v1.0.2 sans `libmtfrt.a` (le runtime compilé depuis nos sources) : **305 objets, 0 erreur, `mtf-recomp.exe`
+    127 Mo, 3 min 20 s** sur 8 cœurs. Pas lancé (pas de Windows ni de GPU ici).
+  - Shaders : `tools/shaders/extract.py` 35 045 shaders (78 cs, 2 ds, 104 gs, 2 hs, 27 944 ps, 6 915 vs), puis
+    `translate.py` avec le `dmsh_xlate` **Linux** du bundle : **35 045 traduits, 0 échec**, 65 s.
+- **Étape 2b, premier constat** : le NRO importe 26 fonctions `nn::ldn` (Initialize, Scan, ScanPrivate,
+  CreateNetwork(Private), Connect(Private), OpenAccessPoint/Station, SetAdvertiseData, Reject, GetNetworkInfo,
+  GetSecurityParameter, AttachStateChangeEvent…) et 40 de `nn::socket`/`nn::nifm`. `runtime/ov_net.c` + `ldn.c`
+  en remplacent 25 ; la 26e, `MakeBroadcastAddress`, est un calcul du SDK, recompilé. Le jeu passe donc par
+  `nn::ldn` puis des sockets UDP, ce que `ldn.c` fait sur le réseau local. Reste à voir s'il marche en vrai
+  (`MTF_NET=ldn`) et comment le faire passer par Internet.
+- Copies locales de Kiro (hors du dépôt) : `.tools/mtfgame/` (le `.nup`), `.tools/mtfwork/` (worktree : jeu extrait,
+  C généré, build), `.tools/mtfcap/` (NRO), `.tools/mtfsh/` (shaders). Rien n'est publié.
+
 ## Échanger des données
 
 Le mainteneur dépose ses fichiers (logs, captures, archives, tout ce qui sert à l'analyse) sur la release
