@@ -13,5 +13,5 @@ runs them from a command line.
 | `layout.py` | Where the installer finds what it runs: a release folder or a repository checkout (`prepare.py` gives its own, the package's `setup/`) |
 | `runner.py` | Which steps run, in what order, and the bookkeeping around them: fresh install, resume and update are one rule |
 | `state.py` | mtf-install.json in the install folder: what built it and which steps finished |
-| `steps.py` | The installer's steps: check, extract, fonts, lift, capture, lift-nro, shaders, build, dlss, finish |
+| `steps.py` | The installer's steps: check, extract, fonts (not run), lift, capture, lift-nro, build, shaders, dlss, finish |
 | `text/` | The steps' messages in English (`en.json`), for the logs and the start screen's error lines |

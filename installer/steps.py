@@ -1,4 +1,4 @@
-"""The installer's steps (docs/installer.md): check, extract, fonts, lift, capture, lift-nro, shaders, build, dlss, finish.
+"""The installer's steps (docs/installer.md): check, extract, fonts, lift, capture, lift-nro, build, shaders, dlss, finish.
 
 Install folder:
   mtf-recomp.exe and its DLLs        the game, built from the player's files on this machine
@@ -845,7 +845,10 @@ class Finish(Step):
             (ctx.temp / name).unlink(missing_ok=True)
 
 
-STEPS = (Check, Extract, Lift, Capture, LiftNro, Shaders, Build, Dlss, Finish)
+# Build before Shaders: the order of the start screen's step list (the shared launcher_setup.cpp: ... generate, compile,
+# shaders ...); the build does not read the shaders, and the shaders read the captured NRO, which stays in the temp
+# folder until Finish (the maintainer saw the shaders done above a build still under way, 26/12/2026)
+STEPS = (Check, Extract, Lift, Capture, LiftNro, Build, Shaders, Dlss, Finish)
 STEP_IDS = [s.id for s in STEPS]
 
 
