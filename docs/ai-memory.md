@@ -156,6 +156,17 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## DLSS et messages en français dans le lanceur (26/12/2026, Kiro, points 2 et 3 de la reprise)
+
+- Page Fichiers du jeu : case **Télécharger NVIDIA DLSS (cartes RTX)** (`MTF_SETUP_DLSS` dans `mtf.ini`, décochée par
+  défaut : cocher accepte la licence de NVIDIA) ; la préparation (`--dlss` de l'installateur, `nvngx_dlss.dll`
+  310.9.1, SHA-256 fixé) ne le télécharge que sur une carte RTX. **Préparer à nouveau** marche sans rechoisir le
+  `.nup` (la copie de la dernière préparation).
+- Les lignes d'erreur de la préparation sont dans la langue du menu : `installer/text/fr.json` (22 messages),
+  `MTF_SETUP_LANG` passé par le lanceur ; le journal reste en anglais.
+- La clé de construction de `mtf-game.dll` ne contient plus `installer/steps.py` mais `BUILD_RULES` (à changer avec
+  les règles de construction), le nom du programme et de sa bibliothèque d'import.
+
 ## Mise à jour bloquée par un `.old` (26/12/2026, mainteneur, `test-1c73459` vers `test-8b1e779`)
 
 - « La mise à jour a échoué : remove …/libc++.dll.old first ». La préparation copie les DLL de `setup/deps/bin` et

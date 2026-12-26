@@ -121,6 +121,8 @@ static const struct { const char *key, *def; } defaults[] = {
     // test builds too (with the key saved on the Game files page)
     {"UPDATE_CHECK", "1"},
     {"UPDATE_TEST", "0"},
+    // ui/launcher/launcher.cpp: the setup downloads NVIDIA DLSS (the player accepted its license on the Game files page)
+    {"SETUP_DLSS", "0"},
     {"PERF_LOG", "1"},              // gfx_stubs.c: log frame-time summary (avg, 1%/0.1% lows, pipe waits) to the log
     {"SAVE_PROFILE", "default"},    // fs_host.c: active save profile ("default" or name under saves/)
 };

@@ -427,6 +427,15 @@ static void setup_progress(const SetupState &st) {
     }
 }
 
+// The setup, with what the start screen decided beside the shared setup_start's arguments, in the environment the
+// child inherits (tools/prepare/prepare.py): the language of its error lines and NVIDIA DLSS. source NULL: the last
+// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again).
+static void start_setup(const char *source) {
+    plat_setenv("MTF_SETUP_LANG", menu_lang());
+    plat_setenv("MTF_SETUP_DLSS", cfg_bool("MTF_SETUP_DLSS") ? "1" : "0");
+    setup_start(L.exe_dir, L.exe_dir, source, source ? 0 : -1);
+}
+
 static void accent_push(void) {
     ImGui::PushStyleColor(ImGuiCol_Button, col4(LOOK_ACCENT));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col4(LOOK_ACCENT_HOT));
@@ -475,7 +484,7 @@ static void page_files(float w, float h) {
         ImGui::BeginDisabled(st.running != 0);
         ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_SOURCE));
         ImGui::SameLine();
-        ImGui::TextWrapped("%s", L.source[0] ? L.source : "-");
+        ImGui::TextWrapped("%s", L.source[0] ? L.source : ok ? menu_text(UI_LAUNCH_SOURCE_LAST) : "-");
         static const SDL_DialogFileFilter kNup[] = {{"Switch 2 package (.nup)", "nup"}};
         if (ImGui::Button(menu_text(UI_LAUNCH_PICK_NUP), ImVec2(0, act_h))) {
             L.picking = 1;
@@ -487,10 +496,19 @@ static void page_files(float w, float h) {
             SDL_ShowOpenFolderDialog(picked, nullptr, L.win, nullptr, false);
         }
         ImGui::Dummy(ImVec2(0, 8 * s));
-        ImGui::BeginDisabled(!L.source[0]);
+        bool dlss = cfg_bool("MTF_SETUP_DLSS") != 0;
+        if (ImGui::Checkbox(menu_text(UI_LAUNCH_DLSS_ON), &dlss)) {
+            cfg_set("MTF_SETUP_DLSS", dlss ? "1" : "0");
+            cfg_save();
+        }
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + fminf(ImGui::GetContentRegionAvail().x, 940 * s));
+        ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_DLSS_HELP));
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, 8 * s));
+        ImGui::BeginDisabled(!L.source[0] && !ok);
         accent_push();   // the page's main action, in the blue
         if (ImGui::Button(menu_text(ok ? UI_LAUNCH_SETUP_AGAIN : UI_LAUNCH_SETUP), ImVec2(0, act_h)))
-            setup_start(L.exe_dir, L.exe_dir, L.source, 0);
+            start_setup(L.source[0] ? L.source : nullptr);
         ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
         ImGui::EndDisabled();
@@ -600,7 +618,7 @@ extern "C" int launcher_run(void) {
         // set up again what the new version changed, from the last setup's copy (prepare.py without --source)
         rt_log("launcher: %s: setting up again what changed", updated ? "updated" : "the game files are another version's");
         L.page = PAGE_FILES;
-        setup_start(L.exe_dir, L.exe_dir, nullptr, -1);
+        start_setup(nullptr);
     } else if (!L.shot_at) {
         update_check_start(L.exe_dir);
     }
