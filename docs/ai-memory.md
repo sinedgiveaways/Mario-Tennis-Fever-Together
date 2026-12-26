@@ -32,8 +32,8 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
 - 26/12/2026 : on **reprend uniquement ce qui nous intéresse** de MTF Recomp, sans fork complet (voir AGENTS.md).
 - 26/12/2026 : ordre du travail : briques connues, puis étude du jeu entre plusieurs PC (plan ci-dessus).
 - 26/12/2026 : dépôt privé ; une mémoire partagée pour toutes les IA, dans ce fichier.
-- 26/12/2026 : un dépôt d'analyse privé, **sans aucune règle ni restriction** sur ce qu'il reçoit (voir « Échanger
-  des données »).
+- 26/12/2026 : un dépôt d'analyse privé, `sinedgiveaways/mtf-analysis`, **sans aucune règle ni restriction** sur ce
+  qu'il reçoit (voir « Échanger des données »).
 - Licence MIT (AGENTS.md), comme MKW Together et `bibliotheque-commune`, pour que le code passe de l'un à l'autre :
   proposée par Kiro le 26/12/2026, **à confirmer** par le mainteneur avant la première release publique.
 
@@ -71,8 +71,9 @@ Le mainteneur dépose ses fichiers (logs, captures, archives, tout ce qui sert �
 `analysis-data` du dépôt d'analyse **privé**. Ce dépôt n'a aucune règle ni restriction sur ce qu'il reçoit (choix du
 mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa connexion GitHub.
 
-- **Dépôt** : `sinedgiveaways/mtf-analysis`, **à créer par le mainteneur** (la création de dépôt est refusée depuis
-  l'environnement de Kiro, HTTP 403). Une fois créé, Kiro y ajoute la release `analysis-data`.
+- **Dépôt** : `sinedgiveaways/mtf-analysis`, créé par le mainteneur le 26/12/2026 (la création de dépôt est refusée
+  depuis l'environnement de Kiro, HTTP 403). Release `analysis-data` créée par Kiro le même jour :
+  https://github.com/sinedgiveaways/mtf-analysis/releases/tag/analysis-data
 - Lister : `gh api repos/sinedgiveaways/mtf-analysis/releases/tags/analysis-data --jq '.assets[]|"\(.id) \(.name)"'`
 - Télécharger : `gh api -H "Accept: application/octet-stream" repos/sinedgiveaways/mtf-analysis/releases/assets/<id>`
   (`gh release download` échoue dans certains environnements).
