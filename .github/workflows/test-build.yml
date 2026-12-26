@@ -94,3 +94,16 @@ jobs:
               --title "Test build $sha" --notes "Test build of $(git rev-parse HEAD). Not a release."
           }
           gh release upload $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --clobber
+
+      - name: Keep the newest test build only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="test-$(git rev-parse --short=7 HEAD)"
+          gh release list --limit 100 --json tagName --jq '.[] | select(.tagName | startswith("test-")) | .tagName' |
+          while read -r old; do
+            [ "$old" = "$tag" ] && continue
+            echo "removing $old"
+            gh release delete "$old" --cleanup-tag -y
+          done

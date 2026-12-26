@@ -18,6 +18,8 @@
 #include "cfg.h"
 #include "game_abi.h"
 #include "host.h"
+#include "ov.h"
+#include "ui_text.h"
 #include "platform/platform.h"
 #include "sha256.h"
 
@@ -487,6 +489,10 @@ int main(int argc, char **argv) {
     game_host_load();
     mem_init();   // first: claim the guest address space before anything else can land there; reads mtf.ini
     rt_log("version: Mario Tennis Fever Together %s, game 1.1.1", rt_port_version);
+    // what a « the menu is in English » report needs first: what Windows says and what each side chose
+    rt_log("lang: Windows %s; game %s (MTF_LANG %s); menu %s (MTF_MENU_LANG '%s', empty follows Windows)",
+           *plat_user_locale() ? plat_user_locale() : "(none)", ov_language(), cfg_value("MTF_LANG"), menu_lang(),
+           cfg_value("MTF_MENU_LANG") ? cfg_value("MTF_MENU_LANG") : "");
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     plat_crash_hook(crash_handler);

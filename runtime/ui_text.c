@@ -897,6 +897,8 @@ static const char *resolve(void) {
     return !strncmp(v, "fr", 2) ? "fr" : "en";
 }
 
+const char *menu_lang(void) { return resolve(); }
+
 const char *menu_text(UiTextId id) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;

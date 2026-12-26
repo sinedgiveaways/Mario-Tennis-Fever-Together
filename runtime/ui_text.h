@@ -362,6 +362,8 @@ typedef enum {
 
 enum { UI_DESC_BYTES = 2048 };   // a row's description with its notes (ui/option_rows.cpp)
 
+// The menu language now: "en" or "fr" (MTF_MENU_LANG, else Windows).
+const char *menu_lang(void);
 // The text of id in the menu language: MTF_MENU_LANG ("en", "fr"), unset the system's (French on a French Windows,
 // else English). A text the language lacks is the English one.
 const char *menu_text(UiTextId id);
