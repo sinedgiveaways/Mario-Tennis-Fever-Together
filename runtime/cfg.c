@@ -117,7 +117,7 @@ static const struct { const char *key, *def; } defaults[] = {
     {"SPLIT_DRAWS", "64"},          // vk_exec.c: the replay's command buffer is submitted in parts of this many draws...
     {"SPLIT_US", "1000"},           // ...and at least this many microseconds of recording, so the GPU starts early
     {"VK_SUBGROUP_PIN", "1"},       // vk_caps.c: pin the subgroup size the shaders were translated for
-    {"PERF_LOG", "1"},              // gfx_stubs.c: log frame-time summary (avg, 1%/0.1% lows, pipe waits) to mtf.log
+    {"PERF_LOG", "1"},              // gfx_stubs.c: log frame-time summary (avg, 1%/0.1% lows, pipe waits) to the log
     {"SAVE_PROFILE", "default"},    // fs_host.c: active save profile ("default" or name under saves/)
 };
 

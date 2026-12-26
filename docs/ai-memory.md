@@ -147,6 +147,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
   choisir dans F1 > Menu et F1 > Jeu.
 
+## Journaux datés (26/12/2026, demandé par le mainteneur)
+
+- « Les logs du jeu n'ont jamais le même nom, comme les diagnostics d'Orbitals » : chaque lancement écrit
+  `logs/mtf-together-AAAAMMJJ-HHMMSS.log` (suffixe `-2`, `-3` pour deux lancements dans la même seconde), les 10 plus
+  récents restent (`runtime/main.c` `log_open`, `LOG_KEEP`). Fini `mtf.log` / `mtf.1.log`… L'installateur datait
+  déjà les siens (`logs/install-<date>.log`).
+
 ## Langue toujours en anglais avec `test-9a9674e` (26/12/2026)
 
 - Le mainteneur a lancé le bon build (`logs2.7z`, 21:11 et 21:12, `mtf.ini` supprimé avant) : menu toujours en
