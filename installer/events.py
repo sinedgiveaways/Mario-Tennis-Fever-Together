@@ -23,7 +23,7 @@ from pathlib import Path
 
 CATALOG = Path(__file__).resolve().parent / 'text' / 'en.json'
 PROGRESS_EVERY = 0.5   # seconds between two progress events of one phase
-GAME_EXE = 'mtf-recomp.exe'   # {game_exe} in the catalogs
+GAME_EXE = 'Mtf-together.exe'   # {game_exe} in the catalogs
 
 
 def load_catalog(path=CATALOG):

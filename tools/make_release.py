@@ -92,7 +92,7 @@ def make_release(version: str, out_dir: Path) -> Path:
     return zip_path
 
 
-PLAYER_DIRS = [
+SETUP_SRC_DIRS = [
     "installer",
     "profiles",
     "recomp",
@@ -100,43 +100,75 @@ PLAYER_DIRS = [
     "tools",
 ]
 
-PLAYER_FILES = [
-    "LICENSE",
-    "README.md",
-    "THIRD_PARTY_NOTICES.md",
+SETUP_SRC_FILES = [
     "CMakeLists.txt",
     "VERSION",
 ]
 
+ROOT_FILES = [
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+]
 
-def make_windows_zip(version: str, out_dir: Path, setup_path: Path, bundle_dir: Path | None = None) -> Path:
-    """Package mario-tennis-fever-together-<version>-windows-x64.zip for players (no docs/tests/installer .py)."""
+# llvm-mingw's C++ runtime, which the program's C++ files (the menus, ImGui, Vulkan Memory Allocator) need beside it
+CXX_RUNTIME = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
+
+
+def python_pth(text: str) -> str:
+    """The embedded Python's search path (python3XX._pth) with ../src: its ".." was MTF Recomp's release folder, where
+    tools/ and recomp/ were; here they are in setup/src, and the setup's `python -m tools.nup_audit` found no module
+    named tools (the maintainer's first setup with the start screen, 26/12/2026). A ._pth file ignores PYTHONPATH."""
+    lines = text.splitlines()
+    if "../src" not in lines:
+        lines.insert(lines.index("..") + 1 if ".." in lines else len(lines), "../src")
+    return "\n".join(lines) + "\n"
+
+
+def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
+    """Package mario-tennis-fever-together-<version>-windows-x64.zip for players, everything in its Mtf-together/:
+
+        Mtf-together.exe, its DLLs    the program: the start screen (runtime/ui/launcher), then the game
+        LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
+        setup/python, llvm, bin, deps  the tools the start screen's setup runs (bin: ninja and the shader translator)
+        setup/src/                     installer/, profiles/, recomp/, runtime/, tools/, CMakeLists.txt, VERSION:
+                                       what tools/prepare/prepare.py builds the game from
+
+    The setup builds the game into the same folder: mtf-game.dll, game/, shaders/, profile/, mtf.ini, logs/."""
     win_zip = out_dir / f"mario-tennis-fever-together-{version}-windows-x64.zip"
-    top = Path(f"mario-tennis-fever-together-{version}")
+    top = Path("Mtf-together")   # always the same folder once extracted (the maintainer, 26/12/2026): no version in it
     if win_zip.exists():
         win_zip.unlink()
+    deps_bin = bundle_dir / "deps" / "bin"
     with zipfile.ZipFile(win_zip, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:
-        for rel in PLAYER_FILES:
-            src = ROOT / rel
-            if src.is_file():
-                zf.write(src, top / rel)
-        for rel in PLAYER_DIRS:
-            src_dir = ROOT / rel
-            if not src_dir.is_dir():
+        for rel in ROOT_FILES:
+            if (ROOT / rel).is_file():
+                zf.write(ROOT / rel, top / rel)
+        for p in sorted((ROOT / "licenses").rglob("*")):
+            if p.is_file():
+                zf.write(p, top / p.relative_to(ROOT))
+        for p in sorted(deps_bin.glob("*")):   # the program and its DLLs at the top
+            if p.is_file() and p.suffix.lower() in (".exe", ".dll"):
+                zf.write(p, top / p.name)
+        for name in CXX_RUNTIME:
+            p = bundle_dir / "llvm" / "x86_64-w64-mingw32" / "bin" / name
+            if p.is_file():
+                zf.write(p, top / name)
+        for p in sorted(bundle_dir.rglob("*")):   # setup/python, llvm, bin, deps
+            if not p.is_file():
                 continue
-            for p in sorted(src_dir.rglob("*")):
+            rel = p.relative_to(bundle_dir)
+            if rel.parent == Path("python") and p.suffix == "._pth":
+                zf.writestr(str(top / "setup" / rel), python_pth(p.read_text(encoding="utf-8")))
+            else:
+                zf.write(p, top / "setup" / rel)
+        for rel in SETUP_SRC_FILES:
+            if (ROOT / rel).is_file():
+                zf.write(ROOT / rel, top / "setup" / "src" / rel)
+        for rel in SETUP_SRC_DIRS:
+            for p in sorted((ROOT / rel).rglob("*")):
                 if p.is_file() and not should_skip(p.relative_to(ROOT)):
-                    zf.write(p, top / p.relative_to(ROOT))
-        if setup_path.is_dir():
-            for p in sorted(setup_path.rglob("*")):
-                if p.is_file():
-                    zf.write(p, top / p.relative_to(setup_path))
-        elif setup_path.is_file():
-            zf.write(setup_path, top / setup_path.name)
-        if bundle_dir is not None and bundle_dir.is_dir():
-            for p in sorted(bundle_dir.rglob("*")):
-                if p.is_file():
-                    zf.write(p, top / p.relative_to(bundle_dir))
+                    zf.write(p, top / "setup" / "src" / p.relative_to(ROOT))
     return win_zip
 
 
@@ -231,14 +263,17 @@ def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None
     subprocess.check_call([ar, "rcs", str(lib_path), *ar_objs])
     print(f"Built {lib_path} ({lib_path.stat().st_size / (1024 * 1024):.2f} MiB)")
 
-    rt_exe = out_lib_dir.parent / "bin" / "mtf-recomp.exe"
-    rt_implib = out_lib_dir / "libmtf-recomp.dll.a"
+    rt_exe = out_lib_dir.parent / "bin" / "Mtf-together.exe"   # installer/steps.py EXE and IMPLIB
+    rt_implib = out_lib_dir / "libmtf-together.dll.a"
     rt_exe.parent.mkdir(parents=True, exist_ok=True)
     rt_rsp = obj_root / "rt_split.rsp"
     rt_rsp.write_text("\n".join(f'"{Path(o).as_posix()}"' for o in [*split_objs, str(rc_obj_path)]) + "\n", encoding="utf-8")
     subprocess.check_call([
         *cxx_cmd, "--target=x86_64-w64-windows-gnu", "-O2", "-g", "-march=x86-64-v2",
         "-fuse-ld=lld", "-Wl,--stack,16777216", "-Wl,--error-limit=0",
+        # a Windows program, not a console one: started from Explorer it opened a black console window beside the start
+        # screen (the maintainer, 26/12/2026); the log goes to logs/ (main.c log_open) and Python's children have none
+        "-mwindows",
         f"-Wl,--export-all-symbols,--out-implib,{rt_implib.as_posix()}",
         f"@{rt_rsp.as_posix()}", f"-L{out_lib_dir.as_posix()}",
         "-lvulkan-1", "-lSDL3", "-lopus", "-lvpx", "-ldatachannel", "-ljuice", "-lsrtp2",
@@ -257,7 +292,7 @@ def main() -> int:
     ap.add_argument("--version", default="0.1.0-dev", help="Release version tag")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "release", help="Output directory")
     ap.add_argument("--windows-zip", action="store_true", help="Also build mario-tennis-fever-together-<version>-windows-x64.zip")
-    ap.add_argument("--bundle-dir", type=Path, default=None, help="Optional self-contained toolchain dir (python/llvm/cmake/bin/deps) to include in Windows zip")
+    ap.add_argument("--bundle-dir", type=Path, default=None, help="The toolchain folder (python/, llvm/, bin/, deps/): setup/ of the Windows zip")
     ap.add_argument("--make-runtime-lib", action="store_true", help="Build libmtfrt.a + mtf.rc.obj into <bundle-dir>/deps/lib before packaging")
     args = ap.parse_args()
     if args.make_runtime_lib:
@@ -269,9 +304,9 @@ def main() -> int:
     size_mb = zip_path.stat().st_size / (1024 * 1024)
     print(f"Created clean release archive: {zip_path} ({size_mb:.2f} MiB)")
     if args.windows_zip:
-        onedir = args.out / "MTF-Recomp-Setup"
-        setup_path = onedir if onedir.is_dir() else (args.out / "MTF-Recomp-Setup.exe")
-        win_zip = make_windows_zip(args.version, args.out, setup_path, args.bundle_dir)
+        if args.bundle_dir is None:
+            ap.error("--windows-zip needs --bundle-dir")
+        win_zip = make_windows_zip(args.version, args.out, args.bundle_dir)
         win_mb = win_zip.stat().st_size / (1024 * 1024)
         print(f"Created Windows archive: {win_zip} ({win_mb:.2f} MiB)")
     return 0

@@ -1,4 +1,4 @@
-"""The installer's steps (docs/installer.md): check, extract, fonts, lift, capture, lift-nro, shaders, build, dlss, finish.
+"""The installer's steps (docs/installer.md): check, extract, fonts, lift, capture, lift-nro, build, shaders, dlss, finish.
 
 Install folder:
   mtf-recomp.exe and its DLLs        the game, built from the player's files on this machine
@@ -28,7 +28,11 @@ from .runner import InstallError, Step
 IS_WIN = os.name == 'nt'
 TITLE = '0400D4201C6EA000'
 UPDATE = '327680'   # 1.1.1
-EXE = 'mtf-recomp.exe' if IS_WIN else 'mtf-recomp'
+# The program, named as its folder (the maintainer, 26/12/2026: no « MTF Recomp » the player sees). Its import library
+# names it, so mtf-game.dll binds to it by this name (game_build_hash includes this file).
+EXE = 'Mtf-together.exe' if IS_WIN else 'Mtf-together'
+IMPLIB = 'libmtf-together.dll.a'   # tools/make_release.py writes it beside libmtfrt.a
+LEGACY_EXE = ('mtf-recomp.exe', 'mtf-recomp.exe.old')   # the program's earlier name, removed by Finish
 GB = 1000 ** 3
 DEST_NEED = 7 * GB     # the game's files (base and update, while extracting), the shaders and the executable
 TEMP_NEED = 2 * GB     # generated C and objects, while the install runs
@@ -85,6 +89,35 @@ def file_sha256(path):
         while block := f.read(1 << 20):
             h.update(block)
     return h.hexdigest()
+
+
+def tree_sha256(root, rels):
+    """One hash over the files at rels under root (a folder: every file below it, by relative path), for a step's key:
+    what its output depends on, not the release's version. Each test build has its own version (the CI writes
+    0.1.0-test.<commit> into VERSION); with that version in the keys every update lifted and built the game again, ten
+    minutes, for a change of the runtime alone (the maintainer, 26/12/2026: avoid installing everything again)."""
+    h = hashlib.sha256()
+    for rel in rels:
+        base = root / rel
+        files = sorted(p for p in base.rglob('*') if p.is_file() and '__pycache__' not in p.parts) if base.is_dir() \
+            else [base] if base.is_file() else []
+        for f in files:
+            h.update(f.relative_to(root).as_posix().encode() + b'\0' + file_sha256(f).encode() + b'\0')
+    return h.hexdigest()
+
+
+def lifter_hash(lay):
+    """The recompiler and the game's patches: what the lifted C depends on beside the game's code."""
+    return tree_sha256(lay.root, ['recomp', f'profiles/{TITLE}/patches.txt', f'profiles/{TITLE}/profile.json'])
+
+
+def game_build_hash(lay):
+    """What mtf-game.dll depends on beside the lifted C: the runtime headers the lifted C and the glue include (the
+    functions it calls in mtf-recomp.exe, bound by name, and MTF_GAME_ABI_VERSION) and the build's rules (this file).
+    Not the runtime itself: a new mtf-recomp.exe with the same headers loads the same mtf-game.dll."""
+    rt = ['runtime/cpu.h', 'runtime/simd.h', 'runtime/simd_fp.h', 'runtime/dispatch.h', 'runtime/host.h',
+          'runtime/game_abi.h', 'installer/steps.py']
+    return tree_sha256(lay.root, rt)
 
 
 def has_c_files(folder):
@@ -409,7 +442,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
         target_flag = ''
     rt_common = f'-O2 -g -Wall -fno-strict-aliasing {march} {rt_defs} {fmap} {rt_inc}'
 
-    split_rt = IS_WIN and portable and (lay.deps / 'lib' / 'libmtf-recomp.dll.a').is_file() and (lay.deps / 'bin' / 'mtf-recomp.exe').is_file()
+    split_rt = IS_WIN and portable and (lay.deps / 'lib' / IMPLIB).is_file() and (lay.deps / 'bin' / EXE).is_file()
     prebuilt_rt = (not split_rt) and (lay.deps / 'lib' / 'libmtfrt.a').is_file()
     link_driver = '$cc' if (split_rt or prebuilt_rt) else '$cxx'
     rt_libs = (f'-Wl,--whole-archive "{(lay.deps / "lib" / "libmtfrt.a").as_posix()}" -Wl,--no-whole-archive -lc++ ' if IS_WIN
@@ -418,7 +451,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
 
     if split_rt:
         link_cmd = (f'$cc --target=x86_64-w64-windows-gnu -shared -O2 -g {march} -fuse-ld=lld -Wl,--error-limit=0 '
-                    f'@"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" -lmtf-recomp -o $out')
+                    f'@"{rsp_file.as_posix()}" "{(lay.deps / "lib" / IMPLIB).as_posix()}" -o $out')
     elif IS_WIN:
         link_cmd = (f'{link_driver} --target=x86_64-w64-windows-gnu -O2 -g {march} -fuse-ld=lld -Wl,--stack,16777216 '
                     f'-Wl,--error-limit=0 @"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" {rt_libs}'
@@ -585,7 +618,7 @@ class Lift(Step):
     readers = ('capture', 'build')
 
     def key(self, ctx):
-        return fingerprint('lift-1', ctx.keys['extract'], ctx.layout.release)
+        return fingerprint('lift-2', ctx.keys['extract'], lifter_hash(ctx.layout))
 
     def current(self, ctx, record):
         return has_c_files(gen(ctx, 'main')) and has_c_files(gen(ctx, 'sdk'))
@@ -632,7 +665,7 @@ class LiftNro(Step):
     readers = ('build',)
 
     def key(self, ctx):
-        return fingerprint('lift-nro-1', ctx.keys['capture'], ctx.layout.release)
+        return fingerprint('lift-nro-2', ctx.keys['capture'], lifter_hash(ctx.layout))
 
     def current(self, ctx, record):
         return has_c_files(gen(ctx, 'nro'))
@@ -684,7 +717,7 @@ class Build(Step):
     id = 'build'
 
     def key(self, ctx):
-        return fingerprint('build-1', ctx.keys['lift'], ctx.keys['lift-nro'], ctx.layout.release, cpu_level())
+        return fingerprint('build-2', ctx.keys['lift'], ctx.keys['lift-nro'], game_build_hash(ctx.layout), cpu_level())
 
     def current(self, ctx, record):
         return (ctx.dest / EXE).is_file()
@@ -803,7 +836,7 @@ class Finish(Step):
             lang = getattr(ctx.options, 'lang', None)
             if lang:
                 extra += f'MENU_LANG = {lang}\n'
-            ini.write_text('# MTF Recomp settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n'
+            ini.write_text('# Mario Tennis Fever Together settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n'
                            '# KEY = value; the MTF_KEY environment variable wins over a line here.\n'
                            + extra, encoding='utf-8')
         (ctx.dest / 'profile').mkdir(exist_ok=True)
@@ -814,9 +847,17 @@ class Finish(Step):
             shutil.rmtree(ctx.temp / name, ignore_errors=True)
         for name in (captured(ctx).name, 'nup-audit.json'):
             (ctx.temp / name).unlink(missing_ok=True)
+        for name in LEGACY_EXE:   # the earlier name's program: not started any more, its game DLL is rebuilt
+            try:
+                (ctx.dest / name).unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
-STEPS = (Check, Extract, Lift, Capture, LiftNro, Shaders, Build, Dlss, Finish)
+# Build before Shaders: the order of the start screen's step list (the shared launcher_setup.cpp: ... generate, compile,
+# shaders ...); the build does not read the shaders, and the shaders read the captured NRO, which stays in the temp
+# folder until Finish (the maintainer saw the shaders done above a build still under way, 26/12/2026)
+STEPS = (Check, Extract, Lift, Capture, LiftNro, Build, Shaders, Dlss, Finish)
 STEP_IDS = [s.id for s in STEPS]
 
 

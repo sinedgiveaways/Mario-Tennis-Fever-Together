@@ -262,7 +262,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_APP_TITLE: {
         wchar_t t[128];
         LONG f = g_fps_x10, ms = g_frame_ms_x10;
-        _snwprintf(t, sizeof t / sizeof *t, L"MTF Recomp - %ld.%ld fps (%ld.%ld ms)", f / 10, f % 10,
+        _snwprintf(t, sizeof t / sizeof *t, L"Mario Tennis Fever Together - %ld.%ld fps (%ld.%ld ms)", f / 10, f % 10,
                    ms / 10, ms % 10);
         t[sizeof t / sizeof *t - 1] = 0;
         SetWindowTextW(h, t);
@@ -367,7 +367,7 @@ static void window_main(void *arg) {
     // button flashes, and MTF_FULLSCREEN waits for the first activation.
     // MTF_BACKGROUND_WINDOW=1 (test runs): no flashing, never fullscreen at start, and F11 keeps the window's place.
     int background = g_background = cfg_get("MTF_BACKGROUND_WINDOW") && atoi(cfg_get("MTF_BACKGROUND_WINDOW"));
-    g_hwnd = CreateWindowExW(0, wc.lpszClassName, L"MTF Recomp", WND_STYLE, CW_USEDEFAULT, CW_USEDEFAULT, ow, oh, NULL,
+    g_hwnd = CreateWindowExW(0, wc.lpszClassName, L"Mario Tennis Fever Together", WND_STYLE, CW_USEDEFAULT, CW_USEDEFAULT, ow, oh, NULL,
                              NULL, inst, NULL);
     if (!g_hwnd) {
         rt_log("gfx: CreateWindowEx failed (%lu)", GetLastError());

@@ -4,6 +4,8 @@ The in-game F1 menu on Dear ImGui.
 
 | File | What it is |
 |---|---|
+| `launcher/` | The start screen before the game and the setup of the game files |
+| `menu/` | The settings rows' look type the shared start-screen look needs |
 | `binds_page.cpp` | The remapping rows of the Controls tab (binds_page.h), adapted from dkb-pc-recomp (MIT) |
 | `binds_page.h` | The remapping rows of the Controls tab (ui/binds_page.cpp) |
 | `fonts/` | The menu's font. |

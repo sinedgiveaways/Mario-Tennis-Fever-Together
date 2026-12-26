@@ -54,7 +54,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `main.c` | mtf-recomp.exe entry: reserves the guest address space, parses the command line and runs one mode |
 | `memory.c` | Guest address space and the memory SVCs |
 | `motion_fusion.c` | Six-axis sensor states (nn::hid::SixAxisSensorState) from gyro and accelerometer samples |
-| `mtf.ico` | The icon of mtf-recomp.exe |
+| `mtf.ico` | The program's icon, made from the maintainer's logo (`ui/launcher/images/logo.png`): 16 to 256 pixels, uncompressed |
 | `mtf.manifest` | The Windows manifest of mtf-recomp.exe (mtf.rc) |
 | `mtf.rc` | mtf-recomp.exe's resources: its icon (mtf.ico, drawn by tools/make_icon.py; gfx_window_win.c gives it to the window) |
 | `nfp.c` | Horizon OS nfp:user IPC service implementation (nn::nfp::detail::IUserManager & IUser) |

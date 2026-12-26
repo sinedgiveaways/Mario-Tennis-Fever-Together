@@ -147,6 +147,78 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
   choisir dans F1 > Menu et F1 > Jeu.
 
+## Pause (26/12/2026, le mainteneur : « on fait une pause et on repasse sur Mario Kart World »)
+
+- Dernier build de test : `test-1c73459` (lanceur, `Mtf-together.exe`, logo, mise à jour des builds de test,
+  préparation qui ne refait que ce qui a changé). PR #9 fusionnée.
+- À reprendre, dans l'ordre du plan : vérifier `test-1c73459` chez le mainteneur (icône, nom, mise à jour depuis la
+  page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
+  Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
+  du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
+## Le lanceur du mainteneur à la place de l'installateur de MTF (26/12/2026, Kiro, branche `feat/launcher`)
+
+- Demandé par le mainteneur (« pourquoi l'installateur n'est pas le même esprit que celui d'Orbitals ou MKW » puis
+  « commence maintenant »). L'écran d'accueil fait partie de `mtf-recomp.exe` : un lancement sans argument l'affiche
+  (`runtime/main.c` `want_launcher`), Jouer relance le processus avec `MTF_LAUNCHED=1`.
+- **Première version** : page principale (titre, Jouer, Fichiers du jeu, Quitter, état des fichiers, version) et
+  page Fichiers du jeu (choisir le `.nup` ou un dossier, Préparer, Annuler, étapes avec barres, erreur). Textes en
+  anglais et en français (vouvoiement, comme Orbitals). Look et préparation **partagés** avec MKW et Orbitals par la
+  bibliothèque commune (`launcher_look`, `launcher_setup`, copiés par `tools/common/sync.py`, bibliothèque à
+  `e5c35f2`) ; `launcher_lastrun` et `launcher_players` copiés mais pas encore compilés.
+- **La préparation** : `tools/prepare/prepare.py` fait tourner les étapes de l'installateur de MTF et traduit ses
+  événements en lignes `step`/`skip`/`progress`/`error`/`done` du `launcher_setup.cpp` partagé (check → check,
+  extract → exefs puis romfs, lift/capture/lift-nro → generate, build → compile, shaders, dlss → warm, finish →
+  cleanup). Journal : `<jeu>/logs/setup-<date>.log`. Le jeu est préparé **dans le dossier du programme**.
+- **Nouveau zip** : `mtf-recomp.exe` et ses DLL en haut, `setup/` (python, llvm, bin, deps) et `setup/src/`
+  (installer, profiles, recomp, runtime, tools, CMakeLists.txt, VERSION). La fenêtre Python de MTF
+  (`MTF-Recomp-Setup.exe`, `gui.py`, `guilogic.py`…) est supprimée, avec son catalogue pt-BR.
+- **Vérifié ici** : tout compile (llvm-mingw, aucun avertissement `-Wall` dans les fichiers ajoutés) ; `prepare.py`
+  avec une copie Linux des outils de MTF et le jeu extrait : lignes `step check`, `step exefs`, `step romfs`,
+  `step generate`, `progress …`, puis `error tool …` à la capture (bibliothèques Linux absentes ici, attendu).
+  **Pas testé sous Windows** : à essayer par le mainteneur.
+- Le zip se décompresse **toujours dans `Mtf-together/`** (le mainteneur, 26/12/2026 : « le dossier devra être tout
+  le temps Mtf-together »), sans version dans le nom ; le nom du zip garde la version.
+- **Ne pas tout réinstaller** (le mainteneur, 26/12/2026 : « si on peut éviter de tout réinstaller, fais-le ») : les
+  clés des étapes `lift`, `lift-nro` et `build` ne contiennent plus la version mais l'empreinte de ce dont leur
+  sortie dépend (`installer/steps.py` `lifter_hash` : `recomp/`, `patches.txt`, `profile.json` ; `game_build_hash` :
+  `cpu.h`, `simd.h`, `simd_fp.h`, `dispatch.h`, `host.h`, `game_abi.h`, `steps.py`). Un build qui ne change que le
+  runtime garde `mtf-game.dll` et les shaders : la préparation ne fait que vérifier et finir.
+- **Mise à jour des builds de test** (demandée le même jour) : `launcher_update` et `tools/prepare/update.py`, copiés
+  d'Orbitals (pas partagés, choix du mainteneur) et adaptés : les builds de test sont les pré-releases `test-<commit>`
+  de ce dépôt privé, lues avec un jeton GitHub (fine-grained, Contents en lecture seule) que le mainteneur colle une
+  fois dans Fichiers du jeu > Builds de test ; gardé chiffré (DPAPI) dans `test-builds.key` à côté du programme.
+  `own_commit` lit les versions `0.1.0-test.<commit>`. Pas de release finale encore : `releases/latest` donne 404,
+  traité comme « aucune ». Après l'installation, le programme redémarre et relance la préparation sans `--source`.
+- **Premier essai de l'écran d'accueil (`test-48c45d8`, 26/12/2026, mainteneur)** : la fenêtre marche (page Fichiers
+  du jeu, choix du `.nup`), mais (1) une **console noire** s'ouvrait à côté : `mtf-recomp.exe` était lié en programme
+  console ; corrigé par `-mwindows` (`tools/make_release.py`, `WIN32` dans `CMakeLists.txt`), le journal va dans
+  `logs/` ; (2) la préparation s'arrêtait à `nup_audit` : « No module named 'tools' ». Le Python embarqué de MTF a un
+  `python314._pth` (`python314.zip`, `.`, `..`, `Lib`, `import site`) qui ignore PYTHONPATH, et son `..` était la
+  racine de la release de MTF ; chez nous les sources sont dans `setup/src`. Corrigé : `make_release.py` ajoute
+  `../src` à ce fichier dans le zip (`python_pth`).
+- **Mise à jour téléchargée mais pas installée** (mainteneur, `test-48c45d8` vers `test-6a891e1`, 26/12/2026) : le
+  remplacement des fichiers (`update_apply`) n'était appelé que par la ligne de mise à jour de la page principale ;
+  lancée depuis Fichiers du jeu d'un dossier pas encore préparé (pas de retour possible à la page principale), elle
+  restait dans `update/`. Corrigé : la boucle de l'écran d'accueil l'installe quelle que soit la page.
+- **Premier jeu lancé depuis l'écran d'accueil (`test-6a891e1`, 26/12/2026, mainteneur)** : préparation complète en
+  8 min (extraction 21 s, recompilation 21 + 56 + 28 s, shaders 222 s, compilation 134 s), jeu à 60 fps, en
+  français (`lang: Windows fr-FR; game fr; menu fr`), sortie normale. Deux erreurs `check.inputs_needed` avant :
+  l'écran d'accueil relançait la préparation sans `--source` après l'échec de la toute première (pas d'extraction
+  enregistrée) ; corrigé, il ne le fait plus que si `mtf-install.json` a une étape `extract`.
+- **Nom et logo** (demandés le même jour) : le programme s'appelle **`Mtf-together.exe`** (comme son dossier ; sa
+  bibliothèque d'import `libmtf-together.dll.a`, `mtf-game.dll` se lie à ce nom, d'où une reconstruction du jeu à la
+  préparation suivante), et plus aucun « MTF Recomp » visible : titre de la fenêtre du jeu, application Vulkan, page
+  du partage navigateur, `mtf.ini`, infos copiées. La préparation supprime `mtf-recomp.exe` et `.old`. Icône
+  `runtime/mtf.ico` et logo de l'écran d'accueil (`runtime/ui/launcher/images/logo.png`, 256 px) tirés du logo du
+  mainteneur (`logo.7z` sur `mtf-analysis`). C'est **un logo personnel du mainteneur**, pas une image tirée du jeu
+  (le mainteneur, 26/12/2026) : exception écrite dans les règles d'AGENTS.md. Ne pas le remettre en question.
+- Le passage de `test-6a891e1` au build suivant par la mise à jour ne marche pas : l'ancien programme relance le
+  fichier qui tourne (`mtf-recomp.exe`, l'ancien) ; ce build-là se télécharge à la main.
+- **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
+  l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
+  noms (`mtf-recomp.exe`, `mtf.ini`).
+
 ## Journaux datés (26/12/2026, demandé par le mainteneur)
 
 - « Les logs du jeu n'ont jamais le même nom, comme les diagnostics d'Orbitals » : chaque lancement écrit

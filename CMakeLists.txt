@@ -146,12 +146,21 @@ set(MTF_RUNTIME_SOURCES
     runtime/ui/menu.cpp
     runtime/ui/binds_page.cpp
     runtime/ui/option_rows.cpp
+    # the start screen before the game (ui/launcher/README.md): launcher_look and launcher_setup are shared with MKW
+    # Together and Orbitals Together (tools/common/sync.py)
+    runtime/ui/launcher/launcher.cpp
+    runtime/ui/launcher/launcher_look.cpp
+    runtime/ui/launcher/launcher_process.cpp
+    runtime/ui/launcher/launcher_setup.cpp
+    runtime/ui/launcher/launcher_update.cpp
     runtime/ui_text.c
     runtime/third_party/imgui/imgui.cpp
     runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp
     runtime/third_party/imgui/imgui_widgets.cpp
     runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdl3.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp
 )
 if(WIN32)
     list(APPEND MTF_RUNTIME_SOURCES
@@ -167,7 +176,7 @@ else()
     message(FATAL_ERROR "Windows only: the Linux port of MTF Recomp is not part of this project")
 endif()
 
-add_executable(mtf-recomp ${MTF_RUNTIME_SOURCES})
+add_executable(mtf-recomp WIN32 ${MTF_RUNTIME_SOURCES})   # WIN32: a Windows program, no console window
 
 if(EXISTS "${PROJECT_SOURCE_DIR}/VERSION")
     file(READ "${PROJECT_SOURCE_DIR}/VERSION" MTF_PORT_VERSION_RAW)
@@ -192,12 +201,13 @@ set_source_files_properties(runtime/ui/menu.cpp runtime/ui/option_rows.cpp PROPE
 set_source_files_properties(runtime/ui/menu_win.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
 set_source_files_properties(runtime/third_party/imgui/imgui.cpp runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp runtime/third_party/imgui/imgui_widgets.cpp
-    runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-w")
+    runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp runtime/third_party/imgui/backends/imgui_impl_sdl3.cpp
+    runtime/third_party/imgui/backends/imgui_impl_sdlrenderer3.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-w")
 
 if(WIN32)
     target_compile_definitions(mtf-recomp PRIVATE ${MTF_CPU_DEFINE} MTF_RUNTIME_SPLIT MTF_PORT_VERSION="${MTF_PORT_VERSION_STR}" _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     # A 16 MiB main-thread stack: the guest's boot runs on it before the first guest thread exists.
-    target_link_options(mtf-recomp PRIVATE -fuse-ld=lld -Wl,--stack,16777216 -Wl,--error-limit=0 -Wl,--export-all-symbols,--out-implib,${CMAKE_CURRENT_BINARY_DIR}/libmtf-recomp.dll.a)
+    target_link_options(mtf-recomp PRIVATE -fuse-ld=lld -Wl,--stack,16777216 -Wl,--error-limit=0 -Wl,--export-all-symbols,--out-implib,${CMAKE_CURRENT_BINARY_DIR}/libmtf-together.dll.a)
     target_link_libraries(mtf-recomp PRIVATE vulkan-1 SDL3 opus vpx datachannel juice srtp2 usrsctp mbedtls mbedx509 mbedcrypto everest p256m iphlpapi psapi bcrypt user32 gdi32 dwmapi imm32 winmm ole32 oleaut32 mfplat mfuuid shell32 uuid pdh rstrtmgr ws2_32 winhttp)
 
     add_library(mtf-game SHARED
@@ -209,7 +219,7 @@ if(WIN32)
     target_compile_definitions(mtf-game PRIVATE MTF_GAME_DLL)
     target_compile_options(mtf-game PRIVATE -O2 -g -Wall -fno-strict-aliasing ${MTF_MARCH})
     target_link_options(mtf-game PRIVATE -fuse-ld=lld -Wl,--error-limit=0)
-    target_link_libraries(mtf-game PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/libmtf-recomp.dll.a")
+    target_link_libraries(mtf-game PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/libmtf-together.dll.a")
     set_target_properties(mtf-game PROPERTIES
         PREFIX ""
         OUTPUT_NAME "mtf-game"
@@ -228,7 +238,7 @@ if(WIN32)
 endif()
 
 set_target_properties(mtf-recomp PROPERTIES
-    OUTPUT_NAME "mtf-recomp"
+    OUTPUT_NAME "Mtf-together"
     RUNTIME_OUTPUT_DIRECTORY "${MTF_OUTPUT_DIR}"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MTF_OUTPUT_DIR}"
 )
