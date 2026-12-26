@@ -318,7 +318,8 @@ def clean(args: argparse.Namespace) -> None:
     each entry is tried again for CLEAN_WAIT seconds."""
     game, n = args.game.resolve(), 0
     for p in game.iterdir():
-        if not p.name.endswith(OLD_SUFFIX):
+        # name.old, and name.old.<n>: an earlier .old the launcher moved aside (launcher_update.cpp update_apply)
+        if not (p.name.endswith(OLD_SUFFIX) or OLD_SUFFIX + "." in p.name):
             continue
         for _ in range(CLEAN_WAIT):
             try:

@@ -156,6 +156,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## Mise à jour bloquée par un `.old` (26/12/2026, mainteneur, `test-1c73459` vers `test-8b1e779`)
+
+- « La mise à jour a échoué : remove …/libc++.dll.old first ». La préparation copie les DLL de `setup/deps/bin` et
+  du compilateur à côté du programme ; celles que l'écran d'accueil tient sont renommées `.old` puis remplacées
+  (`_safe_copy`), même identiques. `update_apply` (copié d'Orbitals) refusait un `.old` déjà là.
+- Corrigé : la préparation ne copie plus un fichier identique (taille et SHA-256) ; `update_apply` met un `.old`
+  existant de côté sous `<nom>.old.<n>` ; `update.py clean` les supprime aussi. Contournement : supprimer les
+  `*.old` du dossier, puis Mettre à jour.
+
 ## Le lanceur du mainteneur à la place de l'installateur de MTF (26/12/2026, Kiro, branche `feat/launcher`)
 
 - Demandé par le mainteneur (« pourquoi l'installateur n'est pas le même esprit que celui d'Orbitals ou MKW » puis

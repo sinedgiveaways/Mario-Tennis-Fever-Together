@@ -735,6 +735,10 @@ class Build(Step):
             try:
                 if src.resolve() == dst.resolve():
                     return
+                # the same file already there (the package's own DLLs beside the program): nothing to replace, and no
+                # .old left behind for a DLL the running start screen holds
+                if dst.is_file() and dst.stat().st_size == src.stat().st_size and file_sha256(dst) == file_sha256(src):
+                    return
             except OSError:
                 pass
             try:
