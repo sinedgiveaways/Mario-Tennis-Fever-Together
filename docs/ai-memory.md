@@ -202,9 +202,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   préparation suivante), et plus aucun « MTF Recomp » visible : titre de la fenêtre du jeu, application Vulkan, page
   du partage navigateur, `mtf.ini`, infos copiées. La préparation supprime `mtf-recomp.exe` et `.old`. Icône
   `runtime/mtf.ico` et logo de l'écran d'accueil (`runtime/ui/launcher/images/logo.png`, 256 px) tirés du logo du
-  mainteneur (`logo.7z` sur `mtf-analysis`). **À trancher avant une release publique** : le logo reprend le logo du
-  jeu (« Mario Tennis Fever »), une marque de Nintendo ; la règle « rien du jeu dans git » d'AGENTS.md n'a pas
-  d'exception écrite pour lui.
+  mainteneur (`logo.7z` sur `mtf-analysis`). C'est **un logo personnel du mainteneur**, pas une image tirée du jeu
+  (le mainteneur, 26/12/2026) : exception écrite dans les règles d'AGENTS.md. Ne pas le remettre en question.
 - Le passage de `test-6a891e1` au build suivant par la mise à jour ne marche pas : l'ancien programme relance le
   fichier qui tourne (`mtf-recomp.exe`, l'ancien) ; ce build-là se télécharge à la main.
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
