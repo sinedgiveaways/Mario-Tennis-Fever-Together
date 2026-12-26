@@ -120,6 +120,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   … UDP HLE over Winsock2 »), branché dans `runtime/ov_net.c` quand `MTF_NET=ldn` (hors ligne sinon). Sa doc dit
   pourtant « pas de `nn::ldn` ». À étudier en premier en 2b : jusqu'où il marche.
 
+## Premier build de test (26/12/2026, Kiro)
+
+- Lancé sur le « go » du mainteneur après la fusion de #2 et #3. Premier essai (run 52002589595) en échec : le
+  `llvm/` du zip de MTF n'a pas les en-têtes C++ (`vk_vma.cpp` : `'cstdint' file not found`). Corrigé dans #4 :
+  llvm-mingw 20261104 complet téléchargé dans `toolchain/` (SHA-256 fixé), comme dans la release de MTF.
+- **`test-b946445`** (run 52002906039, 3 min 30) : https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together/releases/tag/test-b946445,
+  `mario-tennis-fever-together-0.1.0-test.b946445-windows-x64.zip`, 209 Mo, SHA-256
+  `b597b8cfa92d506287076ae2a49c52c4077c1cc80204b31b17cb44a286df4b3c`. Vérifié dans le zip : `MTF-Recomp-Setup.exe`,
+  `bin/xlate/dmsh_xlate.exe`, `deps/bin/mtf-recomp.exe` et `deps/lib/libmtfrt.a` reconstruits à 20:20 (le texte
+  « Réglages de Mario Tennis Fever Together » est dedans), pas de `mtf-updater.exe`.
+- **À essayer par le mainteneur** : l'installation depuis son `.nup`, le démarrage, le menu F1 en français, un match.
+
 ## Analyse avec le jeu du mainteneur (26/12/2026, Kiro)
 
 - **Données** : le mainteneur a déposé son `.nup` 1.1.1 en 8 parties 7z (stockage, 15,8 Go en tout,
