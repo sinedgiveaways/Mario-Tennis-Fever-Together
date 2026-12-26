@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "platform/platform.h"
 #include "ui_text.h"
 
 static const char *const text_en[UI_TEXT_COUNT] = {
@@ -883,13 +884,11 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_ACH_STATUS_CASUAL] = "RecompAchievements : désactivés (triches utilisées)",
 };
 
-// The system's UI language as a catalog language: French (any region) gets fr, the only French catalog.
+// The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional
+// format): French (any region) gets fr, the only French catalog.
 static const char *system_lang(void) {
-#ifdef _WIN32
-    wchar_t name[LOCALE_NAME_MAX_LENGTH];
-    if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) && name[0] == L'f' && name[1] == L'r') return "fr";
-#endif
-    return "en";
+    const char *tag = plat_user_locale();
+    return tag[0] == 'f' && tag[1] == 'r' ? "fr" : "en";
 }
 
 static const char *resolve(void) {

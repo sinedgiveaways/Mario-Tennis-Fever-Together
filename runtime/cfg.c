@@ -81,10 +81,10 @@ static const struct { const char *key, *def; } defaults[] = {
     // vk_exec.c: a masked stencil clear (the game clears bits 0xf0 every frame) clears every bit. A stopgap until the
     // masked clear is replayed as a draw: skipped, the sky stayed dark (open: the low bits are lost)
     {"STENCIL_MASK_FULL", "1"},
-    // ov_system.c: the game's language (nn::oe::GetDesiredLanguage). English unless set: following Windows gave "pt"
-    // (European Portuguese) on a pt-BR system, which the game does not ship, and it fell back to Japanese. auto (or
-    // MTF_LOCALE set) follows the locale.
-    {"LANG", "en-US"},
+    // ov_system.c: the game's language (nn::oe::GetDesiredLanguage). auto follows Windows (plat_user_locale), as on a
+    // console set to that language. MTF Recomp kept English by default: following Windows once gave "pt" (European
+    // Portuguese) on a pt-BR system, which the game does not ship; switch_language maps a pt-BR tag to pt-BR now.
+    {"LANG", "auto"},
     // The Vulkan back end's switches and their defaults. The code reads most of
     // them with cfg_bool or cfg_int, so unset meant off: until 2026-11-07 the port ran with c0 zeroed (FIX_C0: a
     // storage buffer 8 bytes past a 16-byte boundary was read 8 bytes early, which put the NPC blend-shape faces on the

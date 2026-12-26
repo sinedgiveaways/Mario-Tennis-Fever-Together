@@ -132,6 +132,21 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   « Réglages de Mario Tennis Fever Together » est dedans), pas de `mtf-updater.exe`.
 - **À essayer par le mainteneur** : l'installation depuis son `.nup`, le démarrage, le menu F1 en français, un match.
 
+## Essai de `test-b946445` par le mainteneur (26/12/2026)
+
+- **Marche** (logs `logs.7z` sur `mtf-analysis`, deux lancements, RTX 4080, pilote 616.92) : installation depuis le
+  `.nup`, démarrage, menus, cinématiques VP9, environ 60 fps une fois les pipelines construits, sortie normale par
+  la fenêtre. Un arrêt de 8 s (« worst 8054.9 ms ») pendant un chargement, au milieu de créations de pipelines et de
+  textures, à revoir. Des lignes `[RED] nvn: sampler pool ... shares ids with the first pool` viennent du runtime
+  de MTF, inchangé.
+- **Signalé** : le menu F1 et le jeu sont **en anglais** sur le Windows en français du mainteneur. Causes :
+  (1) l'installateur de MTF écrit `MENU_LANG = en` dans `mtf.ini` (la langue de sa fenêtre, anglais sauf pt-BR), ce
+  qui force le menu ; (2) `cfg.c` mettait `LANG = en-US` par défaut pour le jeu. **Corrigé (branche
+  `fix/follow-windows-language`)** : l'installateur n'écrit plus `MENU_LANG`, le jeu est en `auto` par défaut, et la
+  langue de Windows est d'abord la **langue d'affichage** (`GetUserDefaultUILanguage`), puis le format régional
+  (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
+  choisir dans F1 > Menu et F1 > Jeu.
+
 ## Analyse avec le jeu du mainteneur (26/12/2026, Kiro)
 
 - **Données** : le mainteneur a déposé son `.nup` 1.1.1 en 8 parties 7z (stockage, 15,8 Go en tout,
