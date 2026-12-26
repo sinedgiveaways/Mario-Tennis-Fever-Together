@@ -176,7 +176,7 @@ else()
     message(FATAL_ERROR "Windows only: the Linux port of MTF Recomp is not part of this project")
 endif()
 
-add_executable(mtf-recomp ${MTF_RUNTIME_SOURCES})
+add_executable(mtf-recomp WIN32 ${MTF_RUNTIME_SOURCES})   # WIN32: a Windows program, no console window
 
 if(EXISTS "${PROJECT_SOURCE_DIR}/VERSION")
     file(READ "${PROJECT_SOURCE_DIR}/VERSION" MTF_PORT_VERSION_RAW)

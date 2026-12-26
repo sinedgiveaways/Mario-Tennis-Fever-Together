@@ -181,6 +181,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   fois dans Fichiers du jeu > Builds de test ; gardé chiffré (DPAPI) dans `test-builds.key` à côté du programme.
   `own_commit` lit les versions `0.1.0-test.<commit>`. Pas de release finale encore : `releases/latest` donne 404,
   traité comme « aucune ». Après l'installation, le programme redémarre et relance la préparation sans `--source`.
+- **Premier essai de l'écran d'accueil (`test-48c45d8`, 26/12/2026, mainteneur)** : la fenêtre marche (page Fichiers
+  du jeu, choix du `.nup`), mais (1) une **console noire** s'ouvrait à côté : `mtf-recomp.exe` était lié en programme
+  console ; corrigé par `-mwindows` (`tools/make_release.py`, `WIN32` dans `CMakeLists.txt`), le journal va dans
+  `logs/` ; (2) la préparation s'arrêtait à `nup_audit` : « No module named 'tools' ». Le Python embarqué de MTF a un
+  `python314._pth` (`python314.zip`, `.`, `..`, `Lib`, `import site`) qui ignore PYTHONPATH, et son `..` était la
+  racine de la release de MTF ; chez nous les sources sont dans `setup/src`. Corrigé : `make_release.py` ajoute
+  `../src` à ce fichier dans le zip (`python_pth`).
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
   l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
   noms (`mtf-recomp.exe`, `mtf.ini`).

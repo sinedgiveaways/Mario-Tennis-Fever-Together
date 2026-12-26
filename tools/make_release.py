@@ -115,6 +115,16 @@ ROOT_FILES = [
 CXX_RUNTIME = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
 
 
+def python_pth(text: str) -> str:
+    """The embedded Python's search path (python3XX._pth) with ../src: its ".." was MTF Recomp's release folder, where
+    tools/ and recomp/ were; here they are in setup/src, and the setup's `python -m tools.nup_audit` found no module
+    named tools (the maintainer's first setup with the start screen, 26/12/2026). A ._pth file ignores PYTHONPATH."""
+    lines = text.splitlines()
+    if "../src" not in lines:
+        lines.insert(lines.index("..") + 1 if ".." in lines else len(lines), "../src")
+    return "\n".join(lines) + "\n"
+
+
 def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
     """Package mario-tennis-fever-together-<version>-windows-x64.zip for players, everything in its Mtf-together/:
 
@@ -145,8 +155,13 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
             if p.is_file():
                 zf.write(p, top / name)
         for p in sorted(bundle_dir.rglob("*")):   # setup/python, llvm, bin, deps
-            if p.is_file():
-                zf.write(p, top / "setup" / p.relative_to(bundle_dir))
+            if not p.is_file():
+                continue
+            rel = p.relative_to(bundle_dir)
+            if rel.parent == Path("python") and p.suffix == "._pth":
+                zf.writestr(str(top / "setup" / rel), python_pth(p.read_text(encoding="utf-8")))
+            else:
+                zf.write(p, top / "setup" / rel)
         for rel in SETUP_SRC_FILES:
             if (ROOT / rel).is_file():
                 zf.write(ROOT / rel, top / "setup" / "src" / rel)
@@ -256,6 +271,9 @@ def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None
     subprocess.check_call([
         *cxx_cmd, "--target=x86_64-w64-windows-gnu", "-O2", "-g", "-march=x86-64-v2",
         "-fuse-ld=lld", "-Wl,--stack,16777216", "-Wl,--error-limit=0",
+        # a Windows program, not a console one: started from Explorer it opened a black console window beside the start
+        # screen (the maintainer, 26/12/2026); the log goes to logs/ (main.c log_open) and Python's children have none
+        "-mwindows",
         f"-Wl,--export-all-symbols,--out-implib,{rt_implib.as_posix()}",
         f"@{rt_rsp.as_posix()}", f"-L{out_lib_dir.as_posix()}",
         "-lvulkan-1", "-lSDL3", "-lopus", "-lvpx", "-ldatachannel", "-ljuice", "-lsrtp2",
