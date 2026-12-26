@@ -103,6 +103,19 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `llvm`, `python` du zip précédent ; `deps` venant de paquets MSYS2 UCRT64). Même solution chez nous au début :
   `MTF-Recomp-v1.0.2-Windows-x64.zip`, SHA-256 `c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f`.
   À remplacer par des binaires construits ou téléchargés à version et SHA-256 fixés.
+- **Retiré ensuite (Kiro, 26/12, branche `feat/drop-unused`)** : génération d'images, triches et leur onglet F1,
+  vérification de mise à jour et `mtf-updater` (ils pointaient vers les releases de MTF Recomp), bouton de mise à jour
+  de l'installateur, fichiers Linux du runtime. `cheats_profile.h` reste : `achievements.c` y lit les déblocages.
+  Le menu F1 a le **français à la place du portugais du Brésil** (453 textes, choisi sur un Windows en français ou
+  `MTF_MENU_LANG=fr`). L'onglet Multijoueur (partage navigateur) a encore des textes anglais écrits en dur dans
+  `menu.cpp` : à traiter avec le choix du partage navigateur. L'installateur garde ses textes anglais et portugais
+  jusqu'à son remplacement par le lanceur.
+- **Build de test** : `.github/workflows/test-build.yml`, lancé **à la main seulement** (« top » du mainteneur). Il
+  construit la fenêtre d'installation, reconstruit `libmtfrt.a` et `mtf-recomp.exe` depuis nos sources avec les
+  binaires du zip v1.0.2 (SHA-256 vérifié), et publie le zip en pré-release `test-<commit>` **de ce dépôt privé**
+  (pas de jeton à créer ; `mtf-analysis` reste pour les fichiers du mainteneur). Version `0.1.0`, zip
+  `mario-tennis-fever-together-<version>-windows-x64.zip`. Les noms internes (`mtf-recomp.exe`, `mtf.ini`,
+  `MTF-Recomp-Setup.exe`, variables `MTF_*`) restent ceux de MTF Recomp pour l'instant.
 - **Pour l'étape 2b** : MTF a déjà un `nn::ldn` (Local Play) expérimental, `runtime/ldn.c` (838 lignes, « clean-room
   … UDP HLE over Winsock2 »), branché dans `runtime/ov_net.c` quand `MTF_NET=ldn` (hors ligne sinon). Sa doc dit
   pourtant « pas de `nn::ldn` ». À étudier en premier en 2b : jusqu'où il marche.

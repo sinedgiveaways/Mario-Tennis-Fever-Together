@@ -1,0 +1,19 @@
+# On every pull request and push to main: nothing of the game in git, every folder documented, the Python compiles.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python tools/check_content.py
+      - run: python tools/docs/check.py
+      - run: python -m compileall -q recomp installer tools tests

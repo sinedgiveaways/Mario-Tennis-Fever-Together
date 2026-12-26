@@ -1,0 +1,85 @@
+# A test build for the maintainer: the setup, the runtime built from this commit and the tools it needs, in one zip,
+# published as the pre-release test-<commit> of this (private) repository. Started by hand only (the maintainer's
+# « top »), never on push.
+#
+# The compiler, Python, Ninja, the libraries and the shader translator come from MTF Recomp's v1.0.2 Windows zip,
+# pinned by its SHA-256 (docs/research.md « Binaries the build uses »), as MTF Recomp builds its own releases from the
+# previous one. The runtime library and mtf-recomp.exe are rebuilt here from our sources.
+name: Test build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SEED_URL: https://github.com/rafael-fj/mtf-recompiled/releases/download/v1.0.2/MTF-Recomp-v1.0.2-Windows-x64.zip
+  SEED_SHA256: c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Nothing of the game, docs up to date
+        run: |
+          python tools/check_content.py
+          python tools/docs/check.py
+
+      - name: Setup window (PyInstaller)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller pillow
+          python -m installer.gui --selftest
+          $root = (Get-Location).Path
+          python -m PyInstaller --onedir --windowed --noupx --noconfirm --name MTF-Recomp-Setup `
+            --distpath "$root\build\release" --workpath "$root\build\pyinstaller" --specpath "$root\build\pyinstaller" `
+            --paths "$root" --add-data "$root\installer\text;installer\text" `
+            --add-data "$root\installer\assets;installer\assets" "$root\installer\exe_entry.py"
+
+      - name: Binaries from MTF Recomp v1.0.2 (pinned)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build/seed, build/release-bundle | Out-Null
+          Invoke-WebRequest -Uri $env:SEED_URL -OutFile build/seed/seed.zip
+          $sha = (Get-FileHash build/seed/seed.zip -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne $env:SEED_SHA256) { throw "seed zip sha256 $sha, expected $env:SEED_SHA256" }
+          Expand-Archive -Path build/seed/seed.zip -DestinationPath build/seed/x -Force
+          $top = Get-ChildItem build/seed/x -Directory | Select-Object -First 1
+          foreach ($d in @('bin', 'deps', 'llvm', 'python')) {
+            Move-Item -Path (Join-Path $top.FullName $d) -Destination (Join-Path build/release-bundle $d)
+          }
+          # MTF Recomp's own runtime and updater: the runtime is rebuilt below, the updater is not ours
+          Remove-Item -Force build/release-bundle/deps/bin/mtf-recomp.exe, build/release-bundle/deps/bin/mtf-updater.exe,
+            build/release-bundle/deps/lib/libmtfrt.a, build/release-bundle/deps/lib/libmtf-recomp.dll.a,
+            build/release-bundle/deps/lib/mtf.rc.obj
+          Remove-Item -Recurse -Force build/seed
+
+      - name: Runtime and zip
+        shell: pwsh
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $sha = (git rev-parse --short=7 HEAD).Trim()
+          python tools/make_release.py --version "$ver-test.$sha" --windows-zip --make-runtime-lib --bundle-dir build/release-bundle
+          Get-FileHash build/release/*-windows-x64.zip -Algorithm SHA256 | Format-List
+
+      - name: Publish test-<commit>
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = (git rev-parse --short=7 HEAD).Trim()
+          $tag = "test-$sha"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --target (git rev-parse HEAD) --prerelease --latest=false `
+              --title "Test build $sha" --notes "Test build of $(git rev-parse HEAD). Not a release."
+          }
+          gh release upload $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --clobber
