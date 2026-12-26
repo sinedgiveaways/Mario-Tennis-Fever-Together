@@ -14,7 +14,8 @@ toute seule, lui donner cette consigne :
   `sinedgiveaways/Mario-Tennis-Fever-Together`, créé le 26/12/2026.
 - **Version** : aucune. Pas encore de code.
 - **Jeu visé** : Mario Tennis Fever (Switch 2), mise à jour 1.1.1 (`v327680`), Title ID `0400D4201C6EA000`, la seule
-  version que MTF Recomp sait compiler. **À confirmer** : le mainteneur a-t-il cette version (question posée le 26/12).
+  version que MTF Recomp sait compiler. **Confirmé (26/12/2026)** : le mainteneur a
+  `Mario Tennis Fever [0400D4201C6EA000][v327680].nup` (jeu et mise à jour 1.1.1).
 - **Travail ouvert** : étape 1 du plan ci-dessous.
 
 ## Plan (choisi par le mainteneur le 26/12/2026)
