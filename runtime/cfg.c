@@ -68,7 +68,6 @@ static const struct { const char *key, *def; } defaults[] = {
     {"HDR_UI_NITS", "160"},         // the HUD's and the menus' white
     {"FPS_LIMIT", "60"},
     {"DYNAMIC_FPS", "0"},           // gfx_stubs.c: fixed-timestep accumulator (< 60 FPS keeps 1x speed)
-    {"FRAMEGEN", "off"},
     {"BACKGROUND_FPS", "15"},       // gfx_present.c: with no focus and no controller in use; 0 for no limit
     {"VK_PRESENT", "mailbox"},       // gfx_present.c: fifo (VSync), mailbox or immediate; the menu changes it live
     {"FRAME_QUEUE", "0"},
@@ -119,11 +118,6 @@ static const struct { const char *key, *def; } defaults[] = {
     {"SPLIT_US", "1000"},           // ...and at least this many microseconds of recording, so the GPU starts early
     {"VK_SUBGROUP_PIN", "1"},       // vk_caps.c: pin the subgroup size the shaders were translated for
     {"PERF_LOG", "1"},              // gfx_stubs.c: log frame-time summary (avg, 1%/0.1% lows, pipe waits) to mtf.log
-    {"CHEAT_UNLOCK_CHARS", "0"},    // cheats.c: unlock all characters in memory
-    {"CHEAT_UNLOCK_COSTUMES", "0"}, // cheats.c: unlock all alternate character costumes/colors
-    {"CHEAT_UNLOCK_RACKETS", "0"},  // cheats.c: unlock all rackets in memory
-    {"CHEAT_UNLOCK_COURTS", "0"},   // cheats.c: unlock all courts in memory
-    {"CHEAT_UNLOCK_MODES", "0"},    // cheats.c: unlock all tournament cups and modes
     {"SAVE_PROFILE", "default"},    // fs_host.c: active save profile ("default" or name under saves/)
 };
 
@@ -137,7 +131,6 @@ static CfgMeta metas[] = {
     {"VK_PRESENT", NULL, "mailbox|fifo|immediate", LIVE}, {"GPU_INDEX", "", NULL, RESTART},
     {"FPS_LIMIT", NULL, "30|45|60|90|120|display|unlimited", LIVE},
     {"DYNAMIC_FPS", NULL, "0|1", LIVE},
-    {"FRAMEGEN", NULL, "off|120|monitor|unlimited", LIVE},
     {"PERF_OVERLAY", "off", "off|fps|full", LIVE},
     {"BACKGROUND_FPS", NULL, "0|10|15|20|30", LIVE},
     {"OUTPUT_RES", NULL, "auto|720|1080|1440|2160|2880|4320", RESTART},
@@ -208,10 +201,6 @@ static CfgMeta metas[] = {
     {"VK_SUBGROUP_PIN", NULL, "0|1", RESTART}, {"VRAM_HEADROOM", "1", "0|1", RESTART}, {"HEAP_LAZY", "1", "0|1", RESTART},
     {"REPLAY_THREADS", "", "0..16", RESTART},
     {"NAN_GUARD", "0", "0|zero|mark", RESTART},
-    // cheats
-    {"CHEAT_UNLOCK_CHARS", NULL, "0|1", LIVE}, {"CHEAT_UNLOCK_COSTUMES", NULL, "0|1", LIVE},
-    {"CHEAT_UNLOCK_RACKETS", NULL, "0|1", LIVE}, {"CHEAT_UNLOCK_COURTS", NULL, "0|1", LIVE},
-    {"CHEAT_UNLOCK_MODES", NULL, "0|1", LIVE},
     // diagnostics
     {"TRACE", "", NULL, RESTART},
     {"INPUT_RECORD", "", NULL, RESTART}, {"INPUT_REPLAY", "", NULL, RESTART},

@@ -4,6 +4,7 @@
   "state.unreadable": "{path} cannot be read. Choose another folder or delete that file.",
   "state.newer_format": "{path} was written by a newer installer. Use that installer or another folder.",
   "check.release_incomplete": "The setup files are incomplete: {path} is missing. Unpack the whole archive again.",
+  "check.windows_only": "This setup runs on Windows only.",
   "check.inputs_needed": "Choose the game: the .nup or a folder with the game's files.",
   "check.game_missing": "The game file does not exist: {path}",
   "check.content_bad": "{path} is not a folder with the game's files: it needs exefs/ and romfs/ of update {update}, or the updates/ folder the extraction writes.",

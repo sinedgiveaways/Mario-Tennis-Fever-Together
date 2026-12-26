@@ -485,8 +485,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
             rt_sources += ['runtime/gfx_window_win.c', 'runtime/platform/win32.c', 'runtime/ui/menu_win.cpp',
                            'runtime/stream_host.c', 'runtime/stream_webrtc.cpp', 'runtime/stream_hwenc.cpp', 'runtime/mtf.rc']
         else:
-            rt_sources += ['runtime/gfx_window_sdl.c', 'runtime/platform/linux.c', 'runtime/ui/menu_sdl.cpp',
-                           'runtime/stream_linux_stub.c']
+            raise InstallError('check.windows_only')
         for rel_src in rt_sources:
             src = lay.root / rel_src
             obj = (obj_dir / 'rt' / rel_src).with_suffix(obj_ext)
@@ -499,7 +498,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
                     extra = '-std=c++17 -Wno-nullability-completeness'
                 elif rel_src == 'runtime/ui/menu.cpp' and not IS_WIN:
                     extra = f'-std=c++20 -Wa,-I{(lay.root / "runtime" / "ui").as_posix()}'
-                elif rel_src in ('runtime/ui/menu.cpp', 'runtime/ui/menu_win.cpp', 'runtime/ui/menu_sdl.cpp', 'runtime/ui/option_rows.cpp'):
+                elif rel_src in ('runtime/ui/menu.cpp', 'runtime/ui/menu_win.cpp', 'runtime/ui/option_rows.cpp'):
                     extra = '-std=c++20'
                 elif rel_src.startswith('runtime/third_party/imgui/'):
                     extra = '-std=c++17 -w'
@@ -727,10 +726,6 @@ class Build(Step):
                 keep = (f.name == EXE or '.so' in f.name) and not f.name.startswith('libvulkan.')
             if keep:
                 _safe_copy(f, ctx.dest / f.name)
-        for cand in (ctx.layout.root / 'mtf-updater.exe', ctx.layout.deps / 'bin' / 'mtf-updater.exe'):
-            if cand.is_file():
-                _safe_copy(cand, ctx.dest / 'mtf-updater.exe', optional=True)
-                break
 
 
 # ---- 9. NVIDIA DLSS --------------------------------------------------------------------------------------------------

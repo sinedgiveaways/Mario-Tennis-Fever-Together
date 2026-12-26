@@ -23,7 +23,6 @@
 #include "backends/imgui_impl_vulkan.h"
 #include "ui/binds_page.h"
 #include "ui/option_rows.h"
-#include "../cheats.h"
 #include "../achievements.h"
 #include "stream_host.h"
 #ifdef _WIN32
@@ -34,7 +33,6 @@
 
 extern "C" {
 #include "cfg.h"
-#include "update_check.h"
 int gfx_window_refresh_hz(void);
 int vk_dlaa_supported(void);
 #include "input.h"
@@ -316,7 +314,7 @@ extern "C" void menu_vk_release(void) {
 // working directory) as menu-test-<frame>-<page>.png; after the last tab the menu closes.
 // MTF_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (MTF_ prefix optional)
 // at that presented frame, menu open or not. mtf.ini is written only by the pseudo-key SAVE=1.
-enum { TAB_SCREEN, TAB_GRAPHICS, TAB_GAME, TAB_SOUND, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_CHEATS, TAB_MENU, TAB_ADVANCED, TAB_COUNT };
+enum { TAB_SCREEN, TAB_GRAPHICS, TAB_GAME, TAB_SOUND, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_MENU, TAB_ADVANCED, TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -558,26 +556,8 @@ static void tab_screen(float scale) {
     row_gpu();
     static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE};
     opt_choice("MTF_VK_PRESENT", UI_MENU_PRESENT, present, 3, UI_MENU_PRESENT_DESC);
-    int mon_hz = gfx_window_refresh_hz();
-    char mon_label[48];
-    if (mon_hz > 0) snprintf(mon_label, sizeof mon_label, "%s (%d Hz)", menu_text(UI_MENU_FPS_DISPLAY), mon_hz);
-    else snprintf(mon_label, sizeof mon_label, "%s", menu_text(UI_MENU_FPS_DISPLAY));
-
     opt_toggle("MTF_DYNAMIC_FPS", UI_MENU_DYNAMIC_FPS, UI_MENU_DYNAMIC_FPS_DESC);
 
-    const char *fg_cur = cfg_value("MTF_FRAMEGEN");
-    bool fg_on = strcmp(fg_cur, "off") != 0;
-    static char fg_last[16] = "monitor";
-    if (fg_on) snprintf(fg_last, sizeof fg_last, "%s", !strcmp(fg_cur, "auto") ? "monitor" : fg_cur);
-    if (opt_toggle_text("##fg_enable", menu_text(UI_MENU_FRAMEGEN), menu_text(UI_MENU_FRAMEGEN_DESC), fg_on)) {
-        cfg_set("MTF_FRAMEGEN", fg_on ? "off" : fg_last);
-        opt_save_soon();
-    }
-    static const char *const fg_vals[] = {"120", "monitor", "unlimited"};
-    const char *fg_names[] = {"120 FPS", mon_label, menu_text(UI_MENU_FPS_UNLIMITED)};
-    if (!fg_on) opt_disable_next(UI_MENU_FRAMEGEN_FIRST);
-    opt_choice_list("MTF_FRAMEGEN", UI_MENU_FRAMEGEN_TARGET, fg_vals, fg_names, 3, UI_MENU_FRAMEGEN_DESC,
-                    fg_on ? (!strcmp(fg_cur, "auto") ? 1 : -1) : 1);
     static const char *const background[] = {"0", "10", "15", "20", "30"};
     const char *background_names[] = {menu_text(UI_MENU_OFF), "10", "15", "20", "30"};
     opt_choice_list("MTF_BACKGROUND_FPS", UI_MENU_BACKGROUND_FPS, background, background_names, 5,
@@ -1111,76 +1091,6 @@ static void tab_multiplayer(float scale) {
     ImGui::EndChild();
 }
 
-static void tab_cheats(float scale) {
-    static const char *pending_key = nullptr;
-    bool tainted = fs_save_profile_is_tainted(NULL) != 0;
-
-    ImGui::TextWrapped("%s", menu_text(UI_MENU_CHEATS_NOTE));
-    if (tainted) {
-        ImGui::Spacing();
-        ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.35f, 1), "%s", menu_text(UI_MENU_CHEATS_TAINTED_BANNER));
-    }
-    ImGui::Spacing();
-    if (ImGui::Button(menu_text(UI_MENU_CHEATS_UNLOCK_ALL_BTN), ImVec2(200 * scale, 0))) {
-        if (!tainted) {
-            pending_key = "__ALL__";
-            ImGui::OpenPopup("##cheat_warn");
-        } else {
-            cheats_set_all(1);
-            opt_save_soon();
-        }
-    }
-    ImGui::SameLine(0, 12 * scale);
-    if (ImGui::Button(menu_text(UI_MENU_CHEATS_DISABLE_ALL_BTN), ImVec2(170 * scale, 0))) {
-        cheats_set_all(0);
-        opt_save_soon();
-    }
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    opt_begin("##cheats", scale);
-    static const struct { const char *key; UiTextId lbl, desc; } kCheats[] = {
-        {"MTF_CHEAT_UNLOCK_CHARS", UI_MENU_CHEAT_CHARS, UI_MENU_CHEAT_CHARS_DESC},
-        {"MTF_CHEAT_UNLOCK_COSTUMES", UI_MENU_CHEAT_COSTUMES, UI_MENU_CHEAT_COSTUMES_DESC},
-        {"MTF_CHEAT_UNLOCK_RACKETS", UI_MENU_CHEAT_RACKETS, UI_MENU_CHEAT_RACKETS_DESC},
-        {"MTF_CHEAT_UNLOCK_COURTS", UI_MENU_CHEAT_COURTS, UI_MENU_CHEAT_COURTS_DESC},
-        {"MTF_CHEAT_UNLOCK_MODES", UI_MENU_CHEAT_MODES, UI_MENU_CHEAT_MODES_DESC},
-    };
-    for (const auto &c : kCheats) {
-        if (opt_toggle(c.key, c.lbl, c.desc) && cfg_bool(c.key) && !tainted) {
-            cfg_set(c.key, "0");
-            pending_key = c.key;
-            ImGui::OpenPopup("##cheat_warn");
-        }
-    }
-    opt_end();
-
-    ImGui::SetNextWindowSize(ImVec2(520 * scale, 0), ImGuiCond_Always);
-    if (ImGui::BeginPopupModal("##cheat_warn", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
-        g_modal = true;
-        ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.35f, 1), "%s", menu_text(UI_MENU_CHEATS_WARN_TITLE));
-        ImGui::Spacing();
-        ImGui::TextWrapped("%s", menu_text(UI_MENU_CHEATS_WARN_BODY));
-        ImGui::Spacing();
-        if (ImGui::Button(menu_text(UI_MENU_CHEATS_WARN_CONFIRM), ImVec2(200 * scale, 0))) {
-            fs_save_profile_mark_tainted();
-            achievements_notify_casual("Cheats enabled");
-            if (pending_key && !strcmp(pending_key, "__ALL__")) cheats_set_all(1);
-            else if (pending_key) cfg_set(pending_key, "1");
-            opt_save_soon();
-            pending_key = nullptr;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine(0, 12 * scale);
-        if (ImGui::Button(menu_text(UI_MENU_CHEATS_WARN_CANCEL), ImVec2(140 * scale, 0))) {
-            pending_key = nullptr;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-}
-
 static void tab_menu(float scale) {
     opt_begin("##menu", scale);
     static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_PT_BR};
@@ -1396,7 +1306,7 @@ static void restart_confirm(void) {
 
 static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_SCREEN,   UI_MENU_TAB_GRAPHICS,    UI_MENU_TAB_GAME,
                                               UI_MENU_TAB_SOUND,    UI_MENU_TAB_CONTROLS,    UI_MENU_TAB_MULTIPLAYER,
-                                              UI_MENU_TAB_CHEATS,   UI_MENU_TAB_MENU,        UI_MENU_TAB_ADVANCED};
+                                              UI_MENU_TAB_MENU,     UI_MENU_TAB_ADVANCED};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // the page whose first row takes the cursor at its next layout
@@ -1415,34 +1325,6 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, "1.1.1");
     ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - ImGui::CalcTextSize(version).x);
     ImGui::TextDisabled("%s", version);
-
-    UpdateInfo upd{};
-    if (update_check_status(&upd)) {
-        if (upd.state == UPDATE_STATE_DOWNLOADING) {
-            float done_mb = (float)upd.bytes_done / (1024.0f * 1024.0f);
-            float tot_mb = upd.bytes_total ? (float)upd.bytes_total / (1024.0f * 1024.0f) : 0.0f;
-            float frac = upd.bytes_total ? (float)upd.bytes_done / (float)upd.bytes_total : 0.0f;
-            char pmsg[96];
-            snprintf(pmsg, sizeof pmsg, menu_text(UI_MENU_UPDATE_DOWNLOADING), done_mb, tot_mb);
-            ImGui::ProgressBar(frac, ImVec2(280.0f * scale, 0.0f), pmsg);
-        } else if (upd.state == UPDATE_STATE_APPLYING) {
-            ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.25f, 1.0f), "%s", menu_text(UI_MENU_UPDATE_APPLYING));
-        } else if (upd.state == UPDATE_STATE_ERROR) {
-            ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "%s", upd.error[0] ? upd.error : "Update failed.");
-            ImGui::SameLine();
-            if (ImGui::SmallButton(menu_text(UI_MENU_UPDATE_BROWSER))) update_check_open_url();
-        } else {
-            char msg[128];
-            snprintf(msg, sizeof msg, menu_text(UI_MENU_UPDATE_REMINDER), upd.tag, rt_port_version);
-            ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.25f, 1.0f), "%s", msg);
-            ImGui::SameLine();
-            if (update_check_can_install()) {
-                if (ImGui::SmallButton(menu_text(UI_MENU_UPDATE_NOW))) update_check_start_install();
-            } else {
-                if (ImGui::SmallButton(menu_text(UI_MENU_UPDATE_DOWNLOAD))) update_check_open_url();
-            }
-        }
-    }
 
     int step = g_modal || binds_modal()                                                                 ? 0
              : ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_E, false) ? 1
@@ -1474,7 +1356,6 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
             case TAB_SOUND: tab_sound(scale); break;
             case TAB_CONTROLS: tab_controls(scale); break;
             case TAB_MULTIPLAYER: tab_multiplayer(scale); break;
-            case TAB_CHEATS: tab_cheats(scale); break;
             case TAB_MENU: tab_menu(scale); break;
             case TAB_ADVANCED: tab_advanced(scale); break;
             }
@@ -1777,65 +1658,6 @@ static void perf_draw(const MenuTarget *t, float scale) {
 }
 
 // ---- the overlay (present path, present lock held)
-static uint64_t g_toast_start_ns = 0;
-static bool g_toast_done = false;
-static bool g_toast_checked = false;
-
-static bool update_toast_active(void) {
-    if (g_toast_done) return false;
-    UpdateInfo upd{};
-    if (!update_check_status(&upd)) return false;
-    if (!g_toast_checked) {
-        g_toast_checked = true;
-        const char *seen = cfg_get("MTF_UPDATE_NOTIFIED_TAG");
-        if (seen && !strcmp(seen, upd.tag)) {
-            g_toast_done = true;
-            return false;
-        }
-        g_toast_start_ns = plat_now_ns();
-        cfg_set("MTF_UPDATE_NOTIFIED_TAG", upd.tag);
-        cfg_save();
-    }
-    return true;
-}
-
-static void update_toast_draw(const MenuTarget *t, float scale) {
-    if (!update_toast_active()) return;
-    UpdateInfo upd{};
-    if (!update_check_status(&upd)) return;
-    uint64_t now = plat_now_ns();
-    double elapsed = (double)(now - g_toast_start_ns) / 1e9;
-    const double t_in = 0.35, t_hold = 5.0, t_out = 0.45;
-    const double total = t_in + t_hold + t_out;
-    if (elapsed >= total) {
-        g_toast_done = true;
-        return;
-    }
-    float k = 1.0f;
-    if (elapsed < t_in) {
-        float u = (float)(elapsed / t_in);
-        k = 1.0f - (1.0f - u) * (1.0f - u);
-    } else if (elapsed > t_in + t_hold) {
-        float u = (float)((elapsed - (t_in + t_hold)) / t_out);
-        k = 1.0f - u * u;
-    }
-    float y = (-56.0f + 70.0f * k) * scale;
-    ImGui::SetNextWindowPos(ImVec2((float)t->width * 0.5f, y), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.88f * k);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, k);
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.93f, 0.76f, 0.33f, 0.9f * k));
-    ImGui::Begin("##update_toast", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                                                ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
-                                                ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    char msg[160];
-    snprintf(msg, sizeof msg, menu_text(UI_MENU_UPDATE_TOAST), upd.tag);
-    ImGui::TextColored(ImVec4(0.96f, 0.82f, 0.38f, 1.0f), "%s", msg);
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
-}
-
 static uint64_t g_mp_toast_start_ns = 0;
 static int g_mp_toast_player = 0;
 static int g_mp_toast_conn = 0;
@@ -1870,8 +1692,7 @@ static void mp_toast_draw(const MenuTarget *t, float scale) {
         float u = (float)((elapsed - (t_in + t_hold)) / t_out);
         k = 1.0f - u * u;
     }
-    float y_off = update_toast_active() ? 48.0f : 0.0f;
-    float y = (-50.0f + (64.0f + y_off) * k) * scale;
+    float y = (-50.0f + 64.0f * k) * scale;
     ImVec4 col = g_mp_toast_conn ? ImVec4(0.35f, 0.88f, 0.48f, 1.0f) : ImVec4(0.95f, 0.50f, 0.32f, 1.0f);
     ImGui::SetNextWindowPos(ImVec2((float)t->width * 0.5f, y), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
     ImGui::SetNextWindowBgAlpha(0.88f * k);
@@ -1891,7 +1712,6 @@ static void mp_toast_draw(const MenuTarget *t, float scale) {
 }
 
 extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
-    update_check_start();
     if (shot) *shot = NULL;
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
@@ -1906,7 +1726,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             g_tab_request = 0;
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !update_toast_active() && !mp_toast) {
+        } else if (!g_perf_mode && !mp_toast) {
             return 0;
         }
     }
@@ -1961,7 +1781,6 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ImGui::NewFrame();
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
-    update_toast_draw(t, scale);
     mp_toast_draw(t, scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);

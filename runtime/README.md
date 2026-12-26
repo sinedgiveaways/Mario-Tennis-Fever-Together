@@ -18,8 +18,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `boot.c` | The boot driver |
 | `cfg.c` | Settings: MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them |
 | `cfg.h` | Settings: the MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them (cfg.c) |
-| `cheats.c` | F1 > Cheats: in-memory unlocks of characters, outfits, rackets, courts and cups (the layout is profiles/0400D4201C6EA000/cheats_profile.h) |
-| `cheats.h` | The cheats' interface (cheats.c) |
 | `cpu.h` | Guest CPU state and helpers used by recompiled code |
 | `diag_watch.c` | MTF_WATCH=<addr>[+<len>] (hex guest address, len in bytes: default 8, at most 32): which code writes a block of guest memory, and when, against the commands that read it |
 | `diag_watch.h` | MTF_WATCH: which code writes a block of guest memory, and when, against the commands that read it (diag_watch.c) |
@@ -35,7 +33,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `gfx_present.c` | Vulkan surface and swapchain, present blit, 60 Hz vsync thread, focus: the window-system-free half of the window (the other half: gfx_window_win.c, through gfx_wsys.h) |
 | `gfx_shader.c` | Shaders: the game's NVN2 shaders, translated ahead of time to SPIR-V (tools/shaders/translate.py), and the runtime's own (gfx_shader_own) |
 | `gfx_stubs.c` | Hooks of presentation extras this port does not have (HDR output, per-object motion vectors, contact shadows, GPU crumbs, the profiler) and small shared pieces of … |
-| `gfx_window_sdl.c` | The SDL3 back end of the window (gfx_wsys.h), for hosts without Win32 |
 | `gfx_window_win.c` | The Win32 back end of the window (gfx_wsys.h) |
 | `gfx_wsys.h` | Between gfx_present.c (swapchain, present, vsync) and the window system's back end (gfx_window_win.c with Win32, gfx_window_sdl.c with SDL) |
 | `glyph_draw.c` | Drawing the button icons (glyph_draw.h) |
@@ -46,7 +43,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `input.h` | Host input for the game's controller (input.c) |
 | `input_map.c` | Binding tables (keyboard/mouse and gamepad), their totk.ini overrides, the pure mapping functions and the Buttons tab's edits (input_map.h) |
 | `input_map.h` | Keyboard, mouse and gamepad bindings, free of any window system: the tables map platform-neutral key and pad ids to Switch actions |
-| `input_sdl.h` | The SDL3 window's input seams (Linux and other hosts without Win32) |
 | `input_win.h` | The Win32 window's input seams: gfx_window_win.c's window procedure calls these first |
 | `ipc.c` | In-process Horizon IPC: SVCs 0x15, 0x1F, 0x21, 0x22, the sm: service manager and the service table |
 | `ipc.h` | In-process Horizon IPC: HIPC messages with CMIF or TIPC payloads, answered in place in the caller's message buffer |
@@ -107,7 +103,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `stream_host.h` | Clean-room browser streaming host (HTTP + WebSocket + WebCodecs VP8/Opus + TryCloudflare) and remote gamepad/keyboard input receiver for P2-P4 |
 | `stream_hwenc.cpp` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
 | `stream_hwenc.h` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
-| `stream_linux_stub.c` | Temporary Linux stub for browser streaming (Phase L3 will port stream_host/hwenc/webrtc) |
 | `stream_webrtc.cpp` | WebRTC DataChannel peer manager using libdatachannel (MPL-2.0) + MbedTLS |
 | `stream_webrtc.h` | Clean-room WebRTC peer manager (libdatachannel) for low-latency UDP media + input DataChannels |
 | `stubs.c` | Host subsystems that are not ported yet |
@@ -120,8 +115,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ui/` | The in-game F1 menu on Dear ImGui. |
 | `ui_text.c` | The menu catalog (ui_text.h) |
 | `ui_text.h` | The menu catalog (runtime/ui_text.c): the text of the in-game menu and its overlay, keyed by stable ids, in English and Brazilian Portuguese |
-| `update_check.c` | Background GitHub release check for mtf-recomp.exe (non-blocking, silent on network errors) |
-| `update_check.h` | The release check's interface (update_check.c) |
 | `vk.h` | Vulkan-internal header of the graphics layer |
 | `vk_astc.c` | ASTC textures on the GPU |
 | `vk_backend.c` | The Vulkan graphics back end: gfx_vulkan_backend wires the memory and texture layer (vk_memory.c, vk_texture.c), submission and fences (vk_sync.c) and the present |
@@ -136,7 +129,6 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `vk_exec_draw.c` | Draws, binds and dispatches of the Vulkan op-stream replay: the strong vk_exec_op_draw behind vk_exec.c's weak hook |
 | `vk_exec_xfer.c` | Transfers of the Vulkan op-stream replay: buffer and texture copies, texture clears, event signals, counter reports and conditional rendering |
 | `vk_formats.c` | NVN format -> VkFormat for the textures of the graphics layer |
-| `vk_framegen.c` | Frame generation (MKW_FRAMEGEN=off\|auto\|2\|3\|4\|120, off by default |
 | `vk_fsr.c` | AMD FidelityFX Super Resolution 1 on the present path (gfx_present.c present_image) |
 | `vk_hdr.c` | HDR output (MTF_HDR=1, read at start): an HDR10 swapchain (Rec |
 | `vk_headroom.c` | VRAM headroom: the next VMA block of a memory type is allocated on a background thread, not on the render thread |
@@ -150,4 +142,4 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `vk_texture.c` | Vulkan textures of the graphics layer |
 | `vk_usnap.c` | Uniform blocks as of the submit call |
 | `vk_vma.cpp` | Vulkan Memory Allocator implementation (AMD, MIT; from the MSYS2 package vulkan-memory-allocator, not copied) |
-| `*_spv.h` | The compiled SPIR-V of the runtime's own shaders (area_down, astc_decode, bc3_encode, color_grade, dlaa_mask, dlaa_mv, fg_flow, fg_luma, fg_median, fg_synth, fsr_easu, fsr_rcas, fxaa_off, hdr_compose, hdr_encode, hdr_fullscreen, hdr_ui, mirror_sparse, smaa_blend, smaa_edges_high, smaa_edges_low, smaa_edges_medium, smaa_weights_high, smaa_weights_low, smaa_weights_medium, wb_merge), included by the C that draws with them |
+| `*_spv.h` | The compiled SPIR-V of the runtime's own shaders (area_down, astc_decode, bc3_encode, color_grade, dlaa_mask, dlaa_mv, fsr_easu, fsr_rcas, fxaa_off, hdr_compose, hdr_encode, hdr_fullscreen, hdr_ui, mirror_sparse, smaa_blend, smaa_edges_high, smaa_edges_low, smaa_edges_medium, smaa_weights_high, smaa_weights_low, smaa_weights_medium, wb_merge), included by the C that draws with them |

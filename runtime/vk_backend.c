@@ -59,41 +59,17 @@ static void present_main(void *arg) {
         plat_cond_broadcast(&pcv);
         plat_mutex_unlock(&pl);
         if (flight_on) vk_thumbs_frame(j.frame);
-        VkImage fo[VK_FG_MAX];
-        int fw = 0, fh = 0;
-        uint64_t step = 0;
-        int nf = vk_fg_frame(j.image, j.w, j.h, j.has_crop ? j.crop : NULL, j.at, fo, &fw, &fh, &step);
-        int ahead = nf ? vk_present_ahead_max() : 0;
-        int batch = nf <= ahead ? nf : ahead;
-        for (int k = 0; k < batch; k++) vk_present_blit_ahead(fo[k], VK_IMAGE_LAYOUT_GENERAL, VK_FORMAT_R8G8B8A8_UNORM, fw, fh, NULL);
-        if (!nf) vk_present_blit(j.image, VK_IMAGE_LAYOUT_GENERAL, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
+        vk_present_blit(j.image, VK_IMAGE_LAYOUT_GENERAL, j.format, j.w, j.h, j.has_crop ? j.crop : NULL);
         uint64_t f = vk_sync_submit(NULL, 0);   // a timeline value after the blit: deferred destruction waits for the blit too
         if (j.value && f != j.value)
             rt_fatal("vk: the present of frame %llu signalled %llu, queued as %llu", (unsigned long long)j.frame,
                      (unsigned long long)f, (unsigned long long)j.value);
-        if (batch >= nf) {
-            plat_mutex_lock(&pl);
-            busy = 0;
-            plat_cond_broadcast(&pcv);
-            plat_mutex_unlock(&pl);
-        }
+        plat_mutex_lock(&pl);
+        busy = 0;
+        plat_cond_broadcast(&pcv);
+        plat_mutex_unlock(&pl);
         uint64_t t0 = kern_now_ns();
-        uint64_t first = nf && t0 > j.at ? t0 : j.at;
-        for (int k = 1; k < nf; k++) {
-            wait_until(first + (uint64_t)(k - 1) * step);
-            vk_present_flip();
-            perf_flip();
-            if (k - 1 + batch < nf) {
-                vk_present_blit_ahead(fo[k - 1 + batch], VK_IMAGE_LAYOUT_GENERAL, VK_FORMAT_R8G8B8A8_UNORM, fw, fh, NULL);
-                if (k + batch == nf) {
-                    plat_mutex_lock(&pl);
-                    busy = 0;
-                    plat_cond_broadcast(&pcv);
-                    plat_mutex_unlock(&pl);
-                }
-            }
-        }
-        uint64_t target = nf ? first + (uint64_t)(nf - 1) * step : j.at;
+        uint64_t target = j.at;
         wait_until(target);
         uint64_t t1 = kern_now_ns();
         vk_present_flip();
@@ -101,10 +77,10 @@ static void present_main(void *arg) {
         // MTF_TRACE=present: one line per present: the host present's interval, the interval of the game's present
         // calls (when the host present went out before back-edge pacing), the wait and how far past its target it went
         if (rt_trace & RT_TRACE_PRESENT)
-            rt_log("present: frame %llu interval %.3f ms, game %.3f ms, waited %.3f ms, %.3f ms past target, %d made",
+            rt_log("present: frame %llu interval %.3f ms, game %.3f ms, waited %.3f ms, %.3f ms past target",
                    (unsigned long long)j.frame, last ? (t1 - last) / 1e6 : 0.0,
                    last_queued ? (j.queued - last_queued) / 1e6 : 0.0, (t1 - t0) / 1e6,
-                   target && t1 > target ? (t1 - target) / 1e6 : 0.0, nf ? nf - 1 : 0);
+                   target && t1 > target ? (t1 - target) / 1e6 : 0.0);
         last = t1;
         last_queued = j.queued;
         vk_pipeline_autosave();   // starts the autosave thread once

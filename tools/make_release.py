@@ -10,7 +10,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import zipfile
 from pathlib import Path
 
@@ -143,83 +142,6 @@ def make_windows_zip(version: str, out_dir: Path, setup_path: Path, bundle_dir: 
     return win_zip
 
 
-def make_runtime_zip(version: str, out_dir: Path, bundle_dir: Path | None = None) -> Path | None:
-    """Package internal-updater-v<version>-win64.zip for fast in-game runtime updates (~12 MB)."""
-    if bundle_dir is None:
-        return None
-    rt_exe = bundle_dir / "deps" / "bin" / "mtf-recomp.exe"
-    upd_exe = bundle_dir / "deps" / "bin" / "mtf-updater.exe"
-    if not rt_exe.is_file():
-        return None
-    rt_zip = out_dir / f"internal-updater-v{version}-win64.zip"
-    top = Path(f"internal-updater-v{version}-win64")
-    if rt_zip.exists():
-        rt_zip.unlink()
-    manifest = f'{{\n  "version": "{version}",\n  "game_abi": 1,\n  "runtime_only": true\n}}\n'
-    with zipfile.ZipFile(rt_zip, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:
-        zf.writestr(str(top / "mtf-runtime-manifest.json"), manifest)
-        zf.write(rt_exe, top / "mtf-recomp.exe")
-        if upd_exe.is_file():
-            zf.write(upd_exe, top / "mtf-updater.exe")
-        for dll in sorted((bundle_dir / "deps" / "bin").glob("*.dll")):
-            zf.write(dll, top / dll.name)
-        for name in ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll"):
-            p = bundle_dir / "llvm" / "x86_64-w64-mingw32" / "bin" / name
-            if p.is_file():
-                zf.write(p, top / name)
-        for rel in ("LICENSE", "THIRD_PARTY_NOTICES.md", "VERSION"):
-            src = ROOT / rel
-            if src.is_file():
-                zf.write(src, top / rel)
-    return rt_zip
-
-
-def make_linux_tar(version: str, out_dir: Path, bundle_dir: Path | None = None) -> Path:
-    """Package MTF-Recomp-v<version>-Linux-x64-Experimental.tar.gz (Experimental Linux source+installer bundle)."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    tar_path = out_dir / f"MTF-Recomp-v{version}-Linux-x64-Experimental.tar.gz"
-    top = Path(f"MTF-Recomp-v{version}-Linux-x64-Experimental")
-    if tar_path.exists():
-        tar_path.unlink()
-    readme_text = (
-        f"MTF Recomp v{version} — Linux x64 (EXPERIMENTAL)\n"
-        "================================================\n\n"
-        "WARNING: Linux support is EXPERIMENTAL. It is not yet pre-bundled with\n"
-        "Linux native libraries or a standalone binary.\n\n"
-        "System requirements (install via your distro package manager):\n"
-        "  - Python 3.11+ (with python3-tk for GUI)\n"
-        "  - CMake, Ninja, Clang / Clang++ (LLD)\n"
-        "  - .NET 8/9 Runtime (for tools/shaders/translate.py with bin/xlate)\n"
-        "  - Development libraries: Vulkan, SDL3, libvpx, opus, libdatachannel\n\n"
-        "Usage:\n"
-        "  python3 -m installer\n\n"
-        "First-run note: Brief shader/pipeline compilation stutters may occur on\n"
-        "your first launch; subsequent runs will be smooth.\n"
-    ).encode("utf-8")
-    with tarfile.open(tar_path, "w:gz") as tf:
-        ti = tarfile.TarInfo((top / "README-LINUX-EXPERIMENTAL.txt").as_posix())
-        ti.size = len(readme_text)
-        ti.mode = 0o644
-        tf.addfile(ti, io.BytesIO(readme_text))
-        for rel in PLAYER_FILES:
-            src = ROOT / rel
-            if src.is_file():
-                tf.add(src, arcname=(top / rel).as_posix())
-        for rel in PLAYER_DIRS:
-            src_dir = ROOT / rel
-            if not src_dir.is_dir():
-                continue
-            for p in sorted(src_dir.rglob("*")):
-                if p.is_file() and not should_skip(p.relative_to(ROOT)):
-                    tf.add(p, arcname=(top / p.relative_to(ROOT)).as_posix())
-        if bundle_dir is not None and (bundle_dir / "bin" / "xlate").is_dir():
-            for p in sorted((bundle_dir / "bin" / "xlate").rglob("*")):
-                if p.is_file():
-                    arc = top / "bin" / "xlate" / p.relative_to(bundle_dir / "bin" / "xlate")
-                    tf.add(p, arcname=arc.as_posix())
-    return tar_path
-
-
 def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None:
     """Pre-compile runtime C/C++ sources (except loader.c/memory.c which include layout.h) into libmtfrt.a + mtf.rc.obj."""
     cmake_text = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
@@ -330,11 +252,6 @@ def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None
     print(f"Built split runtime {rt_exe} ({rt_exe.stat().st_size / (1024 * 1024):.2f} MiB)")
     shutil.rmtree(obj_root, ignore_errors=True)
 
-    updater_bin = out_lib_dir.parent / "bin" / "mtf-updater.exe"
-    updater_bin.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.check_call([cc, "--target=x86_64-w64-windows-gnu", "-O2", "-Wall", "-mwindows", "-fuse-ld=lld",
-                           str(ROOT / "tools" / "mtf_updater.c"), "-lcomctl32", "-o", str(updater_bin)])
-    print(f"Built {updater_bin}")
 
 
 def main() -> int:
@@ -342,7 +259,6 @@ def main() -> int:
     ap.add_argument("--version", default="0.1.0-dev", help="Release version tag")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "release", help="Output directory")
     ap.add_argument("--windows-zip", action="store_true", help="Also build MTF-Recomp-v<version>-Windows-x64.zip")
-    ap.add_argument("--linux-tar", action="store_true", help="Also build MTF-Recomp-v<version>-Linux-x64-Experimental.tar.gz")
     ap.add_argument("--bundle-dir", type=Path, default=None, help="Optional self-contained toolchain dir (python/llvm/cmake/bin/deps) to include in Windows zip")
     ap.add_argument("--make-runtime-lib", action="store_true", help="Build libmtfrt.a + mtf.rc.obj into <bundle-dir>/deps/lib before packaging")
     args = ap.parse_args()
@@ -360,14 +276,6 @@ def main() -> int:
         win_zip = make_windows_zip(args.version, args.out, setup_path, args.bundle_dir)
         win_mb = win_zip.stat().st_size / (1024 * 1024)
         print(f"Created RecompLauncher Windows archive: {win_zip} ({win_mb:.2f} MiB)")
-        rt_zip = make_runtime_zip(args.version, args.out, args.bundle_dir)
-        if rt_zip is not None:
-            rt_mb = rt_zip.stat().st_size / (1024 * 1024)
-            print(f"Created Fast Runtime Update archive: {rt_zip} ({rt_mb:.2f} MiB)")
-    if args.linux_tar:
-        lin_tar = make_linux_tar(args.version, args.out, args.bundle_dir)
-        lin_mb = lin_tar.stat().st_size / (1024 * 1024)
-        print(f"Created Experimental Linux archive: {lin_tar} ({lin_mb:.2f} MiB)")
     return 0
 
 

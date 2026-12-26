@@ -112,7 +112,6 @@ set(MTF_RUNTIME_SOURCES
     runtime/ro.c
     runtime/romfs.c
     runtime/sha256.c
-    runtime/cheats.c
     runtime/stubs.c
     runtime/svc.c
     runtime/tex_astc.c
@@ -124,7 +123,6 @@ set(MTF_RUNTIME_SOURCES
     runtime/vk_color.c
     runtime/vk_device.c
     runtime/vk_dlaa.c
-    runtime/vk_framegen.c
     runtime/vk_fsr.c
     runtime/vk_smaa.c
     runtime/vk_hdr.c
@@ -149,7 +147,6 @@ set(MTF_RUNTIME_SOURCES
     runtime/ui/binds_page.cpp
     runtime/ui/option_rows.cpp
     runtime/ui_text.c
-    runtime/update_check.c
     runtime/third_party/imgui/imgui.cpp
     runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp
@@ -167,23 +164,10 @@ if(WIN32)
         runtime/mtf.rc
     )
 else()
-    list(APPEND MTF_RUNTIME_SOURCES
-        runtime/gfx_window_sdl.c
-        runtime/platform/linux.c
-        runtime/ui/menu_sdl.cpp
-        runtime/stream_linux_stub.c
-    )
+    message(FATAL_ERROR "Windows only: the Linux port of MTF Recomp is not part of this project")
 endif()
 
-if(WIN32)
-    add_executable(mtf-recomp ${MTF_RUNTIME_SOURCES})
-else()
-    add_executable(mtf-recomp
-        ${MTF_RUNTIME_SOURCES}
-        "${MTF_GLUE_DIR}/modules.c"
-        $<TARGET_OBJECTS:mtf-generated-code>
-    )
-endif()
+add_executable(mtf-recomp ${MTF_RUNTIME_SOURCES})
 
 if(EXISTS "${PROJECT_SOURCE_DIR}/VERSION")
     file(READ "${PROJECT_SOURCE_DIR}/VERSION" MTF_PORT_VERSION_RAW)
@@ -205,12 +189,7 @@ if(MTF_SANITIZE)
 endif()
 set_source_files_properties(runtime/vk_vma.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-Wno-nullability-completeness")
 set_source_files_properties(runtime/ui/menu.cpp runtime/ui/option_rows.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
-if(WIN32)
-    set_source_files_properties(runtime/ui/menu_win.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
-else()
-    set_source_files_properties(runtime/ui/menu.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20;-Wa,-I${PROJECT_SOURCE_DIR}/runtime/ui")
-    set_source_files_properties(runtime/ui/menu_sdl.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
-endif()
+set_source_files_properties(runtime/ui/menu_win.cpp PROPERTIES COMPILE_OPTIONS "-std=c++20")
 set_source_files_properties(runtime/third_party/imgui/imgui.cpp runtime/third_party/imgui/imgui_draw.cpp
     runtime/third_party/imgui/imgui_tables.cpp runtime/third_party/imgui/imgui_widgets.cpp
     runtime/third_party/imgui/backends/imgui_impl_vulkan.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17;-w")
@@ -245,24 +224,6 @@ if(WIN32)
     list(APPEND MTF_DEPS_DLLS "${MTF_CXX_BIN}/../x86_64-w64-mingw32/bin/libc++.dll" "${MTF_CXX_BIN}/../x86_64-w64-mingw32/bin/libunwind.dll" "${MTF_CXX_BIN}/../x86_64-w64-mingw32/bin/libwinpthread-1.dll")
     foreach(MTF_DLL IN LISTS MTF_DEPS_DLLS)
         add_custom_command(TARGET mtf-recomp POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MTF_DLL}" "${MTF_OUTPUT_DIR}/")
-    endforeach()
-
-    add_executable(mtf-updater WIN32 tools/mtf_updater.c)
-    target_compile_options(mtf-updater PRIVATE -O2 -Wall)
-    target_link_libraries(mtf-updater PRIVATE comctl32)
-    target_link_options(mtf-updater PRIVATE -fuse-ld=lld)
-    set_target_properties(mtf-updater PROPERTIES
-        OUTPUT_NAME "mtf-updater"
-        RUNTIME_OUTPUT_DIRECTORY "${MTF_OUTPUT_DIR}"
-        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MTF_OUTPUT_DIR}"
-    )
-else()
-    target_compile_definitions(mtf-recomp PRIVATE ${MTF_CPU_DEFINE} MTF_PORT_VERSION="${MTF_PORT_VERSION_STR}" _GNU_SOURCE)
-    target_link_options(mtf-recomp PRIVATE -fuse-ld=lld -Wl,-rpath,$ORIGIN)
-    target_link_libraries(mtf-recomp PRIVATE vulkan SDL3 opus vpx curl pthread dl m)
-    file(GLOB MTF_DEPS_SOS "${MTF_DEPS_DIR}/lib/libSDL3.so*")
-    foreach(MTF_SO IN LISTS MTF_DEPS_SOS)
-        add_custom_command(TARGET mtf-recomp POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MTF_SO}" "${MTF_OUTPUT_DIR}/")
     endforeach()
 endif()
 
