@@ -486,7 +486,7 @@ static int usage(const char *argv0) {
 int main(int argc, char **argv) {
     game_host_load();
     mem_init();   // first: claim the guest address space before anything else can land there; reads mtf.ini
-    rt_log("version: MTF Recomp %s, game 1.1.1", rt_port_version);
+    rt_log("version: Mario Tennis Fever Together %s, game 1.1.1", rt_port_version);
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     plat_crash_hook(crash_handler);

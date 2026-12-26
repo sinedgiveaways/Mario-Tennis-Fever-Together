@@ -76,6 +76,8 @@ jobs:
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
           $sha = (git rev-parse --short=7 HEAD).Trim()
+          # the runtime's version (mtf.log's first lines, the F1 menu's title line) names the test build
+          Set-Content -Path VERSION -Value "$ver-test.$sha" -NoNewline
           python tools/make_release.py --version "$ver-test.$sha" --windows-zip --make-runtime-lib --bundle-dir build/release-bundle
           Get-FileHash build/release/*-windows-x64.zip -Algorithm SHA256 | Format-List
 
