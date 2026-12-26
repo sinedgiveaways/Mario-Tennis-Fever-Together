@@ -167,6 +167,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - La clé de construction de `mtf-game.dll` ne contient plus `installer/steps.py` mais `BUILD_RULES` (à changer avec
   les règles de construction), le nom du programme et de sa bibliothèque d'import.
 
+## Mise à jour pas proposée au démarrage (26/12/2026, mainteneur, `test-8b1e779` → `test-b7569e4`)
+
+- Programme fermé et relancé après la publication : rien de proposé ; « Chercher une mise à jour maintenant » l'a
+  trouvée, puis la mise à jour s'est faite sans problème. Le démarrage ne cherchait pas quand il relançait lui-même la
+  préparation (`setup_from_other_version`). Corrigé (branche `fix/update-old-files`) : il cherche à chaque démarrage
+  sauf juste après une mise à jour, et toutes les 10 minutes tant que l'écran d'accueil est ouvert. Cause exacte à
+  confirmer avec le journal `mtf-together-launcher-*.log` de ce démarrage.
+
 ## Mise à jour bloquée par un `.old` (26/12/2026, mainteneur, `test-1c73459` vers `test-8b1e779`)
 
 - « La mise à jour a échoué : remove …/libc++.dll.old first ». La préparation copie les DLL de `setup/deps/bin` et

@@ -56,6 +56,7 @@ int menu_roboto_ttf_size(void);
 }
 
 enum { PAGE_MAIN, PAGE_FILES };
+enum : uint64_t { CHECK_EVERY_MS = 10 * 60 * 1000 };   // the start screen looks for a newer build again
 
 static struct {
     SDL_Window *win;
@@ -619,12 +620,19 @@ extern "C" int launcher_run(void) {
         rt_log("launcher: %s: setting up again what changed", updated ? "updated" : "the game files are another version's");
         L.page = PAGE_FILES;
         start_setup(nullptr);
-    } else if (!L.shot_at) {
-        update_check_start(L.exe_dir);
     }
+    // a newer build is looked for at every start but the one right after an update: a start that set the game up again
+    // by itself used to skip it (the maintainer saw no offer after a restart, 26/12/2026); and again every 10 minutes
+    // while the start screen is open (CHECK_EVERY_MS), for a build published meanwhile
+    if (!L.shot_at && !updated) update_check_start(L.exe_dir);
+    uint64_t checked_ms = plat_now_ms();
     rt_log("launcher: start screen in %s, game files %s, setup tools %s", L.exe_dir,
            launcher_game_ready(L.exe_dir) ? "ready" : "not set up", L.tools ? "present" : "missing");
     for (long frame = 1; L.result < 0; frame++) {
+        if (!L.shot_at && plat_now_ms() - checked_ms > CHECK_EVERY_MS) {
+            checked_ms = plat_now_ms();
+            check_again();
+        }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == L.picked_event) {
