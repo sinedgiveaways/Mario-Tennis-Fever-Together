@@ -147,6 +147,17 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`plat_user_locale`, pour le jeu et le menu). Un `mtf.ini` déjà écrit garde `MENU_LANG = en` : le supprimer, ou
   choisir dans F1 > Menu et F1 > Jeu.
 
+## Langue toujours en anglais avec `test-9a9674e` (26/12/2026)
+
+- Le mainteneur a lancé le bon build (`logs2.7z`, 21:11 et 21:12, `mtf.ini` supprimé avant) : menu toujours en
+  anglais. **Cause probable** : il a installé le nouveau zip dans le dossier du premier build ; l'installateur saute
+  les étapes `lift`, `lift-nro` et `build` quand leur empreinte n'a pas changé, et cette empreinte contient la
+  version lue dans `VERSION`, « 0.1.0 » dans les deux zips. L'ancien `mtf-recomp.exe` est donc resté. Corrigé par #6
+  (le build de test écrit `0.1.0-test.<commit>` dans `VERSION` : chaque build de test refait ces étapes) et par une
+  ligne `lang:` au début de `mtf.log` (langue de Windows, langue du jeu, langue du menu et d'où elles viennent).
+- Le mainteneur veut que les **anciens builds de test soient supprimés** : `test-build.yml` ne garde plus que le
+  dernier `test-<commit>`.
+
 ## Analyse avec le jeu du mainteneur (26/12/2026, Kiro)
 
 - **Données** : le mainteneur a déposé son `.nup` 1.1.1 en 8 parties 7z (stockage, 15,8 Go en tout,
