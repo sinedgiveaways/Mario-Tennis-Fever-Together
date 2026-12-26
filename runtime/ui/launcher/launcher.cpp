@@ -106,7 +106,10 @@ static bool setup_from_other_version(void) {
     // maintainer's first setup failed before it, and every start after the update asked for the game again)
     const char *at = strstr(json, "\"extract\"") ? strstr(json, "\"release\"") : nullptr;
     bool other = false;
-    if (at && (at = strchr(at + 9, '"')) && (at = strchr(at + 1, '"'))) {
+    // at + 9 is past "release"; the next quote opens the value. One strchr too many used to land on the value's closing
+    // quote and compare the text up to "steps" instead: every start set the game up again and, before 8cc3a2e, skipped
+    // the update check (the maintainer's launcher logs, 27/12/2026)
+    if (at && (at = strchr(at + 9, '"'))) {
         const char *end = strchr(++at, '"');
         other = end && ((size_t)(end - at) != strlen(rt_port_version) || strncmp(at, rt_port_version, (size_t)(end - at)));
     }
