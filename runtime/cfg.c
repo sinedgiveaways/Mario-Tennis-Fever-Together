@@ -402,7 +402,7 @@ static int save_to_ini(void) {
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "w");
     if (!f) return 0;
-    fprintf(f, "# MTF Recomp settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n"
+    fprintf(f, "# Mario Tennis Fever Together settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n"
                "# KEY = value; the MTF_KEY environment variable wins over a line here.\n");
     int ok = 1;
     for (int i = 0; i < n_entries; i++)

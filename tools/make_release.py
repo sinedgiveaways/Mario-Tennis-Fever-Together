@@ -128,7 +128,7 @@ def python_pth(text: str) -> str:
 def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
     """Package mario-tennis-fever-together-<version>-windows-x64.zip for players, everything in its Mtf-together/:
 
-        mtf-recomp.exe, its DLLs      the program: the start screen (runtime/ui/launcher), then the game
+        Mtf-together.exe, its DLLs    the program: the start screen (runtime/ui/launcher), then the game
         LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
         setup/python, llvm, bin, deps  the tools the start screen's setup runs (bin: ninja and the shader translator)
         setup/src/                     installer/, profiles/, recomp/, runtime/, tools/, CMakeLists.txt, VERSION:
@@ -263,8 +263,8 @@ def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None
     subprocess.check_call([ar, "rcs", str(lib_path), *ar_objs])
     print(f"Built {lib_path} ({lib_path.stat().st_size / (1024 * 1024):.2f} MiB)")
 
-    rt_exe = out_lib_dir.parent / "bin" / "mtf-recomp.exe"
-    rt_implib = out_lib_dir / "libmtf-recomp.dll.a"
+    rt_exe = out_lib_dir.parent / "bin" / "Mtf-together.exe"   # installer/steps.py EXE and IMPLIB
+    rt_implib = out_lib_dir / "libmtf-together.dll.a"
     rt_exe.parent.mkdir(parents=True, exist_ok=True)
     rt_rsp = obj_root / "rt_split.rsp"
     rt_rsp.write_text("\n".join(f'"{Path(o).as_posix()}"' for o in [*split_objs, str(rc_obj_path)]) + "\n", encoding="utf-8")

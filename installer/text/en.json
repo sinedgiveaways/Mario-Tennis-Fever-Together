@@ -106,7 +106,7 @@
   "ui.amount_parts": "{done} / {total} parts",
   "ui.amount_other": "{done} / {total} {unit}",
   "ui.seconds": "{n} s",
-  "launcher.title": "MTF Recomp Setup",
+  "launcher.title": "Mario Tennis Fever Together Setup",
   "launcher.python_missing": "The setup files are incomplete: the python folder next to MTF-Setup.exe is missing. Unpack the whole archive again and start MTF-Setup.exe from the unpacked folder.",
   "check.firmware_bad": "{path} has no firmware files: choose the Contents/registered folder of a firmware, or a folder with the system fonts.",
   "check.keys_needed": "Reading the firmware takes its prod.keys: choose the file, or leave the firmware empty.",

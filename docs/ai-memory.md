@@ -192,6 +192,21 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   remplacement des fichiers (`update_apply`) n'était appelé que par la ligne de mise à jour de la page principale ;
   lancée depuis Fichiers du jeu d'un dossier pas encore préparé (pas de retour possible à la page principale), elle
   restait dans `update/`. Corrigé : la boucle de l'écran d'accueil l'installe quelle que soit la page.
+- **Premier jeu lancé depuis l'écran d'accueil (`test-6a891e1`, 26/12/2026, mainteneur)** : préparation complète en
+  8 min (extraction 21 s, recompilation 21 + 56 + 28 s, shaders 222 s, compilation 134 s), jeu à 60 fps, en
+  français (`lang: Windows fr-FR; game fr; menu fr`), sortie normale. Deux erreurs `check.inputs_needed` avant :
+  l'écran d'accueil relançait la préparation sans `--source` après l'échec de la toute première (pas d'extraction
+  enregistrée) ; corrigé, il ne le fait plus que si `mtf-install.json` a une étape `extract`.
+- **Nom et logo** (demandés le même jour) : le programme s'appelle **`Mtf-together.exe`** (comme son dossier ; sa
+  bibliothèque d'import `libmtf-together.dll.a`, `mtf-game.dll` se lie à ce nom, d'où une reconstruction du jeu à la
+  préparation suivante), et plus aucun « MTF Recomp » visible : titre de la fenêtre du jeu, application Vulkan, page
+  du partage navigateur, `mtf.ini`, infos copiées. La préparation supprime `mtf-recomp.exe` et `.old`. Icône
+  `runtime/mtf.ico` et logo de l'écran d'accueil (`runtime/ui/launcher/images/logo.png`, 256 px) tirés du logo du
+  mainteneur (`logo.7z` sur `mtf-analysis`). **À trancher avant une release publique** : le logo reprend le logo du
+  jeu (« Mario Tennis Fever »), une marque de Nintendo ; la règle « rien du jeu dans git » d'AGENTS.md n'a pas
+  d'exception écrite pour lui.
+- Le passage de `test-6a891e1` au build suivant par la mise à jour ne marche pas : l'ancien programme relance le
+  fichier qui tourne (`mtf-recomp.exe`, l'ancien) ; ce build-là se télécharge à la main.
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
   l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
   noms (`mtf-recomp.exe`, `mtf.ini`).

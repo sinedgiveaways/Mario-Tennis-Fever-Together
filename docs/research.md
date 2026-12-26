@@ -12,6 +12,7 @@ kept as MTF Recomp wrote it.
 | [sinedgiveaways/mkw-remote-together](https://github.com/sinedgiveaways/mkw-remote-together) (MKW Together) | `afab0c58` | MIT, the maintainer's own code | `tools/docs/check.py` (adapted) |
 | [sinedgiveaways/Orbitals-Together](https://github.com/sinedgiveaways/Orbitals-Together) (Orbitals Together) | `7bd0cf1` | GPL-3.0, the maintainer's own code | `runtime/ui/launcher/launcher.cpp` (adapted: the main page, the Play button, the menu rows, the Game files page and its step list), `runtime/ui/launcher/launcher_process.cpp` |
 | `sinedgiveaways/bibliotheque-commune` (private, the library shared with MKW Together and Orbitals Together) | `e5c35f2` | MIT, the maintainer's own code | copies by `tools/common/sync.py` (`tools/common/common.lock.json`): `runtime/ui/launcher/launcher_look.*`, `launcher_setup.*`, `launcher_lastrun.*`, `launcher_players.*`, `internet/lan_lobby.cjs`, `tools/common/sync.py` |
+| [nothings/stb](https://github.com/nothings/stb) stb_image | `6b5799b` (v2.34), as Orbitals Together carries it | public domain or MIT (in the file) | `runtime/third_party/stb/stb_image.h`, unmodified |
 | [Dear ImGui](https://github.com/ocornut/imgui) SDL3 and SDL_Renderer back ends | `v1.91.9` | MIT (`runtime/third_party/imgui/LICENSE.txt`) | `runtime/third_party/imgui/backends/imgui_impl_sdl3.*`, `imgui_impl_sdlrenderer3.*`, unmodified |
 
 Not taken from MTF Recomp `abdf720` (the maintainer, 26/12/2026: take only what we need): its README and docs, its

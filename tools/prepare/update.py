@@ -308,8 +308,8 @@ def fetch(args: argparse.Namespace) -> None:
         z.extractall(new)
     part.unlink()
     tops = [p for p in new.iterdir() if p.is_dir()]
-    if len(tops) != 1 or not (tops[0] / "mtf-recomp.exe").is_file():
-        raise ValueError(f"{asset['name']} is not a package of Mario Tennis Fever Together (no mtf-recomp.exe)")
+    if len(tops) != 1 or not (tops[0] / "Mtf-together.exe").is_file():
+        raise ValueError(f"{asset['name']} is not a package of Mario Tennis Fever Together (no Mtf-together.exe)")
     emit("ready", tops[0])
 
 

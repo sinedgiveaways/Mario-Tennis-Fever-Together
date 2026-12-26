@@ -4,7 +4,7 @@
 // (urllib and OpenSSL; the runtime has no HTTP), run in a child process whose event lines a thread of ours reads, as
 // launcher_setup.cpp does for prepare.py. The swap is done here, once that Python has exited, because Windows cannot
 // rename a folder whose program is still running:
-//   Windows  each top entry of the new package (mtf-recomp.exe, its DLLs, setup/, licenses/) replaces the one next to the
+//   Windows  each top entry of the new package (Mtf-together.exe, its DLLs, setup/, licenses/) replaces the one next to the
 //            program, which is renamed to <name>.old first (a running exe and its loaded DLLs can be renamed, not
 //            removed); a failed rename puts back the ones already done.
 //   Linux    the new AppImage replaces $APPIMAGE (a rename in the same folder: the running one keeps its inode), and
@@ -182,7 +182,8 @@ static bool installable(const char *exe_dir, char *dest, size_t cap) {
 
 // One event line of update.py (its header lists them).
 static void on_line(char *line) {
-    if (strncmp(line, "notes ", 6)) rt_log("update: %s", line);
+    if (!strncmp(line, "progress ", 9)) {   // one a megabyte: the download's start and end are enough for the log
+    } else if (strncmp(line, "notes ", 6)) rt_log("update: %s", line);
     else rt_log("update: notes (%zu characters)", strlen(line) - 6);
     char *arg = strchr(line, ' ');
     if (arg) *arg++ = 0;
@@ -404,8 +405,9 @@ int update_apply(const char *exe_dir) {
 void update_relaunch(const char *exe_dir) {
 #ifdef _WIN32
     char exe[1200];
-    // the program that is running, whatever its name (mtf-recomp.exe)
-    if (!plat_exe_path(exe, sizeof exe)) snprintf(exe, sizeof exe, "%s/mtf-recomp.exe", exe_dir);
+    // the program: Mtf-together.exe, the new package's (the one running may have the earlier name, mtf-recomp.exe)
+    snprintf(exe, sizeof exe, "%s/Mtf-together.exe", exe_dir);
+    if (!plat_file_exists(exe)) plat_exe_path(exe, sizeof exe);
     const char *args[] = {exe, nullptr};
     SDL_Process *p = SDL_CreateProcess(args, false);
     if (!p) rt_log("update: cannot start %s: %s", exe, SDL_GetError());

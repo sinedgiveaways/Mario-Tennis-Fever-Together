@@ -294,7 +294,7 @@ static int ws_broadcast_bin(const uint8_t *payload, size_t len) {
 static const char k_html_page[] =
 "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
 "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>"
-"<title>MTF Recomp — Browser Stream</title>"
+"<title>Mario Tennis Fever Together — Browser Stream</title>"
 "<style>"
 "*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}"
 "body{background:#0b0e14;color:#e6edf3;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}"
@@ -835,7 +835,7 @@ static DWORD WINAPI cf_install_thread(LPVOID arg) {
     DeleteFileA(tmp);
     plat_mutex_lock(&g_lock);
     snprintf(g_cf_install_msg, sizeof(g_cf_install_msg),
-             "Download failed (exit %lu). Check internet or place cloudflared.exe next to mtf-recomp.exe",
+             "Download failed (exit %lu). Check internet or place cloudflared.exe next to Mtf-together.exe",
              (unsigned long)exit_code);
     g_cf_installing = 0;
     plat_mutex_unlock(&g_lock);

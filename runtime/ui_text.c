@@ -134,7 +134,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SMAA_MEDIUM] = "Medium",
     [UI_MENU_SMAA_HIGH] = "High",
     [UI_MENU_DLAA] = "NVIDIA DLSS / DLAA",
-    [UI_MENU_DLAA_DESC] = "NVIDIA DLSS on RTX GPUs, with nvngx_dlss.dll beside mtf-recomp.exe: anti-aliasing from the game's "
+    [UI_MENU_DLAA_DESC] = "NVIDIA DLSS on RTX GPUs, with nvngx_dlss.dll beside Mtf-together.exe: anti-aliasing from the game's "
         "motion, sharper and steadier than FXAA. The DLSS mode below picks the scene size.",
     [UI_MENU_DLSS_DLAA] = "DLAA (native)",
     [UI_MENU_DLSS_QUALITY] = "Quality",
@@ -584,7 +584,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_SMAA_MEDIUM] = "Moyen",
     [UI_MENU_SMAA_HIGH] = "Élevé",
     [UI_MENU_DLAA] = "NVIDIA DLSS / DLAA",
-    [UI_MENU_DLAA_DESC] = "NVIDIA DLSS sur les GPU RTX, avec nvngx_dlss.dll à côté de mtf-recomp.exe : un anticrénelage tiré du mouvement du jeu, plus net et plus stable que le FXAA. Le mode DLSS ci-dessous choisit la taille de la scène.",
+    [UI_MENU_DLAA_DESC] = "NVIDIA DLSS sur les GPU RTX, avec nvngx_dlss.dll à côté de Mtf-together.exe : un anticrénelage tiré du mouvement du jeu, plus net et plus stable que le FXAA. Le mode DLSS ci-dessous choisit la taille de la scène.",
     [UI_MENU_DLSS_DLAA] = "DLAA (natif)",
     [UI_MENU_DLSS_QUALITY] = "Qualité",
     [UI_MENU_DLSS_BALANCED] = "Équilibré",

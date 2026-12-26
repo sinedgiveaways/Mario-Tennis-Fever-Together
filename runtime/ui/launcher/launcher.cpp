@@ -28,6 +28,23 @@
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/launcher_update.h"
 
+// The logo (images/logo.png) is built into the program and decoded by stb_image (third_party/stb, public domain / MIT)
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#include "third_party/stb/stb_image.h"
+#pragma clang diagnostic pop
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wc23-extensions"   // #embed in C++
+static const unsigned char kLogoPng[] = {
+#embed "images/logo.png"
+};
+#pragma clang diagnostic pop
+
 extern "C" {
 #include "cfg.h"
 #include "platform/platform.h"
@@ -43,6 +60,7 @@ enum { PAGE_MAIN, PAGE_FILES };
 static struct {
     SDL_Window *win;
     SDL_Renderer *ren;
+    SDL_Texture *logo;
     ImGuiStyle base_style;
     float scale;
     ImFont *body, *head, *big, *item;
@@ -83,7 +101,9 @@ static bool setup_from_other_version(void) {
     uint64_t size = 0;
     char *json = (char *)plat_file_read(path, &size);
     if (!json) return false;
-    const char *at = strstr(json, "\"release\"");
+    // only a setup that got the game's files: without its extract step there is no copy to set up again from (the
+    // maintainer's first setup failed before it, and every start after the update asked for the game again)
+    const char *at = strstr(json, "\"extract\"") ? strstr(json, "\"release\"") : nullptr;
     bool other = false;
     if (at && (at = strchr(at + 9, '"')) && (at = strchr(at + 1, '"'))) {
         const char *end = strchr(++at, '"');
@@ -91,6 +111,19 @@ static bool setup_from_other_version(void) {
     }
     free(json);
     return other;
+}
+
+// The logo as a texture of the window's renderer; NULL when it does not decode (the title shows alone).
+static SDL_Texture *logo_texture(SDL_Renderer *ren) {
+    int w = 0, h = 0, n = 0;
+    unsigned char *px = stbi_load_from_memory(kLogoPng, (int)sizeof kLogoPng, &w, &h, &n, 4);
+    if (!px) return nullptr;
+    SDL_Surface *s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4);
+    SDL_Texture *t = s ? SDL_CreateTextureFromSurface(ren, s) : nullptr;
+    if (t) SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+    SDL_DestroySurface(s);
+    stbi_image_free(px);
+    return t;
 }
 
 // ---- fonts and scale: the interface is laid out at 1080 lines and scaled to the window's height
@@ -283,10 +316,12 @@ static void page_main(float w, float h) {
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos();
     const char *title = "Mario Tennis Fever";
-    float ts = L.big->FontSize;
-    dl->AddText(L.big, ts, ImVec2(p.x, p.y - ts * 0.06f), LOOK_TEXT, title);
-    dl->AddText(ImVec2(p.x + 4 * s, p.y + ts + 4 * s), LOOK_HEADING, menu_text(UI_LAUNCH_SUBTITLE));
-    float title_w = L.big->CalcTextSizeA(ts, FLT_MAX, 0, title).x;
+    float ts = L.big->FontSize, mark = L.logo ? title_h + 24 * s : 0, mx = mark ? mark + 24 * s : 0;
+    if (L.logo)   // the logo on the left of the title, a little taller than its two lines
+        dl->AddImage((ImTextureID)(intptr_t)L.logo, ImVec2(p.x, p.y - 12 * s), ImVec2(p.x + mark, p.y - 12 * s + mark));
+    dl->AddText(L.big, ts, ImVec2(p.x + mx, p.y - ts * 0.06f), LOOK_TEXT, title);
+    dl->AddText(ImVec2(p.x + mx + 4 * s, p.y + ts + 4 * s), LOOK_HEADING, menu_text(UI_LAUNCH_SUBTITLE));
+    float title_w = mx + L.big->CalcTextSizeA(ts, FLT_MAX, 0, title).x;
     ImGui::Dummy(ImVec2(fmaxf(cw, title_w), title_h + 48 * s - gap));
     if (L.focus_main) {
         ImGui::SetKeyboardFocusHere();
@@ -553,6 +588,7 @@ extern "C" int launcher_run(void) {
     launcher_look_style(L.base_style);
     ImGui_ImplSDL3_InitForSDLRenderer(L.win, L.ren);
     ImGui_ImplSDLRenderer3_Init(L.ren);
+    L.logo = logo_texture(L.ren);
     L.tools = setup_available(L.exe_dir);
     L.key_note = UI_TEXT_COUNT;
     L.page = L.shot_at ? L.shot_page : launcher_game_ready(L.exe_dir) ? PAGE_MAIN : PAGE_FILES;
@@ -619,6 +655,7 @@ extern "C" int launcher_run(void) {
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+    if (L.logo) SDL_DestroyTexture(L.logo);
     SDL_DestroyRenderer(L.ren);
     SDL_DestroyWindow(L.win);
     SDL_Quit();

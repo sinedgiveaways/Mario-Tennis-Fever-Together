@@ -1168,7 +1168,7 @@ static bool open_log_folder(void) {
 // What a bug report needs first: the port and game versions, the GPU, and every setting that has a value.
 static bool copy_system_info(void) {
     static char text[8192];
-    int n = snprintf(text, sizeof text, "MTF Recomp %s, game 1.1.1\n", rt_port_version);
+    int n = snprintf(text, sizeof text, "Mario Tennis Fever Together %s, game 1.1.1\n", rt_port_version);
     for (int i = 0; i < g_gpu_n && n < (int)sizeof text; i++)
         n += snprintf(text + n, sizeof text - n, "GPU %d: %s\n", i, g_gpu_names[i]);
     unsigned out[2], scene[2];

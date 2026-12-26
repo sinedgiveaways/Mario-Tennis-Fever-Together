@@ -28,7 +28,11 @@ from .runner import InstallError, Step
 IS_WIN = os.name == 'nt'
 TITLE = '0400D4201C6EA000'
 UPDATE = '327680'   # 1.1.1
-EXE = 'mtf-recomp.exe' if IS_WIN else 'mtf-recomp'
+# The program, named as its folder (the maintainer, 26/12/2026: no « MTF Recomp » the player sees). Its import library
+# names it, so mtf-game.dll binds to it by this name (game_build_hash includes this file).
+EXE = 'Mtf-together.exe' if IS_WIN else 'Mtf-together'
+IMPLIB = 'libmtf-together.dll.a'   # tools/make_release.py writes it beside libmtfrt.a
+LEGACY_EXE = ('mtf-recomp.exe', 'mtf-recomp.exe.old')   # the program's earlier name, removed by Finish
 GB = 1000 ** 3
 DEST_NEED = 7 * GB     # the game's files (base and update, while extracting), the shaders and the executable
 TEMP_NEED = 2 * GB     # generated C and objects, while the install runs
@@ -438,7 +442,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
         target_flag = ''
     rt_common = f'-O2 -g -Wall -fno-strict-aliasing {march} {rt_defs} {fmap} {rt_inc}'
 
-    split_rt = IS_WIN and portable and (lay.deps / 'lib' / 'libmtf-recomp.dll.a').is_file() and (lay.deps / 'bin' / 'mtf-recomp.exe').is_file()
+    split_rt = IS_WIN and portable and (lay.deps / 'lib' / IMPLIB).is_file() and (lay.deps / 'bin' / EXE).is_file()
     prebuilt_rt = (not split_rt) and (lay.deps / 'lib' / 'libmtfrt.a').is_file()
     link_driver = '$cc' if (split_rt or prebuilt_rt) else '$cxx'
     rt_libs = (f'-Wl,--whole-archive "{(lay.deps / "lib" / "libmtfrt.a").as_posix()}" -Wl,--no-whole-archive -lc++ ' if IS_WIN
@@ -447,7 +451,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
 
     if split_rt:
         link_cmd = (f'$cc --target=x86_64-w64-windows-gnu -shared -O2 -g {march} -fuse-ld=lld -Wl,--error-limit=0 '
-                    f'@"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" -lmtf-recomp -o $out')
+                    f'@"{rsp_file.as_posix()}" "{(lay.deps / "lib" / IMPLIB).as_posix()}" -o $out')
     elif IS_WIN:
         link_cmd = (f'{link_driver} --target=x86_64-w64-windows-gnu -O2 -g {march} -fuse-ld=lld -Wl,--stack,16777216 '
                     f'-Wl,--error-limit=0 @"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" {rt_libs}'
@@ -832,7 +836,7 @@ class Finish(Step):
             lang = getattr(ctx.options, 'lang', None)
             if lang:
                 extra += f'MENU_LANG = {lang}\n'
-            ini.write_text('# MTF Recomp settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n'
+            ini.write_text('# Mario Tennis Fever Together settings, written by the in-game menu (Minus+Plus, F1 or Esc).\n'
                            '# KEY = value; the MTF_KEY environment variable wins over a line here.\n'
                            + extra, encoding='utf-8')
         (ctx.dest / 'profile').mkdir(exist_ok=True)
@@ -843,6 +847,11 @@ class Finish(Step):
             shutil.rmtree(ctx.temp / name, ignore_errors=True)
         for name in (captured(ctx).name, 'nup-audit.json'):
             (ctx.temp / name).unlink(missing_ok=True)
+        for name in LEGACY_EXE:   # the earlier name's program: not started any more, its game DLL is rebuilt
+            try:
+                (ctx.dest / name).unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 # Build before Shaders: the order of the start screen's step list (the shared launcher_setup.cpp: ... generate, compile,
