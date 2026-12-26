@@ -177,12 +177,6 @@ int vk_contact_strength(void);   // percent, 0 = off
 void vk_contact_release(void);   // before the device goes away
 void vk_present_flip(void);
 
-// Frame generation (vk_framegen.c, MTF_FRAMEGEN=off|120|monitor|unlimited)
-#define VK_FG_MAX 10
-int vk_fg_wanted(void);
-int vk_fg_frame(VkImage src, int sw, int sh, const int crop[4], uint64_t at, VkImage out[VK_FG_MAX], int *w, int *h,
-                uint64_t *step);
-void vk_fg_release(void);
 // Every submission to ctx->gfx_queue (and xfer_queue when shared) takes this lock; vk_present_image and the swapchain
 // rebuild do. Recursive.
 void vk_queue_lock(void);

@@ -4,6 +4,7 @@
   "state.unreadable": "Não foi possível ler {path}. Escolha outra pasta ou apague esse arquivo.",
   "state.newer_format": "{path} foi gravado por um instalador mais novo. Use esse instalador ou outra pasta.",
   "check.release_incomplete": "Os arquivos de instalação estão incompletos: falta {path}. Extraia o arquivo compactado inteiro de novo.",
+  "check.windows_only": "Esta instalação funciona apenas no Windows.",
   "check.inputs_needed": "Escolha o jogo: o .nup ou uma pasta com os arquivos do jogo.",
   "check.game_missing": "O arquivo do jogo não existe: {path}",
   "check.content_bad": "{path} não é uma pasta com os arquivos do jogo: ela precisa ter exefs/ e romfs/ da atualização {update}, ou a pasta updates/ que a extração grava.",

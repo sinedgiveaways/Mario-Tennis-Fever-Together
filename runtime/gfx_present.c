@@ -23,7 +23,6 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "stream_host.h"
-#include "cheats.h"
 #include "achievements.h"
 #include "ui/menu.h"
 #include "vk.h"
@@ -747,7 +746,6 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     if (cx + cw > w) cw = w - cx;
     if (cy + ch > h) ch = h - cy;
     window_settings_live();
-    cheats_tick();
     achievements_tick();
     // The menu overlay: laid out before recording (its first frame starts the ImGui back end and uploads the font)
     const char *menu_shot = NULL;
@@ -966,7 +964,6 @@ void gfx_window_release_vk(void) {
         vkDeviceWaitIdle(c->device);
         vk_queue_unlock();
         g_flip_head = g_flip_n = 0;   // its blits are done (device idle); the swapchain goes away unpresented
-        vk_fg_release();
         menu_vk_release();
         vk_fsr_release();
         vk_smaa_release();

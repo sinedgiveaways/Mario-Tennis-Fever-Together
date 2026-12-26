@@ -111,12 +111,6 @@ static void pipe_connect_once(void) {
     rt_log("achievements: connected to RL_SESSION");
 }
 
-static int any_cheat_cfg_on(void) {
-    return cfg_bool("MTF_CHEAT_UNLOCK_CHARS") || cfg_bool("MTF_CHEAT_UNLOCK_COSTUMES") ||
-           cfg_bool("MTF_CHEAT_UNLOCK_RACKETS") || cfg_bool("MTF_CHEAT_UNLOCK_COURTS") ||
-           cfg_bool("MTF_CHEAT_UNLOCK_MODES");
-}
-
 void achievements_notify_casual(const char *reason) {
     if (!g_casual) {
         g_casual = 1;
@@ -130,7 +124,7 @@ void achievements_notify_casual(const char *reason) {
 }
 
 int achievements_connected(void) { return g_connected; }
-int achievements_is_casual(void) { return g_casual || fs_save_profile_is_tainted(NULL) || any_cheat_cfg_on(); }
+int achievements_is_casual(void) { return g_casual || fs_save_profile_is_tainted(NULL); }
 
 static void emit_event(int bit_id, const char *name, uint64_t frame) {
     if (g_sent_mask & (1u << bit_id)) return;
@@ -174,7 +168,7 @@ static int unlock_bitfield_populated(const uint8_t *mem) {
 
 void achievements_tick(void) {
     pipe_connect_once();
-    if (fs_save_profile_is_tainted(NULL) || any_cheat_cfg_on()) {
+    if (fs_save_profile_is_tainted(NULL)) {
         if (!g_casual) achievements_notify_casual("Cheats used on save profile");
         return;
     }

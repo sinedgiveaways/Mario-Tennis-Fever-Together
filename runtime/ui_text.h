@@ -1,5 +1,5 @@
 // The menu catalog (runtime/ui_text.c): the text of the in-game menu and its overlay, keyed by stable ids, in English
-// and Brazilian Portuguese. Generated from the ids ui/menu.cpp and ui/option_rows.cpp use; edit the texts in ui_text.c.
+// and French. Generated from the ids ui/menu.cpp and ui/option_rows.cpp use; edit the texts in ui_text.c.
 #pragma once
 
 typedef enum {
@@ -64,11 +64,6 @@ typedef enum {
     UI_MENU_FPS_UNLIMITED,
     UI_MENU_DYNAMIC_FPS,
     UI_MENU_DYNAMIC_FPS_DESC,
-    UI_MENU_FRAMEGEN,
-    UI_MENU_FRAMEGEN_DESC,
-    UI_MENU_FRAMEGEN_AUTO,
-    UI_MENU_FRAMEGEN_TARGET,
-    UI_MENU_FRAMEGEN_FIRST,
     UI_MENU_PERF_OFF,
     UI_MENU_PERF_FPS,
     UI_MENU_PERF_FULL,
@@ -272,19 +267,11 @@ typedef enum {
     UI_MENU_TAB_SOUND,
     UI_MENU_TAB_CONTROLS,
     UI_MENU_TAB_MULTIPLAYER,
-    UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_MENU,
     UI_MENU_TAB_ADVANCED,
     UI_MENU_TITLE,
     UI_MENU_VERSION,
     UI_MENU_RESTART_PENDING,
-    UI_MENU_UPDATE_TOAST,
-    UI_MENU_UPDATE_REMINDER,
-    UI_MENU_UPDATE_DOWNLOAD,
-    UI_MENU_UPDATE_NOW,
-    UI_MENU_UPDATE_DOWNLOADING,
-    UI_MENU_UPDATE_APPLYING,
-    UI_MENU_UPDATE_BROWSER,
     UI_MENU_PLAYER_CONNECTED,
     UI_MENU_PLAYER_DISCONNECTED,
     UI_MENU_CONTINUE,
@@ -362,14 +349,6 @@ typedef enum {
     UI_MENU_MP_P1, UI_MENU_MP_P2, UI_MENU_MP_P3, UI_MENU_MP_P4,
     UI_MENU_MP_PLAYER_DESC,
     UI_MENU_MP_AUTO, UI_MENU_MP_NONE, UI_MENU_MP_KEYBOARD,
-    // Cheats
-    UI_MENU_CHEATS_NOTE,
-    UI_MENU_CHEATS_UNLOCK_ALL_BTN, UI_MENU_CHEATS_DISABLE_ALL_BTN,
-    UI_MENU_CHEAT_CHARS, UI_MENU_CHEAT_CHARS_DESC,
-    UI_MENU_CHEAT_COSTUMES, UI_MENU_CHEAT_COSTUMES_DESC,
-    UI_MENU_CHEAT_RACKETS, UI_MENU_CHEAT_RACKETS_DESC,
-    UI_MENU_CHEAT_COURTS, UI_MENU_CHEAT_COURTS_DESC,
-    UI_MENU_CHEAT_MODES, UI_MENU_CHEAT_MODES_DESC,
     // Save Profiles & Achievements
     UI_MENU_GAME_SETTINGS, UI_MENU_GAME_SAVES,
     UI_MENU_SAVE_DESC,
@@ -377,15 +356,12 @@ typedef enum {
     UI_MENU_SAVE_CLEAN, UI_MENU_SAVE_TAINTED,
     UI_MENU_SAVE_SELECT, UI_MENU_SAVE_NEW_BTN, UI_MENU_SAVE_CLONE_BTN, UI_MENU_SAVE_DELETE_BTN,
     UI_MENU_SAVE_NAME_LABEL,
-    UI_MENU_CHEATS_TAINTED_BANNER,
-    UI_MENU_CHEATS_WARN_TITLE, UI_MENU_CHEATS_WARN_BODY,
-    UI_MENU_CHEATS_WARN_CONFIRM, UI_MENU_CHEATS_WARN_CANCEL,
     UI_MENU_ACH_STATUS_RANKED, UI_MENU_ACH_STATUS_CASUAL,
     UI_TEXT_COUNT
 } UiTextId;
 
 enum { UI_DESC_BYTES = 2048 };   // a row's description with its notes (ui/option_rows.cpp)
 
-// The text of id in the menu language: MTF_MENU_LANG ("en", "pt-BR"), unset the system's (Portuguese on a
-// Portuguese Windows, else English). A text the language lacks is the English one.
+// The text of id in the menu language: MTF_MENU_LANG ("en", "fr"), unset the system's (French on a French Windows,
+// else English). A text the language lacks is the English one.
 const char *menu_text(UiTextId id);
