@@ -116,7 +116,7 @@ CXX_RUNTIME = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
 
 
 def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
-    """Package mario-tennis-fever-together-<version>-windows-x64.zip for players:
+    """Package mario-tennis-fever-together-<version>-windows-x64.zip for players, everything in its Mtf-together/:
 
         mtf-recomp.exe, its DLLs      the program: the start screen (runtime/ui/launcher), then the game
         LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
@@ -126,7 +126,7 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
 
     The setup builds the game into the same folder: mtf-game.dll, game/, shaders/, profile/, mtf.ini, logs/."""
     win_zip = out_dir / f"mario-tennis-fever-together-{version}-windows-x64.zip"
-    top = Path(f"mario-tennis-fever-together-{version}")
+    top = Path("Mtf-together")   # always the same folder once extracted (the maintainer, 26/12/2026): no version in it
     if win_zip.exists():
         win_zip.unlink()
     deps_bin = bundle_dir / "deps" / "bin"

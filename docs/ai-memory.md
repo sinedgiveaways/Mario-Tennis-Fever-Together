@@ -168,6 +168,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   avec une copie Linux des outils de MTF et le jeu extrait : lignes `step check`, `step exefs`, `step romfs`,
   `step generate`, `progress …`, puis `error tool …` à la capture (bibliothèques Linux absentes ici, attendu).
   **Pas testé sous Windows** : à essayer par le mainteneur.
+- Le zip se décompresse **toujours dans `Mtf-together/`** (le mainteneur, 26/12/2026 : « le dossier devra être tout
+  le temps Mtf-together »), sans version dans le nom ; le nom du zip garde la version.
 - **Pas encore** : DLSS (le téléchargement de `nvngx_dlss.dll` sous licence NVIDIA), messages d'erreur de
   l'installateur en français (seul le début de la ligne l'est), Profils, dernier lancement, mise à jour, raccourci,
   noms (`mtf-recomp.exe`, `mtf.ini`).
