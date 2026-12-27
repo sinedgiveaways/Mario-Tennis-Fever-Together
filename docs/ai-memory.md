@@ -188,6 +188,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `2e8f372c891b7f002cbcd569bb7faa386482bff1ae5c1c26a51b4e833865337a` ; vérifié dedans : `Mtf-together/steam_api64.dll`
   (SHA-256 de Valve) et `Mtf-together.exe` avec le code Steam.
 
+## L'App ID Steam pas retenu (27/12/2026, mainteneur, `test-f57b63b`)
+
+- **Signalé** : « le jeu ne se souvient pas que j'ai activé le Steam Remote Play Together » (`log3s.7z` sur
+  `mtf-analysis`, 4 lancements de `test-f57b63b`). Aucune ligne `steam:` (App ID vide, donc désactivé sans rien dire)
+  et aucune ligne `cfg: settings saved` dans les journaux du jeu.
+- **Cause** : les choix de l'onglet Multijoueur (`stream_selector` de `menu.cpp`, venu de MTF Recomp : App ID Steam,
+  qualité et codec du partage navigateur) faisaient `cfg_set` puis `opt_save_tick(1)`, qui n'écrit que ce que
+  `opt_save_soon` a demandé : rien n'allait dans `mtf.ini`. **Corrigé** : `opt_save_soon()` avant. À vérifier : la
+  ligne `cfg: settings saved` après le choix, puis `steam: ...` au lancement suivant.
+- Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
+  lancement de RetroArch).
+
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 
 - **Vérifié** (le mainteneur : « c'est bon ») : le build de la PR #10 marche chez lui (mise à jour sans souci de

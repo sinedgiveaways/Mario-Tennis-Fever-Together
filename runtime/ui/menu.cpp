@@ -899,6 +899,7 @@ static void tab_multiplayer(float scale) {
                 int ni = (idx + dir * k + count * 4) % count;
                 if (!avail || avail[ni]) {
                     cfg_set(cfg_key, vals[ni]);
+                    opt_save_soon();   // mtf.ini: opt_save_tick writes only what opt_save_soon asked for
                     opt_save_tick(1);
                     break;
                 }
@@ -929,6 +930,7 @@ static void tab_multiplayer(float scale) {
                 if (!ok) ImGui::BeginDisabled();
                 if (ImGui::Selectable(names[i], i == idx) && ok) {
                     cfg_set(cfg_key, vals[i]);
+                    opt_save_soon();
                     opt_save_tick(1);
                 }
                 if (!ok) ImGui::EndDisabled();
