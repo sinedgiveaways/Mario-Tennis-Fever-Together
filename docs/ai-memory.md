@@ -197,6 +197,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   qualité et codec du partage navigateur) faisaient `cfg_set` puis `opt_save_tick(1)`, qui n'écrit que ce que
   `opt_save_soon` a demandé : rien n'allait dans `mtf.ini`. **Corrigé** : `opt_save_soon()` avant. À vérifier : la
   ligne `cfg: settings saved` après le choix, puis `steam: ...` au lancement suivant.
+- Build de test **`test-c72beb6`** (« top », run 52043532777, SHA-256 du zip
+  `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
