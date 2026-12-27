@@ -296,6 +296,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`hid: the game supports ...`), son type de prise des Joy-Con, et les joueurs dont il lit l'état (`hid: the game
   reads the controllers of players ...`, à chaque changement sur 2 s). Build de test **`test-f368b1c`** (« top », run 52130714791, SHA-256 du zip
   `e7c704647eb128857866868ea58ebd44e85890867ca6500cecdf3fe0c1cb44be`).
+- **Résultat du diagnostic** (`logs54.7z`, `test-f368b1c`, 2 manettes, menu puis Jeu libre et Jeux spéciaux) : le jeu
+  déclare ses styles (`0x1f`) et ses npads (`0x20 0 0x1 0x2 0x3`) une seule fois au démarrage, règle la prise des Joy-Con
+  une fois, et lit les manettes des joueurs 1 et 2 **dès l'écran titre**. Rien ne change à l'entrée des deux modes ;
+  seules des lignes `amiibo: stop detection` passent alors, trop irrégulières d'un lancement à l'autre pour servir
+  de signal. **Écarté** : accrocher la question à un appel nn::hid pour ces modes. Ils prennent les manettes branchées
+  dans l'ordre des npads, donc les amis invités avant (F1 > Multiplayer) passent bien avant la 2e manette locale.
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
