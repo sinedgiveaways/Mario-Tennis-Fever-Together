@@ -56,9 +56,9 @@ Dans `logs/mtf-together-<date>.log`, dans cet ordre :
 
 ## Pas encore connu
 
+Mario Tennis Fever demande bien des manettes par l'écran de manettes de la console en multijoueur local (la ligne
+`hid: controller applet wants 2 to 2 players`, 27/12/2026) : la liste d'invitation s'ouvre donc quand il en manque une.
+
 - Testé contre une imitation de Steam (`tests/steam/`), pas encore avec un vrai Steam et des amis.
-- Si Mario Tennis Fever demande des manettes par l'écran de manettes de la console (`nn::hid::ShowControllerSupport`,
-  la ligne `hid: controller applet wants ...` du journal) : sinon la liste d'invitation ne s'ouvre pas toute seule, et
-  F1 > Multijoueur > Inviter des amis fait la même chose.
 - L'écran d'accueil relance le jeu dans un nouveau processus : l'overlay de Steam doit l'y suivre (c'était le cas dans
   MKW Together, qui fait pareil).

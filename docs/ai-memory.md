@@ -200,6 +200,21 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Deuxième essai de `test-f57b63b` (27/12/2026, mainteneur, `logs4.7z`)
+
+- Avec `STEAM_APPID = 1118310` écrit à la main dans `mtf.ini` : **`steam: running as App ID 1118310; Remote Play
+  Together ready`** aux deux lancements. Lancés depuis le dossier, pas depuis Steam (pas de ligne `boot: started by
+  Steam's %command%`), aucun invité.
+- **Réponse à une question ouverte** : le jeu appelle bien l'applet manettes en multijoueur local
+  (`hid: controller applet wants 2 to 2 players, 2 connected`, deux manettes Xbox branchées) : la liste d'invitation
+  s'ouvrira quand il manque une manette.
+- Premier lancement : **plantage** après environ 5 000 images (`FATAL: access violation ... mtf-recomp+0x7bf32,
+  reading address 0x6c81a7000`), dans `tex_bl_copy` (`runtime/tex_deswizzle.c:76`, copie de texture du runtime de MTF
+  Recomp), pendant un chargement avec deux décodeurs VP9. Sans lien avec Steam (aucun code Steam sur ce chemin). Premier
+  plantage relevé dans les journaux du mainteneur ; à étudier à part.
+- L'écran d'accueil : `update: testkey refused` (HTTP 403) : la clé des builds de test n'est plus acceptée par GitHub
+  (expirée ou révoquée ?). À recréer par le mainteneur.
+
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 
 - **Vérifié** (le mainteneur : « c'est bon ») : le build de la PR #10 marche chez lui (mise à jour sans souci de

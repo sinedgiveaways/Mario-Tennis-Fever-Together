@@ -54,9 +54,9 @@ In `logs/mtf-together-<date>.log`, in this order:
 
 ## Not known yet
 
+Mario Tennis Fever does ask for controllers through the console's controller screen in local multiplayer (the log line
+`hid: controller applet wants 2 to 2 players`, 27/12/2026), so the invite list opens when one is missing.
+
 - Tested against a mock of Steam (`tests/steam/`), not yet with a real Steam and friends.
-- Whether Mario Tennis Fever asks for controllers through the console's controller screen
-  (`nn::hid::ShowControllerSupport`, the log line `hid: controller applet wants ...`): if it does not, the invite list
-  does not open by itself, and F1 > Multiplayer > Invite friends does the same.
 - The start screen starts the game again in a new process: Steam's overlay has to follow it there (it did in MKW
   Together, which does the same).
