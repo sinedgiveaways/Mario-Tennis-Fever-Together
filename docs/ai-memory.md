@@ -32,6 +32,15 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **désactiver le Mode dynamique** (« on peut le garder mais il faut des manettes spécifiques pour y
+  jouer et si on va dans ce mode de jeu avec une manette Xbox on ne peut plus revenir en arrière donc il faut le
+  désactiver, c'est beaucoup plus simple pour nous ») : une exception voulue par le mainteneur à « corriger, pas
+  désactiver » d'AGENTS.md. Comment, sans rien mettre du jeu dans git : à trouver (« Les modes du jeu » ci-dessous).
+- 27/12/2026 : **le schéma des modes** ([modes.fr.md](modes.fr.md)) convient « pour l'instant » ; à refaire comme celui
+  de MKW Together quand tout sera fini.
+- 27/12/2026 : **la règle de la phase 3** : le mainteneur veut changer « pas de services en ligne de Nintendo »
+  (« on peut la changer vu que c'est notre projet ») pour Match classé et Jeu en ligne. Nouvelle formulation à
+  valider avec lui ; AGENTS.md pas encore modifié.
 - 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
   dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
   Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.
@@ -313,6 +322,23 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
+
+- **Schéma** : [modes.fr.md](modes.fr.md) (et `modes.md`), d'après la liste du mainteneur, ses vidéos
+  (`Enregistrements.d.ecran.7z`, `Enregistrements.d.ecrane.7z`) et ses logs (`lossssgs.7z`, build `test-f368b1c`).
+- **Vérifié** : Tournoi double et Tours des épreuves en coop ouvrent l'applet manettes, la question s'affiche seule
+  (log `165043` : deux fois, annulées). Jeu libre et Jeux spéciaux : aucun appel à l'applet.
+- **Jeu libre et Jeux spéciaux** (vidéo du 27/12/2026 17:20, log `171938`) : en bas de l'écran des personnages,
+  « Nombre de joueurs » se règle avec LB et RB (1 à 2 en simple, jusqu'à 4 en double). Au-dessus des manettes
+  branchées (2), les joueurs en trop affichent « Rejoindre » et « Synchroniser une manette ». **Aucun signal nn::hid**
+  : le jeu ne lit que les joueurs 1 et 2, rien ne change dans les styles ni les npads. Le mainteneur pense à une
+  invitation automatique à cet endroit. Ajouté : le journal note aussi les npads dont le jeu demande le style
+  (`hid: the game asks the style of players ...`), peut-être le signal. **Pas encore essayé** :
+  « Synchroniser une manette » ouvre peut-être l'applet manettes, donc la question.
+- **Mode dynamique** : il demande les manettes à détection de mouvement ; avec une manette Xbox, on ne peut plus en
+  sortir (le mainteneur). Pas encore de log de ce mode ; le build actuel note déjà les styles, les npads et l'applet
+  qu'il demande.
 
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
