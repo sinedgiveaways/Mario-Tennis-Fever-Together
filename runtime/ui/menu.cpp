@@ -783,8 +783,6 @@ static void row_mp_player(int player, const char *key, UiTextId label, const Inp
         vals[n] = "none";
         names[n++] = menu_text(UI_MENU_MP_NONE);
     }
-    vals[n] = "keyboard";
-    names[n++] = menu_text(UI_MENU_MP_KEYBOARD);
     for (int i = 0; i < INPUT_MAX_PADS; i++) {
         if (!pads.connected[i]) continue;
         snprintf(pad_vals[i], sizeof pad_vals[i], "pad:%d", i);
@@ -818,9 +816,8 @@ static void tab_controls(float scale) {
             static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_POSITIONAL};
             opt_choice("MTF_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 2, UI_MENU_PAD_LAYOUT_DESC);
             static const UiTextId icons[] = {UI_MENU_BUTTON_ICONS_AUTO, UI_MENU_BUTTON_ICONS_NINTENDO,
-                                             UI_MENU_BUTTON_ICONS_XBOX, UI_MENU_BUTTON_ICONS_PS,
-                                             UI_MENU_BUTTON_ICONS_KB};
-            opt_choice("MTF_BUTTON_ICONS", UI_MENU_BUTTON_ICONS, icons, 5, UI_MENU_BUTTON_ICONS_DESC);
+                                             UI_MENU_BUTTON_ICONS_XBOX, UI_MENU_BUTTON_ICONS_PS};
+            opt_choice("MTF_BUTTON_ICONS", UI_MENU_BUTTON_ICONS, icons, 4, UI_MENU_BUTTON_ICONS_DESC);
             opt_toggle("MTF_MOTION", UI_MENU_MOTION, UI_MENU_MOTION_DESC);
             opt_slider("MTF_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300,
                        UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
@@ -839,18 +836,11 @@ static void tab_controls(float scale) {
             char ptab[64];
             snprintf(ptab, sizeof ptab, "  %s  ###ctrl_p%d", menu_text(p_labels[p]), p + 1);
             if (ImGui::BeginTabItem(ptab)) {
-                bool use_pad = true;
-                if (cfg_bool("MTF_MULTIPLAYER_INPUT")) {
-                    const char *src = cfg_get(p_keys[p]);
-                    if (src && !strcmp(src, "keyboard")) use_pad = false;
-                    else if ((!src || !*src || !strcmp(src, "auto")) && p == 0) use_pad = pads.connected[0] != 0;
-                } else if (p == 0) {
-                    use_pad = pads.connected[0] != 0;
-                }
+                (void)p_keys;   // the controller's rows only: the keyboard plays no one (input.c)
                 char page_id[32];
-                snprintf(page_id, sizeof page_id, "##controls_p%d_%s", p + 1, use_pad ? "pad" : "kb");
+                snprintf(page_id, sizeof page_id, "##controls_p%d_pad", p + 1);
                 opt_begin(page_id, scale);
-                binds_rows_player(scale, use_pad, p);
+                binds_rows_player(scale, true, p);
                 opt_end();
                 ImGui::EndTabItem();
             }

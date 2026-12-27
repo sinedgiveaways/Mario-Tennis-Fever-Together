@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **le clavier ne joue plus du tout** (choix 1 du mainteneur, après « les touches du clavier
+  apparaissent dans les menus du jeu ») : seules les manettes jouent, les icônes du jeu ne montrent jamais de touches
+  (une touche ou un clic dans la fenêtre, F1 et Échap compris, les faisaient passer au clavier). F1 et Échap ouvrent
+  toujours le menu, que le clavier parcourt encore. Plus de touche de secousse (Espace) ni de joueur « Clavier ».
 - 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
   pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
   de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
@@ -206,6 +210,33 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
+
+## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
+
+- **Vérifié, clavier** : `input: gamepads only, the keyboard plays no one` ; les icônes du jeu restent celles de la
+  manette (une seule ligne `font: icon device -1 -> 2`, aucun passage au clavier malgré six ouvertures du menu F1).
+- **Vérifié, Steam** : invité rejoint, DualSense joueur 2, manette Xbox joueur 3. Le premier lancement, Steam pas
+  encore démarré, l'a dit dans le journal et à l'écran (`Steam is not running or not signed in`).
+- **Plantage pas encore jugé** : un match joué jusqu'au bout sans plantage (« j'ai joué un match », le mainteneur ;
+  `prepo: play report kept local` à la fin, environ 1 minute après l'arrivée de l'invité), pas de ligne `storage ...
+  not all mapped`. Mais l'applet n'a jamais demandé 3 joueurs (seulement `2 to 2` avant l'invité, puis `1 to 1`), alors
+  que les trois plantages venaient chacun juste après `3 to 3` ou `2 to 2 players, 2 connected`. **Confirmé par le
+  mainteneur : match à 3** (« les deux manettes invitées jouaient ») : le jeu ne redemande donc pas toujours l'applet.
+- **Bilan du plantage** : avant la protection, 3 plantages en 5 lancements à plusieurs ; avec elle (`test-1548b10`,
+  `test-73412df`), 2 lancements à 3 sans plantage. La ligne `storage ... not all mapped` n'est jamais venue : la
+  protection n'a pas eu à agir, ces deux parties ne prouvent rien. Statut : hypothèse, à confirmer par la ligne ou à
+  écarter par un nouveau plantage (le rapport complet dira alors où chercher).
+
+## Essai de `test-1548b10` (27/12/2026, mainteneur, `logs8.7z`)
+
+- Partie à 3 (hôte + un invité Steam avec deux manettes) d'environ 6 minutes : **pas de plantage**, mais pas non plus de
+  ligne `storage ... not all mapped` : le cas ne s'est pas présenté, rien n'est encore prouvé.
+- **Signalé** : des touches du clavier dans les menus du jeu. Cause : les icônes suivent le dernier appareil, et
+  `input_window_msg` passait au clavier à chaque touche ou clic dans la fenêtre (le menu F1 ouvert à la ligne 626 du
+  journal, `font: icon device 2 -> 0` juste après). Les touches de l'invité étaient bien jetées. Corrigé par la
+  décision « le clavier ne joue plus du tout » (branche `feat/controllers-only`).
+- Build de test **`test-73412df`** (« top », run 52057481583, SHA-256 du zip
+  `502ec888232d1afe0335a3001525a709fef1d0e668c460cef71fffe3b9f31e4d`) : #11, #12 et le retrait du clavier (#13).
 
 ## Plantage dans `tex_bl_copy` (27/12/2026, Kiro, branche `fix/texture-copy-crash`)
 
@@ -454,6 +485,11 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   (`gh release download` échoue dans certains environnements).
 - Supprimer : `gh api -X DELETE repos/sinedgiveaways/mtf-analysis/releases/assets/<id>`.
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
+- **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
+  archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
+  donc une archive récente contient souvent les précédentes. Gardés le 27/12/2026 : `logo.7z` (pas un journal),
+  `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
+  dernier essai). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 

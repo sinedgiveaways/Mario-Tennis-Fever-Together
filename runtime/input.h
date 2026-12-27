@@ -1,12 +1,12 @@
-// Host input for the game's controller (input.c): one SDL3 gamepad, with its gyro and accelerometer, and the keyboard
-// as a second source, merged into one Switch controller for player 1 (ov_hid.c serves it to nn::hid).
+// Host input for the game's controllers (input.c): SDL3 gamepads, with their gyro and accelerometer, one per player
+// (ov_hid.c serves them to nn::hid). The keyboard plays no one; it only opens and drives the in-game menu.
 #pragma once
 #include <stdint.h>
 
 // Switch NpadButton bits: A=0 B=1 X=2 Y=3 StickL=4 StickR=5 L=6 R=7 ZL=8 ZR=9 Plus=10 Minus=11 Left=12 Up=13 Right=14
 // Down=15. Sticks are -32767..32767, up is +y. Any thread; starts the input thread on the first call.
-// While the in-game menu is open (ui/menu.h) the game gets a released controller; Minus and Plus held together (Enter
-// and Backspace on the keyboard) open and close it, and the buttons of that press reach the game only once released.
+// While the in-game menu is open (ui/menu.h) the game gets a released controller; Minus and Plus held together open and
+// close it (F1 or Esc on the keyboard), and the buttons of that press reach the game only once released.
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 enum { INPUT_MAX_PADS = 4, INPUT_MAX_PLAYERS = 4 };
 typedef struct {
@@ -38,7 +38,8 @@ int input_pad_layout(void);
 int input_pad_info(InputPadInfo *out);
 // The controller as the menu reads it (gamepad and keyboard, no script): 1 when a gamepad is connected.
 int input_pad_read(uint64_t *buttons, int32_t *lx, int32_t *ly);
-// The shake key (Space) is held: ov_hid.c adds the side-to-side swing the six-axis sensor reports for it.
+// The shake key is held: ov_hid.c adds the side-to-side swing the six-axis sensor reports for it. Always 0: it was the
+// keyboard's Space, and the keyboard plays no one (27/12/2026); a gamepad with a gyro swings by itself.
 int input_shake_held(void);
 // Rumble on the gamepad: low (heavy) and high (light) motor 0..1 for ms milliseconds. 1 if a gamepad took it.
 int input_rumble(float low, float high, uint32_t ms);

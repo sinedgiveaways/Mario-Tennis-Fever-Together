@@ -116,7 +116,6 @@ static int active_icon_device(void) {
     if (!strcmp(v, "nintendo")) return INPUT_DEV_NINTENDO;
     if (!strcmp(v, "xbox")) return INPUT_DEV_XBOX;
     if (!strcmp(v, "playstation")) return INPUT_DEV_PLAYSTATION;
-    if (!strcmp(v, "keyboard")) return INPUT_DEV_KEYBOARD;
     return input_last_device();
 }
 

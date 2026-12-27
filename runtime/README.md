@@ -39,7 +39,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `glyph_draw.h` | Drawing the button icons (ui/glyphs/glyph_draw.c), for the game's glyph sheet (ui/glyphs/glyphs.c) and our own menus |
 | `host.h` | Interface of the host runtime: guest memory, modules, kernel, IPC, file system and boot |
 | `hostfn.c` | Host functions at synthetic guest addresses |
-| `input.c` | Host input: one SDL3 gamepad (buttons, sticks, gyro and accelerometer, rumble) and the keyboard, merged into the controller ov_hid.c reports as player 1 |
+| `input.c` | Host input: SDL3 gamepads (buttons, sticks, gyro and accelerometer, rumble), one per player; the keyboard plays no one, it only drives the in-game menu |
 | `input.h` | Host input for the game's controller (input.c) |
 | `input_map.c` | Binding tables (keyboard/mouse and gamepad), their totk.ini overrides, the pure mapping functions and the Buttons tab's edits (input_map.h) |
 | `input_map.h` | Keyboard, mouse and gamepad bindings, free of any window system: the tables map platform-neutral key and pad ids to Switch actions |
