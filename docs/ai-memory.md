@@ -184,6 +184,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `"<dossier>\Mtf-together.exe" %command%`, App ID RetroArch dans F1 > Multijoueur, relancer depuis Steam, inviter un
   ami (ou son propre compte sur un autre PC), puis le journal : `steam: running as App ID 1118310`, `steam: ... joined`,
   `input: gamepad 2 ... (a Remote Play guest's)`.
+- **Build de test `test-f57b63b`** (« top » du mainteneur, run 52040690216) : zip de 202 Mo, SHA-256
+  `2e8f372c891b7f002cbcd569bb7faa386482bff1ae5c1c26a51b4e833865337a` ; vérifié dedans : `Mtf-together/steam_api64.dll`
+  (SHA-256 de Valve) et `Mtf-together.exe` avec le code Steam. Dossier du mainteneur :
+  `C:\Users\mco2v\Downloads\Mtf-together`.
 
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 
