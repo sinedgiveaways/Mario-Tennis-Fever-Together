@@ -229,6 +229,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - **À vérifier** : une partie à plusieurs comme celles qui plantaient ; chercher `storage ... not all mapped` dans le
   journal (l'hypothèse se confirme, et la ligne dit quelle texture) ou, si ça plante encore, les nouvelles lignes du
   rapport.
+- Build de test **`test-1548b10`** (« top », run 52054741594, SHA-256 du zip
+  `9f84eed9769e1cc21f48e123b40de0d73cde4d8c39b2fbf0aef348822af4bbbe`), avec Steam Remote Play Together (#11).
 
 ## Essai de `test-4c435c8` : Steam Remote Play Together vérifié (27/12/2026, mainteneur, `logs7.7z`)
 
