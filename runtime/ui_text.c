@@ -542,6 +542,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_STEAM] = "Steam Remote Play Together (invite friends)",
     [UI_MENU_MP_CHOICE_BROWSER] = "A friend in a browser (copy a link)",
     [UI_NOTICE_PADS_MISSING] = "%d players, %d with a controller: connect the missing controllers, then choose the mode again.",
+    [UI_MENU_MP_CHOICE_READY] = "%d players, %d with a controller: play now, or invite friends?",
+    [UI_MENU_MP_CHOICE_PLAY] = "Play with the connected controllers",
+    [UI_NOTICE_MP_AGAIN] = "Choose the mode again to start the match.",
+    [UI_NOTICE_RPT_INVITE_READY] = "Steam's invite list is open: once your friends have joined, choose the mode again (with more "
+        "players for them).",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -1116,6 +1121,11 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_BROWSER] = "Un ami dans un navigateur (copier un lien)",
     [UI_NOTICE_PADS_MISSING] = "%d joueurs, %d avec une manette : branchez les manettes qui manquent, puis choisissez à nouveau "
         "le mode.",
+    [UI_MENU_MP_CHOICE_READY] = "%d joueurs, %d avec une manette : jouer maintenant, ou inviter des amis ?",
+    [UI_MENU_MP_CHOICE_PLAY] = "Jouer avec les manettes branchées",
+    [UI_NOTICE_MP_AGAIN] = "Choisissez à nouveau le mode pour lancer le match.",
+    [UI_NOTICE_RPT_INVITE_READY] = "La liste d'invitation de Steam est ouverte : quand vos amis ont rejoint, choisissez à nouveau le "
+        "mode (avec plus de joueurs pour eux).",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

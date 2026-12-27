@@ -38,8 +38,10 @@ where friends have played this way (Orbitals Together, 27/11/2026).
 - When the game asks for more players than there are controllers, a question asks how the others join: **Local
   players** (connect more controllers), **Steam Remote Play Together** (Steam's invite list opens) or **A friend in a
   browser** ([browser-play.md](browser-play.md)). A notice then says what to do: once your friends have joined and
-  pressed a button, choose the mode again. In `mtf.ini`, `STEAM_INVITE = auto` opens Steam's list at once instead of
-  asking, `off` neither asks nor opens anything.
+  pressed a button, choose the mode again. With a controller for every player the same question comes, its first
+  answer **Play with the connected controllers**; choose the mode again and the match starts (the next match asks
+  again). In `mtf.ini`, `STEAM_INVITE = auto` opens Steam's list at once instead of asking (and never asks with every
+  controller), `off` neither asks nor opens anything.
 - A guest's controller becomes the next free player from 2 (a notice says which). Steam may hand it over as a Steam
   virtual gamepad or as its own kind (a DualSense, 27/12/2026): any controller that appears while a guest is connected
   is taken as a guest's.

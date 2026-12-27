@@ -39,8 +39,10 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
 - Quand le jeu demande plus de joueurs qu'il n'y a de manettes, une question demande comment les autres rejoignent :
   **Joueurs locaux** (brancher d'autres manettes), **Steam Remote Play Together** (la liste d'invitation de Steam
   s'ouvre) ou **Un ami dans un navigateur** ([browser-play.fr.md](browser-play.fr.md)). Un message dit ensuite quoi
-  faire : quand vos amis ont rejoint et appuyé sur un bouton, choisissez à nouveau le mode. Dans `mtf.ini`,
-  `STEAM_INVITE = auto` ouvre directement la liste de Steam au lieu de demander, `off` ne demande ni n'ouvre rien.
+  faire : quand vos amis ont rejoint et appuyé sur un bouton, choisissez à nouveau le mode. Avec une manette pour chaque
+  joueur, la même question vient, avec en premier **Jouer avec les manettes branchées** ; choisissez à nouveau le mode
+  et le match commence (le match suivant redemande). Dans `mtf.ini`, `STEAM_INVITE = auto` ouvre directement la liste
+  de Steam au lieu de demander (et ne demande jamais avec toutes les manettes), `off` ne demande ni n'ouvre rien.
 - La manette d'un invité devient le joueur libre suivant à partir du 2 (un message dit lequel). Steam peut la donner
   comme manette virtuelle Steam ou sous son propre type (une DualSense, 27/12/2026) : toute manette qui apparaît pendant
   qu'un invité est connecté est prise pour la sienne.

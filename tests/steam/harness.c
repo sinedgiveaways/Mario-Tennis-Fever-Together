@@ -331,7 +331,7 @@ static void case_session(void) {
     CHECK(count(logbuf, "asked how the others join (local, Steam or a browser)") == 1, "%d log lines for one burst",
           count(logbuf, "asked how the others join"));
     CHECK(show_ui_calls == 0, "the invite list opened before an answer");
-    CHECK(steam_rpt_multiplayer(2, 2) == 0 && steam_rpt_multiplayer(1, 0) == 0, "handled with enough controllers");
+    CHECK(steam_rpt_multiplayer(1, 0) == 0, "a one-player mode handled");
 
     // Steam chosen: the invite list, once; no new question for a while although the game asks again at once
     answer(1);
@@ -360,14 +360,39 @@ static void case_session(void) {
     answer(-1);
     CHECK(has(logbuf, "closed without an answer") && browser_starts == 1 && show_ui_calls == 1, "a cancel did something");
 
+    // a controller for every player (the maintainer, 27/12/2026: the same question with 2 controllers): asked too, the
+    // game goes back (2); Play, then the next request starts the game (0), and the match after asks again
+    skip_ns += 16000000000ull;
+    // the "local players" answer above (then the controllers were connected): this request starts the game
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "local players answered, controllers connected, but the game does not start");
+    int before = q_asked;
+    for (int i = 0; i < 50; i++) CHECK(steam_rpt_multiplayer(2, 2) == 2, "every controller: request %d not 2", i);
+    CHECK(q_asked == before + 1 && q_n == 3 && strstr(q_labels[0], "Play with the connected controllers") &&
+          strstr(q_labels[1], "Steam") && strstr(q_labels[2], "browser"), "every controller: %d questions, %s / %s / %s",
+          q_asked - before, q_labels[0], q_labels[1], q_labels[2]);
+    CHECK(!strcmp(q_title, "2 players, 2 with a controller: play now, or invite friends?"), "title \"%s\"", q_title);
+    answer(0);
+    CHECK(has(notices, "Choose the mode again to start the match."), "no notice after Play");
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "after Play the game does not start");
+    CHECK(steam_rpt_multiplayer(2, 2) == 2 && q_asked == before + 2, "the next match does not ask again");
+    answer(1);   // Steam with every controller: the invite list, and a mode with more players for the friends
+    WAIT_FOR(show_ui_calls == 2);
+    CHECK(show_ui_calls == 2 && has(notices, "with more players for them"), "Steam with every controller: %d overlays",
+          (int)show_ui_calls);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "after Steam the game does not start");
+    setenv("MTF_STEAM_INVITE", "auto", 1);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "auto with every controller asks");
+    unsetenv("MTF_STEAM_INVITE");
+    skip_ns += 16000000000ull;
+
     // steam_invite = auto: Steam's list at once, no question, one per burst; off: nothing
     skip_ns += 16000000000ull;
     setenv("MTF_STEAM_INVITE", "auto", 1);
     int asked = q_asked;
     for (int i = 0; i < 200; i++) CHECK(steam_rpt_multiplayer(2, 1) == 1, "auto: request %d not handled", i);
-    WAIT_FOR(show_ui_calls == 2);
+    WAIT_FOR(show_ui_calls == 3);
     plat_wait_ns(100000000);
-    CHECK(q_asked == asked && show_ui_calls == 2, "auto: %d questions, %d overlays", q_asked - asked, (int)show_ui_calls);
+    CHECK(q_asked == asked && show_ui_calls == 3, "auto: %d questions, %d overlays", q_asked - asked, (int)show_ui_calls);
     setenv("MTF_STEAM_INVITE", "off", 1);
     CHECK(steam_rpt_multiplayer(2, 1) == 0 && q_asked == asked, "steam_invite = off still asks");
     unsetenv("MTF_STEAM_INVITE");
