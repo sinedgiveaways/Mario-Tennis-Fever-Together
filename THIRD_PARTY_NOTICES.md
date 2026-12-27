@@ -45,6 +45,7 @@ thread and the depth twins of `vk_exec_draw.c`.
 | SDL3, libopus, libvpx, zstd and their MinGW runtime DLLs | MSYS2 UCRT64 packages, gathered by `tools/make_deps.py` | zlib (SDL3), BSD-3-Clause (libopus, libvpx, zstd), GPL-3.0 with the GCC Runtime Library Exception (libstdc++, libgcc), MIT (winpthreads), LGPL-2.1 (libiconv, unmodified) | input, audio and video decoding; the DLLs go beside `mtf-recomp.exe` |
 | Vulkan Memory Allocator 3.4.0 (header-only) | MSYS2 UCRT64 | MIT | `runtime/vk_vma.cpp` |
 | libc++ and libunwind | llvm-mingw 20261104 | Apache-2.0 with LLVM exception | the C++ runtime beside `mtf-recomp.exe` |
+| cloudflared 2026.11.2 (`cloudflared.exe`) | not distributed: the browser stream's first start downloads Cloudflare's release (SHA-256 pinned in `runtime/stream/stream_win.c`) next to the program | Apache-2.0 | the browser stream's link (a `trycloudflare.com` quick tunnel) |
 | NVIDIA DLSS (`nvngx_dlss.dll`) | not distributed: the setup downloads it from https://github.com/NVIDIA/DLSS when the player ticks the box, or the player supplies it | NVIDIA RTX SDK licence | DLAA and DLSS on RTX GPUs (`runtime/vk_dlaa.c` loads it at run time) |
 
 ## Bundled in the release package (not in this repository)
@@ -59,5 +60,5 @@ thread and the depth twins of `vk_exec_draw.c`.
 | CMake, Ninja | https://cmake.org, https://ninja-build.org | BSD-3-Clause, Apache-2.0 | build the game on the player's PC |
 | .NET runtime | https://dotnet.microsoft.com | MIT | runs the shader translator |
 | Steamworks SDK 1.65 redistributable (`steam_api64.dll`, unmodified) | Valve, from the Steamworks.NET 2025.165.0 standalone archive (byte-identical), fetched by `tools/steamlib.py` (pinned SHA-256) | Valve's Steamworks SDK licence | Steam Remote Play Together; `runtime/steam_rpt.c` loads it at run time, nothing links it (as in Orbitals Together, GPL-3.0) |
-| libdatachannel (`v0.22.5`) | https://github.com/paullouisageneau/libdatachannel | MPL-2.0 | WebRTC DataChannel transport (`runtime/stream_webrtc.cpp`) |
+| libdatachannel (`v0.22.5`) | https://github.com/paullouisageneau/libdatachannel | MPL-2.0 | in the setup's `deps/` from MTF Recomp's zip; not used since the browser stream of MKW Together replaced MTF Recomp's WebRTC one (27/12/2026) |
 | Mbed TLS (`v3.6.2`) | https://github.com/Mbed-TLS/mbedtls | Apache-2.0 | DTLS/TLS crypto backend for `libdatachannel` |

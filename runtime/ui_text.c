@@ -506,6 +506,47 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "pressed a button, choose the mode again.",
     [UI_NOTICE_RPT_WAIT] = "%d players, %d with a controller: your guests press a button on their controller, then "
         "choose the mode again.",
+    [UI_NOTICE_STREAM_STARTING] = "Online play: making a link for your friends (Cloudflare)...",
+    [UI_NOTICE_STREAM_LINK] = "Online play: link copied, send it to your friends (3 at most): %s. Once they have joined and "
+        "pressed a button, choose the mode again.",
+    [UI_NOTICE_STREAM_JOINED] = "A friend joined from their browser as a player.",
+    [UI_NOTICE_STREAM_LEFT] = "A friend left the browser stream.",
+    [UI_NOTICE_STREAM_FULL] = "A friend could not join: every player already has a controller.",
+    [UI_NOTICE_STREAM_FAILED] = "Online play is not available: %s.",
+    [UI_NOTICE_STREAM_NO_DNS] = "Online play: Cloudflare has not published the link's address, so your friends may see \"address "
+        "not found\". Stop the stream and start it again, or try later.",
+    [UI_MENU_STREAM_TITLE] = "Online play in a browser (Cloudflare)",
+    [UI_MENU_STREAM_INTRO] = "Streams the game to friends' browsers (Chrome, Edge or Firefox) through a Cloudflare link: their "
+        "gamepad or touch controls are players 2 to 4. They need neither Steam nor the game. Then choose "
+        "local multiplayer. The first start downloads cloudflared (55 MB).",
+    [UI_MENU_STREAM_START] = "Start and copy the link",
+    [UI_MENU_STREAM_STOP] = "Stop",
+    [UI_MENU_STREAM_STATE] = "State: %s",
+    [UI_MENU_STREAM_OFF] = "off",
+    [UI_MENU_STREAM_STARTING] = "starting...",
+    [UI_MENU_STREAM_READY] = "link ready (Start copies it again)",
+    [UI_MENU_STREAM_PLAYING] = "%d friends connected",
+    [UI_MENU_STREAM_FAILED] = "failed: %s",
+    [UI_MENU_STREAM_SECRET] = "Whoever has the link can take a free player: send it to your friends only. It is never written "
+        "to the log.",
+    [UI_MENU_STREAM_RES] = "Resolution:",
+    [UI_MENU_STREAM_KBPS] = "Bit rate:",
+    [UI_MENU_STREAM_FPS] = "Frames per second:",
+    [UI_MENU_STREAM_CODEC] = "Video:",
+    [UI_MENU_STREAM_CODEC_AUTO] = "Automatic (the graphics card's H.264, else VP8)",
+    [UI_MENU_STREAM_CODEC_VP8] = "VP8 (the processor)",
+    [UI_MENU_STREAM_QUALITY_NOTE] = "Each friend gets this at most: a friend whose link is slower gets less by itself. Three friends: "
+        "three times your upload.",
+    [UI_MENU_MP_CHOICE] = "%d players, %d with a controller: how do the other players join?",
+    [UI_MENU_MP_CHOICE_LOCAL] = "Local players (connect more controllers)",
+    [UI_MENU_MP_CHOICE_STEAM] = "Steam Remote Play Together (invite friends)",
+    [UI_MENU_MP_CHOICE_BROWSER] = "A friend in a browser (copy a link)",
+    [UI_NOTICE_PADS_MISSING] = "%d players, %d with a controller: connect the missing controllers, then choose the mode again.",
+    [UI_MENU_MP_CHOICE_READY] = "%d players, %d with a controller: play now, or invite friends?",
+    [UI_MENU_MP_CHOICE_PLAY] = "Play with the connected controllers",
+    [UI_NOTICE_MP_AGAIN] = "Choose the mode again to start the match.",
+    [UI_NOTICE_RPT_INVITE_READY] = "Steam's invite list is open: once your friends have joined, choose the mode again (with more "
+        "players for them).",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -772,7 +813,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_TAB_GAME] = "Jeu",
     [UI_MENU_TAB_SOUND] = "Son",
     [UI_MENU_TAB_CONTROLS] = "Commandes",
-    [UI_MENU_TAB_MULTIPLAYER] = "Multijoueur",
+    [UI_MENU_TAB_MULTIPLAYER] = "Multiplayer",
     [UI_MENU_TAB_MENU] = "Menu",
     [UI_MENU_TAB_ADVANCED] = "Avancé",
     [UI_MENU_TITLE] = "Réglages de Mario Tennis Fever Together",
@@ -936,7 +977,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_NAN_GUARD_DESC] = "Remplace les couleurs NaN en sortie des fragment shaders par 0 (Zéro) ou par une couleur de débogage (Marquer), pour éviter les artefacts de bloom.",
     [UI_MENU_NAN_ZERO] = "Zéro",
     [UI_MENU_NAN_MARK] = "Marquer (débogage)",
-    [UI_MENU_MP_INPUT] = "Commandes multijoueur",
+    [UI_MENU_MP_INPUT] = "Commandes Multiplayer",
     [UI_MENU_MP_INPUT_DESC] = "Attribue les manettes détectées aux joueurs 1 à 4.",
     [UI_MENU_MP_INPUT_AUTO] = "Auto",
     [UI_MENU_MP_INPUT_MANUAL] = "Manuel",
@@ -1014,7 +1055,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_HELP] = "Pour le DLAA et les modes DLSS de l'onglet Graphismes. En cochant, vous acceptez la licence de NVIDIA pour ce fichier (github.com/NVIDIA/DLSS, LICENSE.txt). La préparation ne le télécharge que sur un PC avec une carte NVIDIA RTX ; cela s'applique à la prochaine préparation.",
     [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
-    [UI_MENU_RPT_INTRO] = "Des amis jouent en multijoueur local depuis leur PC : Steam leur envoie l'image et le son, et "
+    [UI_MENU_RPT_INTRO] = "Des amis jouent en multiplayer local depuis leur PC : Steam leur envoie l'image et le son, et "
         "leur manette devient le joueur 2 à 4 (un clavier ne joue pas). Il leur faut seulement Steam, "
         "l'application Steam Link, ou un navigateur avec un lien d'invité. Le jeu doit être lancé depuis "
         "Steam (docs/remote-play.md).",
@@ -1036,12 +1077,55 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_NOTICE_RPT_LEFT] = "%s est parti",
     [UI_NOTICE_RPT_PAD] = "La manette d'un invité est le joueur %d",
     [UI_NOTICE_RPT_NO_OVERLAY] = "L'overlay Steam ne s'est pas ouvert : lancez le jeu depuis Steam, ou envoyez un lien d'invité "
-        "(F1 > Multijoueur)",
+        "(F1 > Multiplayer)",
     [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together est désactivé : %s",
     [UI_NOTICE_RPT_INVITE] = "%d joueurs, %d avec une manette : la liste d'invitation de Steam est ouverte. Quand vos amis ont "
         "rejoint et appuyé sur un bouton, choisissez à nouveau le mode.",
     [UI_NOTICE_RPT_WAIT] = "%d joueurs, %d avec une manette : vos invités appuient sur un bouton de leur manette, puis "
         "choisissez à nouveau le mode.",
+    [UI_NOTICE_STREAM_STARTING] = "Partie en ligne : création d'un lien pour vos amis (Cloudflare)...",
+    [UI_NOTICE_STREAM_LINK] = "Partie en ligne : lien copié, envoyez-le à vos amis (3 au maximum) : %s. Quand ils ont rejoint "
+        "et appuyé sur un bouton, choisissez à nouveau le mode.",
+    [UI_NOTICE_STREAM_JOINED] = "Un ami a rejoint depuis son navigateur en tant que joueur.",
+    [UI_NOTICE_STREAM_LEFT] = "Un ami a quitté le flux du navigateur.",
+    [UI_NOTICE_STREAM_FULL] = "Un ami n'a pas pu rejoindre : chaque joueur a déjà une manette.",
+    [UI_NOTICE_STREAM_FAILED] = "La partie en ligne n'est pas disponible : %s.",
+    [UI_NOTICE_STREAM_NO_DNS] = "Partie en ligne : Cloudflare n'a pas publié l'adresse du lien, vos amis risquent de voir « "
+        "adresse introuvable ». Arrêtez le flux et relancez-le, ou réessayez plus tard.",
+    [UI_MENU_STREAM_TITLE] = "Partie en ligne dans un navigateur (Cloudflare)",
+    [UI_MENU_STREAM_INTRO] = "Diffuse le jeu dans le navigateur de vos amis (Chrome, Edge ou Firefox) par un lien Cloudflare : "
+        "leur manette ou leurs commandes tactiles sont les joueurs 2 à 4. Il ne leur faut ni Steam ni le "
+        "jeu. Choisissez ensuite le multiplayer local. Le premier démarrage télécharge cloudflared (55 "
+        "Mo).",
+    [UI_MENU_STREAM_START] = "Démarrer et copier le lien",
+    [UI_MENU_STREAM_STOP] = "Arrêter",
+    [UI_MENU_STREAM_STATE] = "État : %s",
+    [UI_MENU_STREAM_OFF] = "désactivé",
+    [UI_MENU_STREAM_STARTING] = "démarrage...",
+    [UI_MENU_STREAM_READY] = "lien prêt (Démarrer le copie à nouveau)",
+    [UI_MENU_STREAM_PLAYING] = "%d amis connectés",
+    [UI_MENU_STREAM_FAILED] = "échec : %s",
+    [UI_MENU_STREAM_SECRET] = "Toute personne qui a le lien peut prendre un joueur libre : ne l'envoyez qu'à vos amis. Il n'est "
+        "jamais écrit dans le journal.",
+    [UI_MENU_STREAM_RES] = "Résolution :",
+    [UI_MENU_STREAM_KBPS] = "Débit :",
+    [UI_MENU_STREAM_FPS] = "Images par seconde :",
+    [UI_MENU_STREAM_CODEC] = "Vidéo :",
+    [UI_MENU_STREAM_CODEC_AUTO] = "Automatique (le H.264 de la carte graphique, sinon VP8)",
+    [UI_MENU_STREAM_CODEC_VP8] = "VP8 (le processeur)",
+    [UI_MENU_STREAM_QUALITY_NOTE] = "Chaque ami reçoit au plus ceci : un ami dont la connexion est plus lente reçoit moins de "
+        "lui-même. Trois amis : trois fois votre envoi.",
+    [UI_MENU_MP_CHOICE] = "%d joueurs, %d avec une manette : comment les autres joueurs rejoignent-ils ?",
+    [UI_MENU_MP_CHOICE_LOCAL] = "Joueurs locaux (brancher d'autres manettes)",
+    [UI_MENU_MP_CHOICE_STEAM] = "Steam Remote Play Together (inviter des amis)",
+    [UI_MENU_MP_CHOICE_BROWSER] = "Un ami dans un navigateur (copier un lien)",
+    [UI_NOTICE_PADS_MISSING] = "%d joueurs, %d avec une manette : branchez les manettes qui manquent, puis choisissez à nouveau "
+        "le mode.",
+    [UI_MENU_MP_CHOICE_READY] = "%d joueurs, %d avec une manette : jouer maintenant, ou inviter des amis ?",
+    [UI_MENU_MP_CHOICE_PLAY] = "Jouer avec les manettes branchées",
+    [UI_NOTICE_MP_AGAIN] = "Choisissez à nouveau le mode pour lancer le match.",
+    [UI_NOTICE_RPT_INVITE_READY] = "La liste d'invitation de Steam est ouverte : quand vos amis ont rejoint, choisissez à nouveau le "
+        "mode (avec plus de joueurs pour eux).",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

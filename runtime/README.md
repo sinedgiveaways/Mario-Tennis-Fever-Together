@@ -41,6 +41,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `hostfn.c` | Host functions at synthetic guest addresses |
 | `input.c` | Host input: SDL3 gamepads (buttons, sticks, gyro and accelerometer, rumble), one per player; the keyboard plays no one, it only drives the in-game menu |
 | `input.h` | Host input for the game's controller (input.c) |
+| `input_order.c` | Which player each gamepad is (input_order.h): the host's first, then the friends (Steam guests, browsers) in the order they came, then the host's other gamepads |
+| `input_order.h` | Which player each gamepad is (input_order.c), apart from SDL so tests/input builds it |
 | `input_map.c` | Binding tables (keyboard/mouse and gamepad), their totk.ini overrides, the pure mapping functions and the Buttons tab's edits (input_map.h) |
 | `input_map.h` | Keyboard, mouse and gamepad bindings, free of any window system: the tables map platform-neutral key and pad ids to Switch actions |
 | `input_win.h` | The Win32 window's input seams: gfx_window_win.c's window procedure calls these first |
@@ -51,6 +53,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ldn.c` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 / POSIX sockets |
 | `ldn.h` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 |
 | `loader.c` | NSO loading at the fixed layout bases, dynamic linking with host overrides, the nnMain identity check, sealing, and --probe-loader |
+| `log_redact.c` | Links taken out of a log line (log_redact.h): a notice's link (the browser stream's) never reaches the log |
+| `log_redact.h` | Links taken out of a log line (log_redact.c) |
 | `main.c` | mtf-recomp.exe entry: reserves the guest address space, parses the command line and runs one mode |
 | `memory.c` | Guest address space and the memory SVCs |
 | `motion_fusion.c` | Six-axis sensor states (nn::hid::SixAxisSensorState) from gyro and accelerometer samples |
@@ -102,12 +106,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `steam_flat.h` | The part of Steam's flat C API steam_rpt.c calls, declared from the Steamworks SDK 1.65 headers so the build needs no SDK; `steam_api64.dll` is loaded at run time from the program's folder |
 | `steam_rpt.c` | Steam Remote Play Together (steam_rpt.h): starts Steam's API as the App ID before the game boots (main.c), then the `steam` thread: guests joining and leaving (their keyboards play no one), the menu's invite list and guest link; opens the invite list when the controller applet lacks players (ov_hid.c). From MKW Together |
 | `steam_rpt.h` | Steam Remote Play Together (steam_rpt.c): off unless `steam_appid` is set in mtf.ini; set-up in docs/remote-play.md |
-| `stream_host.c` | Clean-room browser streaming host: embedded HTTP + WebSocket (RFC 6455) + libvpx VP8 + Opus + cloudflared tunnel |
-| `stream_host.h` | Clean-room browser streaming host (HTTP + WebSocket + WebCodecs VP8/Opus + TryCloudflare) and remote gamepad/keyboard input receiver for P2-P4 |
-| `stream_hwenc.cpp` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
-| `stream_hwenc.h` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
-| `stream_webrtc.cpp` | WebRTC DataChannel peer manager using libdatachannel (MPL-2.0) + MbedTLS |
-| `stream_webrtc.h` | Clean-room WebRTC peer manager (libdatachannel) for low-latency UDP media + input DataChannels |
+| `stream/` | Online play in a browser: the picture and sound to friends' browsers through a Cloudflare link, their gamepads as players 2 to 4 (from MKW Together) |
 | `stubs.c` | Host subsystems that are not ported yet |
 | `svc.c` | The SVC entry of the lifted code |
 | `tex.h` | CPU-side texture code: block-linear <-> linear copies, ASTC decode, NVN format -> VkFormat |

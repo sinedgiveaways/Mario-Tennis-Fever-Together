@@ -32,10 +32,30 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
+  dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
+  Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.
+- 27/12/2026 : **les amis avant les autres manettes locales** (option 1 du mainteneur : « j'ai 2 manettes branchées en
+  local, j'invite un joueur via Steam il devient joueur 2, un autre via navigateur il devient joueur 3, et ma 2e manette
+  locale devient joueur 4 ») : joueur 1 = la première manette locale, puis les amis dans l'ordre d'arrivée (Steam,
+  navigateur), puis les autres manettes locales. Au-delà de 4, les manettes locales en trop ne jouent plus jusqu'à ce
+  qu'une place se libère ; un ami du navigateur garde son numéro tant qu'il est connecté.
+- 27/12/2026 : **une question quand il manque des joueurs** (« oui fais ça », après « si j'ai 2 manettes branchées en
+  local, est-ce que j'aurais le choix entre jouer en local, par navigateur ou par Steam Together ? ») : joueurs locaux,
+  Steam Remote Play Together (si Steam est prêt) ou un ami dans un navigateur. **Aussi avec une manette pour chaque
+  joueur** (« la question doit être la même si j'ai 2 manettes branchées en local ») : « jouer maintenant, ou inviter
+  des amis ? », en premier Jouer avec les manettes branchées. Les manettes locales restent toujours les premiers
+  joueurs ; les invités Steam et les navigateurs prennent les places suivantes, jusqu'à 4, et se mélangent.
+- 27/12/2026 : **« Multiplayer » dans toutes les langues** (« multijoueur doit être traduit par multiplayer quelle que
+  soit la langue choisie ») : l'onglet du menu F1, ses mentions et le mot dans les textes français.
+- 27/12/2026 : **plan validé** (« 1 2 et 3 ») : 1. le partage navigateur (celui de MKW Together à la place de celui de
+  MTF Recomp, l'onglet Multiplayer traduit) ; 2. l'étude du jeu entre plusieurs PC (`runtime/ldn.c`, un essai sur deux
+  PC de la maison, puis un rapport) ; 3. le jeu par Internet si l'étude le permet. En parallèle : le suivi du plantage.
 - 27/12/2026 : **le clavier ne joue plus du tout** (choix 1 du mainteneur, après « les touches du clavier
   apparaissent dans les menus du jeu ») : seules les manettes jouent, les icônes du jeu ne montrent jamais de touches
   (une touche ou un clic dans la fenêtre, F1 et Échap compris, les faisaient passer au clavier). F1 et Échap ouvrent
   toujours le menu, que le clavier parcourt encore. Plus de touche de secousse (Espace) ni de joueur « Clavier ».
+  Le clavier d'un ami dans un navigateur ne joue pas non plus (le mainteneur, 27/12/2026).
 - 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
   pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
   de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
@@ -210,6 +230,89 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
+
+## Partie en ligne dans un navigateur (27/12/2026, Kiro, branche `feat/browser-stream`, phase 1 du plan)
+
+- **Statut : corrigé à vérifier** (pas encore essayé avec le jeu). Guide : [browser-play.fr.md](browser-play.fr.md).
+- **Repris de MKW Together** (`6d11f17`, `runtime/stream/`, MIT, code du mainteneur ; essayé par le mainteneur les 24 et
+  25/12/2026 dans MKW) à la place du partage de MTF Recomp (`stream_host.c`, `stream_webrtc.cpp`, `stream_hwenc.cpp`,
+  supprimés ; jamais essayé ici). Cloudflare seul, un encodeur par navigateur (H.264 de la carte graphique ou VP8), débit
+  qui suit la connexion de chaque navigateur, jusqu'à trois navigateurs (joueurs 2 à 4), plusieurs manettes par
+  navigateur, commandes tactiles.
+- **Adapté** : réglages `MTF_STREAM_RES`, `MTF_STREAM_KBPS`, `MTF_STREAM_FPS`, `MTF_STREAM_CODEC` (F1 > Multiplayer) ;
+  **pas de clavier dans la page** (confirmé par le mainteneur : « le clavier par navigateur disparaît aussi ») ; pas de vibration pour les navigateurs (la vibration de ce runtime ne va qu'au joueur 1) ; le son pris au
+  rappel de SDL, 5.1 replié en stéréo. Joueurs distants dans `input.c` (`input_remote_attach`, `input_remote_pad`).
+  Onglet Multiplayer en français et en anglais ; `plat_clipboard_set` écrit en Unicode.
+- **La question** (`steam_rpt_multiplayer`, `menu_choice` repris de MKW) : quand l'applet manettes manque de joueurs,
+  « comment les autres joueurs rejoignent-ils ? » avec Joueurs locaux, Steam Remote Play Together (si Steam est prêt)
+  et Un ami dans un navigateur. Après une réponse (ou B), pas de nouvelle question pendant 15 s : le jeu redemande à
+  chaque image. Amis déjà connectés mais sans joueur : un message seulement. `STEAM_INVITE` : `ask` (défaut), `auto`
+  (l'ancien comportement : la liste Steam tout de suite), `off`. `tests/steam` vérifie les trois réponses, l'annulation,
+  `auto`, `off` et la question sans Steam ; il échoue si les 15 s sont retirées. **Avec une manette pour chaque
+  joueur** : la même question (Jouer, Steam, navigateur), l'applet fermé comme annulé (le jeu revient en arrière) ;
+  une réponse (pas B) fait démarrer la demande suivante dans les 10 minutes, puis le match suivant redemande, comme
+  dans MKW. Une fois des amis connectés, plus de question avec toutes les manettes : le jeu démarre.
+- **Vérifié ici** : le runtime compile sans avertissement et se lie (avec `dnsapi` en plus) ; `tests/stream/run.py`
+  (nouveau, dans Checks) : 19 contrôles, les valeurs de MKW passent, et le contrôle « pas de clavier » échoue sur la
+  page de MKW.
+- **À vérifier** : un match avec un ami dans un navigateur ; le journal (`stream: a browser joined as player 2`, puis
+  `stream: player 2: ...` toutes les 10 s).
+- **Essai de `test-b3dd5ca`** (27/12/2026, mainteneur, `lo3gs.7z`) : **le navigateur marche** (« le jeu s'est bien
+  ouvert dans le navigateur ») : lien prêt en 5 s, ami joueur 3, H.264 de la carte graphique (NVENC) 1280x720 à 30
+  images/s, 4,5 Mb/s, aller-retour 10-13 ms, aucune image perdue. La question avec 2 manettes est venue, réponse
+  « Un ami dans un navigateur ».
+- **Signalé** : « il a donné la priorité à ma 2e manette branchée en local » : avec 2 manettes locales, l'ami est le
+  joueur 3, et le mode à 2 joueurs prend les joueurs 1 et 2 (les manettes locales d'abord, comme prévu). Décision à
+  prendre par le mainteneur sur l'ordre des joueurs. **Décidé** (option 1, voir « Décisions du mainteneur ») et fait :
+  `runtime/input_order.c` (la règle, testée par `tests/input`, 11 cas dont celui du mainteneur ; 7 échouent avec
+  l'ancien ordre) ; `input.c` garde une table des manettes ouvertes et refait les joueurs à chaque arrivée et départ
+  (`arrange`, une ligne `input: players: ...` dans le journal).
+- **Essai de `test-314f8f3`** (27/12/2026, mainteneur, `logs.7z`) : **vérifié**. 2 manettes locales, question avec 2
+  manettes, réponse navigateur : l'ami est le joueur 2, la Manette Xbox One passe joueur 3 ; puis un invité Steam : sa
+  DualSense joueur 3, la Manette Xbox One joueur 4 (`input: players: 1 Xbox Series X Controller, 2 a browser, 3
+  DualSense Wireless Controller, 4 Manette Xbox One`). Le lien est écrit `<link>` dans le journal. Navigateur par
+  Internet : aller-retour 60-100 ms avec des pointes à 300 ms, débit qui baisse puis remonte de lui-même (2,4 à 4,5
+  Mb/s), 30 images/s, aucune image perdue. Pas de plantage en 5 minutes 30.
+- **Corrigé ensuite** : la question avec toutes les manettes, fermée (le menu fermé par F1 ou Moins+Plus), revenait
+  aussitôt, le jeu redemandant tout de suite. Fermée, elle vaut maintenant « Jouer » : la demande suivante lance le
+  match (`tests/steam`).
+- **Signalé ensuite** (le mainteneur) : « ça a fonctionné sur un mode de jeu, mais sur un autre la manette du joueur 2
+  est détectée automatiquement » : dans un autre mode, la 2e manette locale a joué le joueur 2 malgré l'ami du
+  navigateur. Dans ce lancement, l'applet manettes n'a été appelé qu'une fois (`2 to 2`, avant l'ami) : ce mode choisit
+  ses joueurs sans lui. **Erreur de Kiro** : `logs.7z` (ce lancement) a été supprimé après la première analyse, avant ce
+  signalement ; il faut un nouveau journal. **Diagnostic ajouté** (`ov_hid.c` `note_npad`) : `hid: the game finds the
+  controllers of players ... connected` à chaque changement, puis `hid: player N's controller pressed a button` pour le
+  premier bouton de chaque manette après ce changement. À trancher : le mode lit-il d'autres npads, garde-t-il ses
+  propres joueurs, ou prend-il celui qui appuie le premier ?
+- **Journal renvoyé** (`logsre.7z`, même lancement, à garder jusqu'à la fin de cette question) : 0:00-1:00 menus avec
+  les 2 manettes locales ; 1:00 la question, navigateur choisi ; 2:00 l'ami joueur 2, Manette Xbox One joueur 3 ;
+  2:50 l'invité Steam ; 3:00 DualSense joueur 3, Manette Xbox One joueur 4 ; 3:00-5:20 **un match, sans aucun appel à
+  l'applet manettes**, avec les 4 manettes connectées ; `prepo` à la fin. Ce mode choisit donc ses joueurs lui-même
+  parmi les 4 connectées (sans doute celui qui appuie le premier) : l'ordre des npads n'y décide rien. À confirmer avec
+  le diagnostic `note_npad` et le nom des modes.
+- **Les deux modes** (le mainteneur, `lo6654gs.7z`, `test-314f8f3`, 2 manettes locales, aucun ami) : **Jeu libre** et
+  **Jeux spéciaux** ; « la manette du joueur 2 est détectée automatiquement ». Le journal n'a **aucun appel à
+  l'applet manettes** : ces modes prennent les manettes connectées sans passer par l'écran de manettes de la console,
+  donc la question (accrochée à l'applet) ne peut pas y venir. Les amis invités avant (F1 > Multiplayer) y passent bien
+  avant la 2e manette locale, d'après l'ordre des npads. À chercher : un autre appel du jeu à l'entrée de ces modes
+  pour y accrocher la question. Diagnostic ajouté pour cela (`ov_hid.c`) : les styles et npads que le jeu déclare
+  (`hid: the game supports ...`), son type de prise des Joy-Con, et les joueurs dont il lit l'état (`hid: the game
+  reads the controllers of players ...`, à chaque changement sur 2 s). Build de test **`test-f368b1c`** (« top », run 52130714791, SHA-256 du zip
+  `e7c704647eb128857866868ea58ebd44e85890867ca6500cecdf3fe0c1cb44be`).
+- **Résultat du diagnostic** (`logs54.7z`, `test-f368b1c`, 2 manettes, menu puis Jeu libre et Jeux spéciaux) : le jeu
+  déclare ses styles (`0x1f`) et ses npads (`0x20 0 0x1 0x2 0x3`) une seule fois au démarrage, règle la prise des Joy-Con
+  une fois, et lit les manettes des joueurs 1 et 2 **dès l'écran titre**. Rien ne change à l'entrée des deux modes ;
+  seules des lignes `amiibo: stop detection` passent alors, trop irrégulières d'un lancement à l'autre pour servir
+  de signal. **Écarté** : accrocher la question à un appel nn::hid pour ces modes. Ils prennent les manettes branchées
+  dans l'ordre des npads, donc les amis invités avant (F1 > Multiplayer) passent bien avant la 2e manette locale.
+- Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
+  `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
+- **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
+  message (le lien s'y affiche). `log_redact.c` remplace un lien par `<link>` dans la ligne `notice:` ; testé par
+  `tests/stream`. Le lien de ce journal ne marche plus (le tunnel s'arrête avec le jeu).
+- Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
+  `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
+  les manettes) et « Multiplayer ».
 
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
@@ -489,7 +592,9 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
   donc une archive récente contient souvent les précédentes. Gardés le 27/12/2026 : `logo.7z` (pas un journal),
   `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
-  dernier essai). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
+  dernier essai). Supprimés ensuite : `lo3gs.7z` et `logs.7z` (essais du navigateur, analysés ; ils
+  contenaient le lien du navigateur, mort depuis). Puis `logsre.7z`, `lo6654gs.7z` et `logs54.7z` (l'ordre des joueurs et les modes
+  sans applet, question réglée le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 

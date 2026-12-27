@@ -25,6 +25,7 @@
 #include "platform/platform.h"
 #include "steam_flat.h"
 #include "steam_rpt.h"
+#include "stream/stream.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 
@@ -142,33 +143,126 @@ void steam_rpt_request_link(void) {
     plat_xchg32(&req_link, 1);
 }
 
-int steam_rpt_multiplayer(int need, int have) {
-    if (need < 2 || have >= need) return 0;
-    const char *mode = cfg_get("MTF_STEAM_INVITE");
-    if (steam_rpt_state() != STEAM_RPT_READY || (mode && !strcmp(mode, "off"))) return 0;
-    // The game asks again at once, every frame while it waits for players (the controller applet, ov_hid.c: 2482
-    // times in one of the maintainer's runs, 27/12/2026): one overlay, log line and notice per 3 s of requests; the
-    // notice lasts longer, so it stays up while the game asks
-    static volatile int32_t last_s, last_kind;
-    int kind = steam_rpt_guests() > 0 ? 2 : 1;   // 2: friends are in but some have no player yet
-    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
-    if (was && now_s - was < 3 && plat_cas32(&last_kind, 0, 0) == kind) return 1;
-    plat_xchg32(&last_s, now_s);
-    plat_xchg32(&last_kind, kind);
+// The question when the game lacks players (the maintainer, 27/12/2026: choose between local players, Steam and a
+// browser), from MKW Together's (6d11f17): each button's kind, its answer and when it came.
+// With a controller for every player the same question is asked (the maintainer, 27/12/2026: « la question doit être
+// la même si j'ai 2 manettes branchées »), its first answer Play; the answer lets the next request within ANSWER_SKIP_S
+// start the game at once, as in MKW Together.
+enum { CHOICE_LOCAL, CHOICE_STEAM, CHOICE_BROWSER, ANSWER_HOLD_S = 15, ANSWER_SKIP_S = 600 };
+// held_s: when the question was last closed, answered or not (no new one for ANSWER_HOLD_S); answered_s: when a button
+// was picked (the next request with every controller starts the game)
+static volatile int32_t choice_need, choice_have, choice_kind[3], held_s, answered_s;
+static int32_t now_s(void) { return (int32_t)(plat_now_ns() / 1000000000ull) | 1; }   // never 0: 0 is "none"
+
+static void choice_done(int index, void *ctx) {
+    (void)ctx;
+    int need = plat_cas32(&choice_need, 0, 0), have = plat_cas32(&choice_have, 0, 0);
+    int choice = index >= 0 && index < 3 ? plat_cas32(&choice_kind[index], 0, 0) : -1;
+    int ready = have >= need;   // every player had a controller: Play, or friends for a mode with more players
+    plat_xchg32(&held_s, now_s());   // the game asks again at once: no new question for ANSWER_HOLD_S
+    // a closed question with every controller is Play: the game asked again at once and the question came straight
+    // back (the maintainer's log of 27/12/2026)
+    if (choice >= 0 || ready) plat_xchg32(&answered_s, now_s());
     char text[320];
-    if (kind == 2) {   // the overlay would only be in the way
-        rt_log("steam: local multiplayer for %d players, %d with a controller: %d guests connected, waiting for their "
-               "buttons", need, have, steam_rpt_guests());
+    if (ready && choice == CHOICE_LOCAL) {
+        rt_log("steam: local multiplayer: play with the connected controllers chosen");
+        menu_notice(menu_text(UI_NOTICE_MP_AGAIN), 8);
+    } else if (ready && choice == CHOICE_STEAM) {
+        rt_log("steam: local multiplayer: Remote Play Together chosen (every player has a controller): invite list");
+        steam_rpt_invite();
+        menu_notice(menu_text(UI_NOTICE_RPT_INVITE_READY), 12);
+    } else if (choice == CHOICE_STEAM) {
+        rt_log("steam: local multiplayer: Remote Play Together chosen: opening the invite list");
+        steam_rpt_invite();
+        snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_INVITE), need, have);
+        menu_notice(text, 12);
+    } else if (choice == CHOICE_BROWSER) {   // stream/stream_win.c: its notices give the link and say who joined
+        rt_log("steam: local multiplayer: a friend in a browser chosen: starting the browser stream");
+        webplay_start();
+    } else if (choice == CHOICE_LOCAL) {
+        rt_log("steam: local multiplayer: local players chosen");
+        snprintf(text, sizeof text, menu_text(UI_NOTICE_PADS_MISSING), need, have);
+        menu_notice(text, 10);
+    } else {
+        rt_log("steam: local multiplayer: the question was closed without an answer");
+    }
+}
+
+int steam_rpt_multiplayer(int need, int have) {
+    if (need < 2) return 0;
+    const char *mode = cfg_get("MTF_STEAM_INVITE");
+    int ask = !mode || !*mode || !strcmp(mode, "ask");
+    if (mode && !strcmp(mode, "off")) return 0;
+    int steam = steam_rpt_state() == STEAM_RPT_READY, browser = webplay_available();
+    if (!steam && !browser) return 0;
+    char text[320];
+    if (have >= need) {
+        // a controller for every player: the question too (ask only), unless it was answered in the last
+        // ANSWER_SKIP_S (that answer is spent: the next match asks again) or friends are in already: the game starts
+        if (!ask || steam_rpt_guests() > 0 || webplay_clients() > 0) return 0;
+        int32_t was = plat_xchg32(&answered_s, 0);
+        if (was && now_s() - was <= ANSWER_SKIP_S) {
+            rt_log("steam: local multiplayer for %d players, all with a controller: answered before, the game starts",
+                   need);
+            return 0;
+        }
+        plat_xchg32(&choice_need, need);
+        plat_xchg32(&choice_have, have);
+        char title[320];
+        snprintf(title, sizeof title, menu_text(UI_MENU_MP_CHOICE_READY), need, have);
+        const char *labels[3];
+        int n = 0;
+        plat_xchg32(&choice_kind[n], CHOICE_LOCAL), labels[n++] = menu_text(UI_MENU_MP_CHOICE_PLAY);
+        if (steam) plat_xchg32(&choice_kind[n], CHOICE_STEAM), labels[n++] = menu_text(UI_MENU_MP_CHOICE_STEAM);
+        if (browser) plat_xchg32(&choice_kind[n], CHOICE_BROWSER), labels[n++] = menu_text(UI_MENU_MP_CHOICE_BROWSER);
+        int shown = menu_choice(title, labels, n, choice_done, NULL);
+        if (shown > 0)
+            rt_log("steam: local multiplayer for %d players, all with a controller: asked to play now or invite friends",
+                   need);
+        return shown ? 2 : 0;   // 2: the applet closes as canceled, the game goes back; the answer says what next
+    }
+    // friends are in but some have no player yet: neither a question nor the overlay, only what to do
+    if (steam_rpt_guests() > 0 || webplay_clients() > 0) {
+        static volatile int32_t said_s;
+        int32_t was = plat_cas32(&said_s, 0, 0), t = now_s();
+        if (was && t - was < 3) return 1;
+        plat_xchg32(&said_s, t);
+        rt_log("steam: local multiplayer for %d players, %d with a controller: friends connected, waiting for their "
+               "buttons", need, have);
         snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_WAIT), need, have);
         menu_notice(text, 10);
         return 1;
     }
-    rt_log("steam: local multiplayer for %d players, %d with a controller: opening the Remote Play Together invite "
-           "list", need, have);
-    steam_rpt_invite();
-    snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_INVITE), need, have);
-    menu_notice(text, 12);
-    return 1;
+    int32_t was = plat_cas32(&held_s, 0, 0);
+    if (was && now_s() - was < ANSWER_HOLD_S) return 1;   // closed a moment ago: its notice says what to do
+    // auto (steam_invite = auto, and Steam ready): the invite list at once, as before the question (one per 3 s)
+    if (mode && !strcmp(mode, "auto") && steam) {
+        static volatile int32_t last_s;
+        int32_t t = now_s(), l = plat_xchg32(&last_s, t);
+        if (!l || t - l >= 3) {
+            rt_log("steam: local multiplayer for %d players, %d with a controller: opening the Remote Play Together "
+                   "invite list", need, have);
+            steam_rpt_invite();
+            snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_INVITE), need, have);
+            menu_notice(text, 12);
+        }
+        return 1;
+    }
+    // ask (the default): how the others join; a question up already is that one
+    plat_xchg32(&choice_need, need);
+    plat_xchg32(&choice_have, have);
+    char title[320];
+    snprintf(title, sizeof title, menu_text(UI_MENU_MP_CHOICE), need, have);
+    const char *labels[3];
+    int n = 0;
+    plat_xchg32(&choice_kind[n], CHOICE_LOCAL), labels[n++] = menu_text(UI_MENU_MP_CHOICE_LOCAL);
+    if (steam) plat_xchg32(&choice_kind[n], CHOICE_STEAM), labels[n++] = menu_text(UI_MENU_MP_CHOICE_STEAM);
+    if (browser) plat_xchg32(&choice_kind[n], CHOICE_BROWSER), labels[n++] = menu_text(UI_MENU_MP_CHOICE_BROWSER);
+    int shown = menu_choice(title, labels, n, choice_done, NULL);
+    if (shown > 0)
+        rt_log("steam: local multiplayer for %d players, %d with a controller: asked how the others join (%s)", need,
+               have, steam ? "local, Steam or a browser" : "local or a browser");
+    return shown != 0;
 }
 
 int steam_rpt_take_link(char *out, size_t cap) {

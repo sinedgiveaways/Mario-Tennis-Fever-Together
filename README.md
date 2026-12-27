@@ -6,6 +6,16 @@ Mario Tennis Fever (Nintendo Switch 2) on PC, for playing with friends: a static
 The base comes from [MTF Recomp](https://github.com/rafael-fj/mtf-recompiled) (MIT): only what this project needs,
 cited in [docs/research.md](docs/research.md).
 
+## Playing with friends
+
+Friends who are not in the room join local multiplayer by **Steam Remote Play Together** ([docs/remote-play.md](docs/remote-play.md))
+or from their **browser** ([docs/browser-play.md](docs/browser-play.md)), up to four players with your own controllers.
+Player 1 is your first controller, then your friends in the order they came, then your other controllers.
+
+When a mode asks for players, a question offers local players, Steam or a browser. **Free play** and **Special games**
+do not ask: they take the controllers already there. For those two, invite your friends first, from F1 > Multiplayer
+(Invite friends, or Start and copy the link), then enter the mode.
+
 ## The repository
 
 | File or folder | What it is |

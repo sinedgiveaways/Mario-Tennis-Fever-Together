@@ -19,6 +19,13 @@ int input_player_connected(int player);
 int input_connected_count(void);
 void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 uint64_t input_idle_ns(void);   // since a button was last held or a stick last pushed
+// Players 2-4 fed by a friend's browser (stream/stream_win.c): input_remote_attach takes the first player with neither a
+// gamepad nor a browser, -1 when none is free; input_remote_pad gives its gamepad (buttons in input_map.h's B_A..B_DOWN
+// order, sticks -32767..32767, up positive), held until the next call and read as released 500 ms after the last (a
+// dropped link leaves nothing held); input_remote_detach frees the player. Any thread.
+int input_remote_attach(void);
+void input_remote_detach(int player);
+void input_remote_pad(int player, uint32_t buttons, int lx, int ly, int rx, int ry);
 enum { INPUT_DEV_KEYBOARD, INPUT_DEV_NINTENDO, INPUT_DEV_XBOX, INPUT_DEV_PLAYSTATION };
 int input_last_device(void);    // last active input device (keyboard or connected gamepad type)
 #include "input_map.h"

@@ -1544,3 +1544,19 @@ int plat_restart(void) {
     return 1;
 }
 
+// The clipboard's text, as Unicode (the browser stream's link, Steam's guest link). MTF Recomp's stream_copy_clipboard
+// wrote CF_TEXT, the ANSI code page's.
+int plat_clipboard_set(const char *utf8) {
+    if (!utf8 || !*utf8) return 0;
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
+    if (n <= 0 || !OpenClipboard(NULL)) return 0;
+    EmptyClipboard();
+    HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)n * sizeof(wchar_t));
+    wchar_t *w = hg ? GlobalLock(hg) : NULL;
+    int ok = w && MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w, n) > 0;
+    if (w) GlobalUnlock(hg);
+    ok = ok && SetClipboardData(CF_UNICODETEXT, hg) != NULL;
+    if (!ok && hg) GlobalFree(hg);
+    CloseClipboard();
+    return ok;
+}

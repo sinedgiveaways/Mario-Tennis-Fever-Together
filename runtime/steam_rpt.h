@@ -40,9 +40,15 @@ int steam_rpt_take_link(char *out, size_t cap);
 int steam_rpt_invite_failed(void);
 
 // Local multiplayer (ov_hid.c, the controller applet): the game asks for need players and have of them have a
-// controller. With need >= 2, too few controllers and Steam ready, the invite list opens (at most every 3 s) while no
-// guest has joined, and a notice says what to do next; MTF_STEAM_INVITE (steam_invite in mtf.ini) = off turns that off.
-// Returns 1 when it showed its notice (the applet then closes as canceled, as without Steam). Any thread.
+// controller. With need >= 2 and a controller for every player, ask (below) asks too: Play with the connected
+// controllers, Steam or a browser; it returns 2 (the applet closes as canceled: the game goes back, and its answer lets
+// the next request within 10 minutes start the game) or 0 (answered, friends in, auto, off: the game starts).
+// With need >= 2 and too few controllers, MTF_STEAM_INVITE (steam_invite in mtf.ini) = ask (the default)
+// asks how the others join (menu_choice): local players, Steam Remote Play Together (when Steam is ready) or a friend in
+// a browser (stream/stream.h); each answer does it and a notice says what to do next, and no new question comes for
+// 15 s (the game asks every frame). auto opens Steam's invite list at once (at most every 3 s), off does nothing. While
+// friends are connected but some have no player yet, only a notice. Returns 1 when it asked or showed a notice (the
+// applet then closes as canceled). Any thread.
 int steam_rpt_multiplayer(int need, int have);
 
 // Steam Input's virtual gamepad (Valve's USB vendor id and the virtual pad's product id, as SDL's

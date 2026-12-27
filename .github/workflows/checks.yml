@@ -21,3 +21,7 @@ jobs:
       - run: python -m compileall -q recomp installer tools tests
       - name: Steam Remote Play Together against a mock of Steam (tests/steam)
         run: CC=clang python tests/steam/run.py
+      - name: The browser stream's parts that run without Windows (tests/stream)
+        run: CC=clang python tests/stream/run.py
+      - name: Which player each gamepad is (tests/input)
+        run: CC=clang python tests/input/run.py

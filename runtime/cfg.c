@@ -79,9 +79,10 @@ static const struct { const char *key, *def; } defaults[] = {
     {"P3_INPUT", "none"},
     {"P4_INPUT", "none"},
     // steam_rpt.c: Steam Remote Play Together, off without an App ID (a number, or auto: the Steam game that started
-    // the program); STEAM_INVITE off keeps the invite list from opening when the game lacks controllers
+    // the program); STEAM_INVITE, when the game lacks controllers: ask (local, Steam or a browser), auto (Steam's list at
+    // once) or off
     {"STEAM_APPID", ""},
-    {"STEAM_INVITE", "auto"},
+    {"STEAM_INVITE", "ask"},
     // vk_exec.c: a masked stencil clear (the game clears bits 0xf0 every frame) clears every bit. A stopgap until the
     // masked clear is replayed as a draw: skipped, the sky stayed dark (open: the low bits are lost)
     {"STENCIL_MASK_FULL", "1"},
@@ -170,9 +171,10 @@ static CfgMeta metas[] = {
     {"VOLUME", NULL, "0..100", LIVE}, {"AUDIO_CHANNELS", NULL, "auto|stereo|5.1", RESTART},
     {"PAD_LAYOUT", NULL, "auto|positional", LIVE}, {"BUTTON_ICONS", "auto", "auto|nintendo|xbox|playstation", LIVE},
     {"MULTIPLAYER_INPUT", NULL, "0|1", LIVE},
-    {"STREAM_QUALITY", "balanced", "performance|balanced|quality", LIVE},
-    {"STREAM_CODEC", "auto", "auto|av1|h264|vp8", LIVE},
-    {"STEAM_APPID", NULL, NULL, RESTART}, {"STEAM_INVITE", NULL, "auto|off", LIVE},
+    // stream/stream_win.c, the browser stream: read at each frame, so a change applies while it runs
+    {"STREAM_RES", "720", "480|720|900|1080", LIVE}, {"STREAM_KBPS", "4500", "2000|3000|4500|6000|8000|12000", LIVE},
+    {"STREAM_FPS", "30", "30|60", LIVE}, {"STREAM_CODEC", "auto", "auto|vp8", LIVE},
+    {"STEAM_APPID", NULL, NULL, RESTART}, {"STEAM_INVITE", NULL, "ask|auto|off", LIVE},
     {"P1_INPUT", NULL, NULL, LIVE}, {"P2_INPUT", NULL, NULL, LIVE},
     {"P3_INPUT", NULL, NULL, LIVE}, {"P4_INPUT", NULL, NULL, LIVE},
 #define PLAYER_BINDS(pfx) \
@@ -343,6 +345,22 @@ int cfg_int(const char *name) {
     char *end;
     long n = strtol(v, &end, 0);
     return *v && !*end ? (int)n : 0;
+}
+
+// cfg_int within [lo, hi]: a value outside, or not a number, is the default (logged once per setting and value)
+int cfg_int_in(const char *name, int lo, int hi) {
+    int v = cfg_int(name);
+    if (v >= lo && v <= hi) return v;
+    const CfgMeta *m = cfg_meta(name);
+    int d = m && m->def ? (int)strtol(m->def, NULL, 0) : lo;
+    static char said[64];
+    char key[64];
+    snprintf(key, sizeof key, "%s=%s", name, cfg_value(name));
+    if (strcmp(said, key)) {
+        snprintf(said, sizeof said, "%s", key);
+        rt_log("cfg: %s = %s is not in %d..%d: %d", name, cfg_value(name), lo, hi, d);
+    }
+    return d < lo ? lo : d > hi ? hi : d;
 }
 
 double cfg_double(const char *name) {

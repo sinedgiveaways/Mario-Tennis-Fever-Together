@@ -59,11 +59,12 @@ static int has(const char *buf, const char *text) {
     return r;
 }
 
-// ---- the clock
+// ---- the clock: real time plus a skip the cases add (the 15 s without a new question after an answer)
+static atomic_ullong skip_ns;
 uint64_t plat_now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec + skip_ns;
 }
 void plat_wait_ns(uint64_t ns) {
     struct timespec t = {(time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull)};
@@ -122,6 +123,26 @@ const char *cfg_value(const char *name) {
     const char *v = cfg_get(name);
     return v ? v : "";
 }
+
+// the question (ui/menu.h menu_choice): one up at a time, answered by the cases (answer)
+static int q_up, q_n, q_asked, browser_ok = 1, browser_starts, browser_clients;
+static char q_title[320], q_labels[4][128];
+static void (*q_done)(int, void *);
+static void *q_ctx;
+int menu_choice(const char *title, const char *const *labels, int n, void (*done)(int, void *), void *ctx) {
+    if (q_up) return -1;
+    snprintf(q_title, sizeof q_title, "%s", title);
+    for (int i = 0; i < n && i < 4; i++) snprintf(q_labels[i], sizeof q_labels[i], "%s", labels[i]);
+    q_n = n, q_done = done, q_ctx = ctx, q_up = 1, q_asked++;
+    return 1;
+}
+static void answer(int i) {
+    q_up = 0;
+    if (q_done) q_done(i, q_ctx);
+}
+int webplay_available(void) { return browser_ok; }
+int webplay_start(void) { browser_starts++; return 1; }
+int webplay_clients(void) { return browser_clients; }
 
 void menu_notice(const char *text, int seconds) {
     (void)seconds;
@@ -300,23 +321,86 @@ static void case_session(void) {
     CHECK(has(logbuf, "steam: running as App ID 1118310; Remote Play Together ready (guest keyboards kept out of the game)"),
           "no ready line");
 
-    // the game lacks a controller, no guest yet: the invite list, once for a burst of requests
-    CHECK(steam_rpt_multiplayer(2, 1) == 1, "too few controllers: not handled");
+    // the game lacks a controller, no guest yet: the question, once for a burst of requests (the game asks every frame
+    // while it waits: 2482 times in a run, 27/12/2026), with local players, Steam and a browser
+    for (int i = 0; i < 200; i++) CHECK(steam_rpt_multiplayer(2, 1) == 1, "request %d not handled", i);
+    CHECK(q_asked == 1 && q_n == 3, "%d questions, %d buttons", q_asked, q_n);
+    CHECK(!strcmp(q_title, "2 players, 1 with a controller: how do the other players join?"), "title \"%s\"", q_title);
+    CHECK(strstr(q_labels[0], "Local players") && strstr(q_labels[1], "Steam Remote Play Together") &&
+          strstr(q_labels[2], "browser"), "buttons %s / %s / %s", q_labels[0], q_labels[1], q_labels[2]);
+    CHECK(count(logbuf, "asked how the others join (local, Steam or a browser)") == 1, "%d log lines for one burst",
+          count(logbuf, "asked how the others join"));
+    CHECK(show_ui_calls == 0, "the invite list opened before an answer");
+    CHECK(steam_rpt_multiplayer(1, 0) == 0, "a one-player mode handled");
+
+    // Steam chosen: the invite list, once; no new question for a while although the game asks again at once
+    answer(1);
     WAIT_FOR(show_ui_calls == 1);
     CHECK(show_ui_calls == 1, "invite list opened %d times", (int)show_ui_calls);
     CHECK(has(notices, "2 players, 1 with a controller: Steam's invite list is open."), "no invite notice");
-    for (int i = 0; i < 200; i++)   // the game asks every frame while it waits (2482 times in a run, 27/12/2026)
-        CHECK(steam_rpt_multiplayer(2, 1) == 1, "request %d not handled", i);
+    for (int i = 0; i < 200; i++) steam_rpt_multiplayer(2, 1);
     plat_wait_ns(100000000);
-    CHECK(show_ui_calls == 1, "a second overlay within 3 s");
-    CHECK(count(logbuf, "opening the Remote Play Together invite list") == 1, "%d log lines for one burst",
-          count(logbuf, "opening the Remote Play Together invite list"));
-    CHECK(count(notices, "Steam's invite list is open") == 1, "%d notices for one burst",
-          count(notices, "Steam's invite list is open"));
-    CHECK(steam_rpt_multiplayer(2, 2) == 0 && steam_rpt_multiplayer(1, 0) == 0, "handled with enough controllers");
-    setenv("MTF_STEAM_INVITE", "off", 1);
-    CHECK(steam_rpt_multiplayer(2, 1) == 0, "steam_invite = off still opens the list");
+    CHECK(q_asked == 1 && show_ui_calls == 1, "%d questions, %d overlays right after the answer", q_asked, (int)show_ui_calls);
+
+    // later: asked again; a browser chosen starts the stream
+    skip_ns += 16000000000ull;
+    steam_rpt_multiplayer(2, 1);
+    CHECK(q_asked == 2, "no question 16 s after the answer");
+    answer(2);
+    CHECK(browser_starts == 1 && show_ui_calls == 1, "browser: %d starts, %d overlays", browser_starts, (int)show_ui_calls);
+    // local players chosen: a notice, nothing opened
+    skip_ns += 16000000000ull;
+    steam_rpt_multiplayer(3, 1);
+    answer(0);
+    CHECK(has(notices, "3 players, 1 with a controller: connect the missing controllers"), "no notice for local players");
+    CHECK(browser_starts == 1 && show_ui_calls == 1, "local players opened something");
+    // closed with B or Esc: nothing done
+    skip_ns += 16000000000ull;
+    steam_rpt_multiplayer(2, 1);
+    answer(-1);
+    CHECK(has(logbuf, "closed without an answer") && browser_starts == 1 && show_ui_calls == 1, "a cancel did something");
+
+    // a controller for every player (the maintainer, 27/12/2026: the same question with 2 controllers): asked too, the
+    // game goes back (2); Play, then the next request starts the game (0), and the match after asks again
+    skip_ns += 16000000000ull;
+    // the "local players" answer above (then the controllers were connected): this request starts the game
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "local players answered, controllers connected, but the game does not start");
+    int before = q_asked;
+    for (int i = 0; i < 50; i++) CHECK(steam_rpt_multiplayer(2, 2) == 2, "every controller: request %d not 2", i);
+    CHECK(q_asked == before + 1 && q_n == 3 && strstr(q_labels[0], "Play with the connected controllers") &&
+          strstr(q_labels[1], "Steam") && strstr(q_labels[2], "browser"), "every controller: %d questions, %s / %s / %s",
+          q_asked - before, q_labels[0], q_labels[1], q_labels[2]);
+    CHECK(!strcmp(q_title, "2 players, 2 with a controller: play now, or invite friends?"), "title \"%s\"", q_title);
+    answer(0);
+    CHECK(has(notices, "Choose the mode again to start the match."), "no notice after Play");
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "after Play the game does not start");
+    CHECK(steam_rpt_multiplayer(2, 2) == 2 && q_asked == before + 2, "the next match does not ask again");
+    answer(1);   // Steam with every controller: the invite list, and a mode with more players for the friends
+    WAIT_FOR(show_ui_calls == 2);
+    CHECK(show_ui_calls == 2 && has(notices, "with more players for them"), "Steam with every controller: %d overlays",
+          (int)show_ui_calls);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "after Steam the game does not start");
+    // closed with B or Esc with every controller: the next request starts the game, the question does not come back
+    CHECK(steam_rpt_multiplayer(2, 2) == 2, "the match after does not ask");
+    answer(-1);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0 && !q_up, "the question came back after B with every controller");
+    setenv("MTF_STEAM_INVITE", "auto", 1);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0, "auto with every controller asks");
     unsetenv("MTF_STEAM_INVITE");
+    skip_ns += 16000000000ull;
+
+    // steam_invite = auto: Steam's list at once, no question, one per burst; off: nothing
+    skip_ns += 16000000000ull;
+    setenv("MTF_STEAM_INVITE", "auto", 1);
+    int asked = q_asked;
+    for (int i = 0; i < 200; i++) CHECK(steam_rpt_multiplayer(2, 1) == 1, "auto: request %d not handled", i);
+    WAIT_FOR(show_ui_calls == 3);
+    plat_wait_ns(100000000);
+    CHECK(q_asked == asked && show_ui_calls == 3, "auto: %d questions, %d overlays", q_asked - asked, (int)show_ui_calls);
+    setenv("MTF_STEAM_INVITE", "off", 1);
+    CHECK(steam_rpt_multiplayer(2, 1) == 0 && q_asked == asked, "steam_invite = off still asks");
+    unsetenv("MTF_STEAM_INVITE");
+    skip_ns += 16000000000ull;
 
     // a guest joins
     session_join(7);
@@ -327,6 +411,7 @@ static void case_session(void) {
     int shown = show_ui_calls;
     for (int i = 0; i < 200; i++) CHECK(steam_rpt_multiplayer(2, 1) == 1, "with a guest: request %d not handled", i);
     CHECK(count(notices, "your guests press a button") == 1, "%d wait notices", count(notices, "your guests press a button"));
+    CHECK(!q_up, "a question over a guest already in");
     CHECK(count(logbuf, "waiting for their buttons") == 1, "%d wait log lines", count(logbuf, "waiting for their buttons"));
     plat_wait_ns(100000000);
     CHECK(show_ui_calls == shown, "the overlay opened over a guest already in");
@@ -395,9 +480,16 @@ int main(int argc, char **argv) {
     if (!strcmp(c, "off")) {
         steam_rpt_start();
         CHECK(steam_rpt_state() == STEAM_RPT_OFF, "state %d", steam_rpt_state());
-        CHECK(steam_rpt_multiplayer(2, 1) == 0, "off but handled");
         CHECK(!getenv("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD"), "hint set while off");
         CHECK(log_n == 0, "off logs: %s", logbuf);
+        // without Steam the question still comes, with local players and a browser; without a browser either, nothing
+        CHECK(steam_rpt_multiplayer(2, 1) == 1 && q_asked == 1 && q_n == 2 && strstr(q_labels[1], "browser"),
+              "without Steam: %d questions, %d buttons", q_asked, q_n);
+        answer(1);
+        CHECK(browser_starts == 1, "the browser not started");
+        skip_ns += 16000000000ull;
+        browser_ok = 0;
+        CHECK(steam_rpt_multiplayer(2, 1) == 0 && q_asked == 1, "neither Steam nor a browser, but asked");
     } else if (!strcmp(c, "missing")) {
         lib_present = 0;
         expect_failed("Steam's library is missing: put " STEAM_LIBRARY " next to Mtf-together.exe");

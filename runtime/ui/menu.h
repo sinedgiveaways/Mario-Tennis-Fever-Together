@@ -28,6 +28,10 @@ void menu_toggle(void);                   // F1 / Esc on the keyboard, Minus+Plu
 // A line at the top of the picture for seconds, menu open or not (Steam Remote Play Together's guests, steam_rpt.c);
 // a new one replaces the one shown. Any thread.
 void menu_notice(const char *text, int seconds);
+// A question over the game, its buttons labels[0..n-1] (4 at most), the menu opened for it when it was closed: done gets
+// the button's index, or -1 when B or Esc closed it. Returns at once (the game keeps presenting): 1 asked, -1 one is up
+// already, 0 the menu cannot show it. Any thread; done runs on the present path.
+int menu_choice(const char *title, const char *const *labels, int n, void (*done)(int choice, void *ctx), void *ctx);
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the
 // window's client area, which is the swapchain image.

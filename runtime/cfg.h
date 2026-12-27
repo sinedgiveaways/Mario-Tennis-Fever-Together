@@ -16,6 +16,7 @@ int cfg_from_env(const char *name);   // the environment sets name
 // unparsable value gives 0); cfg_bool: "" and "0" are false.
 const char *cfg_value(const char *name);
 int cfg_int(const char *name);
+int cfg_int_in(const char *name, int lo, int hi);   // cfg_int within [lo, hi]; outside: the default, logged
 double cfg_double(const char *name);
 int cfg_bool(const char *name);
 unsigned cfg_version(void);           // bumped by every cfg_set (the in-game menu, F11)

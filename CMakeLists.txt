@@ -83,10 +83,12 @@ set(MTF_RUNTIME_SOURCES
     runtime/hostfn.c
     runtime/input.c
     runtime/input_map.c
+    runtime/input_order.c
     runtime/ipc.c
     runtime/kernel.c
     runtime/ldn.c
     runtime/loader.c
+    runtime/log_redact.c
     runtime/main.c
     runtime/memory.c
     runtime/motion_fusion.c
@@ -168,9 +170,12 @@ if(WIN32)
         runtime/gfx_window_win.c
         runtime/platform/win32.c
         runtime/ui/menu_win.cpp
-        runtime/stream_host.c
-        runtime/stream_webrtc.cpp
-        runtime/stream_hwenc.cpp
+        # the browser stream (runtime/stream/README.md)
+        runtime/stream/stream_win.c
+        runtime/stream/h264_mf_win.c
+        runtime/stream/h264_annexb.c
+        runtime/stream/stream_scale.c
+        runtime/stream/stream_rate.c
         runtime/mtf.rc
     )
 else()
@@ -209,7 +214,7 @@ if(WIN32)
     target_compile_definitions(mtf-recomp PRIVATE ${MTF_CPU_DEFINE} MTF_RUNTIME_SPLIT MTF_PORT_VERSION="${MTF_PORT_VERSION_STR}" _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     # A 16 MiB main-thread stack: the guest's boot runs on it before the first guest thread exists.
     target_link_options(mtf-recomp PRIVATE -fuse-ld=lld -Wl,--stack,16777216 -Wl,--error-limit=0 -Wl,--export-all-symbols,--out-implib,${CMAKE_CURRENT_BINARY_DIR}/libmtf-together.dll.a)
-    target_link_libraries(mtf-recomp PRIVATE vulkan-1 SDL3 opus vpx datachannel juice srtp2 usrsctp mbedtls mbedx509 mbedcrypto everest p256m iphlpapi psapi bcrypt user32 gdi32 dwmapi imm32 winmm ole32 oleaut32 mfplat mfuuid shell32 uuid pdh rstrtmgr ws2_32 winhttp)
+    target_link_libraries(mtf-recomp PRIVATE vulkan-1 SDL3 opus vpx datachannel juice srtp2 usrsctp mbedtls mbedx509 mbedcrypto everest p256m iphlpapi psapi bcrypt user32 gdi32 dwmapi imm32 winmm ole32 oleaut32 mfplat mfuuid shell32 uuid pdh rstrtmgr ws2_32 winhttp dnsapi)
 
     add_library(mtf-game SHARED
         "${MTF_GLUE_DIR}/modules.c"
