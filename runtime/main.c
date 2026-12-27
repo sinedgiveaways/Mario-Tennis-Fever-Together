@@ -267,6 +267,8 @@ static void crash_handler(const PlatCrash *x) {
             rt_logf("  x%-2d %016llx%s", i, (unsigned long long)c->x[i], i % 4 == 3 ? "\n" : "");
         rt_logf("  sp  %016llx\n  pc  %016llx  lr %s\n", (unsigned long long)c->sp, (unsigned long long)c->pc,
                 ldr_describe(c->x[30], d, sizeof d));
+        const char *hf = hostfn_name(c->pc);   // a host function the game called: which one, not only its slot
+        if (hf) rt_logf("  in host function %s\n", hf);
         uint64_t fp = c->x[29];
         for (int n = 0; n < 32 && fp && !(fp & 7) && readable(fp, 16); n++) {
             uint64_t next = LD64(fp), lr = LD64(fp + 8);
@@ -276,6 +278,25 @@ static void crash_handler(const PlatCrash *x) {
         }
     } else {
         rt_logf("  not on a guest thread\n");
+    }
+    // where a faulting address lies: a read of the guest heap with MTF_HEAP_LAZY commits on the fault, so a fault there
+    // is a commit that failed, and outside the heap a page the guest never had or gave back
+    if (x->access >= 0) {
+        const RtGuestLayout *g = mem_layout();
+        uint64_t end, fa;
+        int st = plat_mem_state(x->addr, x->addr + 1, &end);
+        uint32_t err = plat_mem_lazy_failure(&fa);
+        const char *where = x->addr - g->heap.base < g->heap.size     ? "the guest heap"
+                            : x->addr - g->alias.base < g->alias.size ? "the alias region"
+                            : x->addr - g->stack.base < g->stack.size ? "the stack region"
+                            : x->addr < RT_ADDRESS_LIMIT              ? "guest addresses outside heap, alias and stack"
+                                                                      : "host memory";
+        rt_logf("  the address is in %s (heap %#llx+%#llx, alias %#llx+%#llx), page %s\n", where,
+                (unsigned long long)g->heap.base, (unsigned long long)g->heap.size, (unsigned long long)g->alias.base,
+                (unsigned long long)g->alias.size,
+                st == PLAT_MEM_FREE ? "not reserved" : st == PLAT_MEM_RESERVED ? "reserved, not committed"
+                : st == PLAT_PROT_NONE ? "committed, no access" : st == PLAT_PROT_READ ? "read-only" : "read-write");
+        if (err) rt_logf("  the lazy heap could not commit %#llx (error %u)\n", (unsigned long long)fa, err);
     }
     kern_free_cores_note();
     fflush(stderr);

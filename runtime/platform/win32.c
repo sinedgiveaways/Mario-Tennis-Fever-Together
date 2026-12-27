@@ -618,6 +618,8 @@ int plat_mem_avail_commit(uint64_t *avail_bytes) {
 
 static void (*crash_fn)(const PlatCrash *c);
 
+static int frames_in(const CONTEXT *at, uintptr_t lo, uintptr_t size, uintptr_t *out, int max);
+
 static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *ep) {
     DWORD code = ep->ExceptionRecord->ExceptionCode;
     const char *what = code == EXCEPTION_ACCESS_VIOLATION ? "access violation"
@@ -635,6 +637,9 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *ep) {
     PlatCrash c = {what, (uint32_t)code, rip, rip - (uintptr_t)mi.lpBaseOfDll, -1, 0};
     if (code == EXCEPTION_ACCESS_VIOLATION && ep->ExceptionRecord->NumberParameters >= 2)
         c.access = (int)ep->ExceptionRecord->ExceptionInformation[0], c.addr = ep->ExceptionRecord->ExceptionInformation[1];
+    // the callers too: a fault in a helper (tex_bl_copy, 27/12/2026) said nothing of which path reached it
+    c.nframes = frames_in(ep->ContextRecord, (uintptr_t)mi.lpBaseOfDll, mi.SizeOfImage, c.frames,
+                          (int)(sizeof c.frames / sizeof *c.frames));
     crash_fn(&c);
     return EXCEPTION_CONTINUE_SEARCH;
 }
