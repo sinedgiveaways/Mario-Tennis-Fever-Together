@@ -374,6 +374,7 @@ int plat_stderr_path(char *out, size_t cap);
 
 // ---- dynamic libraries: a library some machines lack (a GPU vendor's), loaded at run time. A bare name is searched
 // in the system directories only. NULL when missing.
+int plat_clipboard_set(const char *utf8);                 // replaces the clipboard's text; 1 on success
 void *plat_lib_open(const char *name);
 void *plat_lib_sym(void *lib, const char *name);   // NULL when missing
 

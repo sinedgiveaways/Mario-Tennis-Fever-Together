@@ -506,6 +506,39 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "pressed a button, choose the mode again.",
     [UI_NOTICE_RPT_WAIT] = "%d players, %d with a controller: your guests press a button on their controller, then "
         "choose the mode again.",
+    [UI_NOTICE_STREAM_STARTING] = "Online play: making a link for your friends (Cloudflare)...",
+    [UI_NOTICE_STREAM_LINK] = "Online play: link copied, send it to your friends (3 at most): %s. Once they have joined and "
+        "pressed a button, choose the mode again.",
+    [UI_NOTICE_STREAM_JOINED] = "A friend joined from their browser as a player.",
+    [UI_NOTICE_STREAM_LEFT] = "A friend left the browser stream.",
+    [UI_NOTICE_STREAM_FULL] = "A friend could not join: every player already has a controller.",
+    [UI_NOTICE_STREAM_FAILED] = "Online play is not available: %s.",
+    [UI_NOTICE_STREAM_NO_DNS] = "Online play: Cloudflare has not published the link's address, so your friends may see \"address "
+        "not found\". Stop the stream and start it again, or try later.",
+    [UI_NOTICE_STREAM_HINT] = "%d players, %d with a controller: invite friends from F1 > Multiplayer (Steam Remote Play "
+        "Together, or Online play in a browser).",
+    [UI_MENU_STREAM_TITLE] = "Online play in a browser (Cloudflare)",
+    [UI_MENU_STREAM_INTRO] = "Streams the game to friends' browsers (Chrome, Edge or Firefox) through a Cloudflare link: their "
+        "gamepad or touch controls are players 2 to 4. They need neither Steam nor the game. Then choose "
+        "local multiplayer. The first start downloads cloudflared (55 MB).",
+    [UI_MENU_STREAM_START] = "Start and copy the link",
+    [UI_MENU_STREAM_STOP] = "Stop",
+    [UI_MENU_STREAM_STATE] = "State: %s",
+    [UI_MENU_STREAM_OFF] = "off",
+    [UI_MENU_STREAM_STARTING] = "starting...",
+    [UI_MENU_STREAM_READY] = "link ready (Start copies it again)",
+    [UI_MENU_STREAM_PLAYING] = "%d friends connected",
+    [UI_MENU_STREAM_FAILED] = "failed: %s",
+    [UI_MENU_STREAM_SECRET] = "Whoever has the link can take a free player: send it to your friends only. It is never written "
+        "to the log.",
+    [UI_MENU_STREAM_RES] = "Resolution:",
+    [UI_MENU_STREAM_KBPS] = "Bit rate:",
+    [UI_MENU_STREAM_FPS] = "Frames per second:",
+    [UI_MENU_STREAM_CODEC] = "Video:",
+    [UI_MENU_STREAM_CODEC_AUTO] = "Automatic (the graphics card's H.264, else VP8)",
+    [UI_MENU_STREAM_CODEC_VP8] = "VP8 (the processor)",
+    [UI_MENU_STREAM_QUALITY_NOTE] = "Each friend gets this at most: a friend whose link is slower gets less by itself. Three friends: "
+        "three times your upload.",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -1042,6 +1075,40 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
         "rejoint et appuyé sur un bouton, choisissez à nouveau le mode.",
     [UI_NOTICE_RPT_WAIT] = "%d joueurs, %d avec une manette : vos invités appuient sur un bouton de leur manette, puis "
         "choisissez à nouveau le mode.",
+    [UI_NOTICE_STREAM_STARTING] = "Partie en ligne : création d'un lien pour vos amis (Cloudflare)...",
+    [UI_NOTICE_STREAM_LINK] = "Partie en ligne : lien copié, envoyez-le à vos amis (3 au maximum) : %s. Quand ils ont rejoint "
+        "et appuyé sur un bouton, choisissez à nouveau le mode.",
+    [UI_NOTICE_STREAM_JOINED] = "Un ami a rejoint depuis son navigateur en tant que joueur.",
+    [UI_NOTICE_STREAM_LEFT] = "Un ami a quitté le flux du navigateur.",
+    [UI_NOTICE_STREAM_FULL] = "Un ami n'a pas pu rejoindre : chaque joueur a déjà une manette.",
+    [UI_NOTICE_STREAM_FAILED] = "La partie en ligne n'est pas disponible : %s.",
+    [UI_NOTICE_STREAM_NO_DNS] = "Partie en ligne : Cloudflare n'a pas publié l'adresse du lien, vos amis risquent de voir « "
+        "adresse introuvable ». Arrêtez le flux et relancez-le, ou réessayez plus tard.",
+    [UI_NOTICE_STREAM_HINT] = "%d joueurs, %d avec une manette : invitez des amis depuis F1 > Multiplayer (Steam Remote Play "
+        "Together, ou Partie en ligne dans un navigateur).",
+    [UI_MENU_STREAM_TITLE] = "Partie en ligne dans un navigateur (Cloudflare)",
+    [UI_MENU_STREAM_INTRO] = "Diffuse le jeu dans le navigateur de vos amis (Chrome, Edge ou Firefox) par un lien Cloudflare : "
+        "leur manette ou leurs commandes tactiles sont les joueurs 2 à 4. Il ne leur faut ni Steam ni le "
+        "jeu. Choisissez ensuite le multiplayer local. Le premier démarrage télécharge cloudflared (55 "
+        "Mo).",
+    [UI_MENU_STREAM_START] = "Démarrer et copier le lien",
+    [UI_MENU_STREAM_STOP] = "Arrêter",
+    [UI_MENU_STREAM_STATE] = "État : %s",
+    [UI_MENU_STREAM_OFF] = "désactivé",
+    [UI_MENU_STREAM_STARTING] = "démarrage...",
+    [UI_MENU_STREAM_READY] = "lien prêt (Démarrer le copie à nouveau)",
+    [UI_MENU_STREAM_PLAYING] = "%d amis connectés",
+    [UI_MENU_STREAM_FAILED] = "échec : %s",
+    [UI_MENU_STREAM_SECRET] = "Toute personne qui a le lien peut prendre un joueur libre : ne l'envoyez qu'à vos amis. Il n'est "
+        "jamais écrit dans le journal.",
+    [UI_MENU_STREAM_RES] = "Résolution :",
+    [UI_MENU_STREAM_KBPS] = "Débit :",
+    [UI_MENU_STREAM_FPS] = "Images par seconde :",
+    [UI_MENU_STREAM_CODEC] = "Vidéo :",
+    [UI_MENU_STREAM_CODEC_AUTO] = "Automatique (le H.264 de la carte graphique, sinon VP8)",
+    [UI_MENU_STREAM_CODEC_VP8] = "VP8 (le processeur)",
+    [UI_MENU_STREAM_QUALITY_NOTE] = "Chaque ami reçoit au plus ceci : un ami dont la connexion est plus lente reçoit moins de "
+        "lui-même. Trois amis : trois fois votre envoi.",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

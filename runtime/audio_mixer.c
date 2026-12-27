@@ -18,7 +18,7 @@
 // device's request).
 #include <math.h>
 #include <stdatomic.h>
-#include "stream_host.h"
+#include "stream/stream.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -191,6 +191,25 @@ static void ring_pull(Mixer *m, float *out, uint32_t frames) {
     atomic_store_explicit(&m->rd, rd + n, memory_order_release);
 }
 
+// The device's samples for the browser stream (stream/stream.h), which sends stereo: a 5.1 output (SDL's order: front
+// left, front right, centre, LFE, back left, back right) folded down with the usual -3 dB for the centre and the backs,
+// the LFE left out. Audio thread; the copy is all it costs, Opus runs on the stream's thread.
+static void stream_audio(const float *pcm, uint32_t frames, int channels, int rate) {
+    if (channels != 6) { webplay_push_audio(pcm, frames, channels, rate); return; }
+    float lr[1024 * 2];
+    while (frames) {
+        uint32_t n = frames < 1024 ? frames : 1024;
+        for (uint32_t i = 0; i < n; i++) {
+            const float *f = pcm + (size_t)i * 6;
+            float l = f[0] + 0.7071f * (f[2] + f[4]), r = f[1] + 0.7071f * (f[2] + f[5]);
+            lr[2 * i] = l > 1 ? 1 : l < -1 ? -1 : l;
+            lr[2 * i + 1] = r > 1 ? 1 : r < -1 ? -1 : r;
+        }
+        webplay_push_audio(lr, n, 2, rate);
+        pcm += (size_t)n * 6, frames -= n;
+    }
+}
+
 static void SDLCALL sdl_pull(void *user, SDL_AudioStream *stream, int additional, int total) {
     (void)total;
     Mixer *m = user;
@@ -202,7 +221,7 @@ static void SDLCALL sdl_pull(void *user, SDL_AudioStream *stream, int additional
         if (!frames) break;
         if (frames > 1024) frames = 1024;
         ring_pull(m, tmp, frames);
-        if (stream_host_active()) stream_host_push_audio(tmp, frames, (int)m->channels, (int)m->rate);
+        if (webplay_audio_wanted()) stream_audio(tmp, frames, (int)m->channels, (int)m->rate);
         if (!SDL_PutAudioStreamData(stream, tmp, (int)(frames * frame_bytes))) break;
         additional -= (int)(frames * frame_bytes);
     }

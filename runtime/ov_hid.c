@@ -10,6 +10,8 @@
 #include "host.h"
 #include "input.h"
 #include "steam_rpt.h"
+#include "ui/menu.h"
+#include "ui_text.h"
 #include "ov.h"
 #include "platform/platform.h"
 
@@ -109,7 +111,16 @@ static void controller_support(Cpu *c) {
     } else if (arg) {
         repeats++;
     }
-    if (canceled) steam_rpt_multiplayer(arg[0], count);
+    if (canceled && !steam_rpt_multiplayer(arg[0], count)) {
+        // no Steam: a notice says where friends come in from (F1 > Multiplayer), once per 10 s while the game asks
+        static uint64_t said_ns;
+        if (!said_ns || now - said_ns >= 10000000000ull) {
+            said_ns = now;
+            char text[320];
+            snprintf(text, sizeof text, menu_text(UI_NOTICE_STREAM_HINT), arg[0], count);
+            menu_notice(text, 10);
+        }
+    }
     if (info) {
         info[0] = count;
         info[1] = (int32_t)connected_id();

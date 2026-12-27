@@ -462,7 +462,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
                     f'-Wl,--error-limit=0 @"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" {rt_libs}'
                     f'-lvulkan-1 -lSDL3 -lopus -lvpx -ldatachannel -ljuice -lsrtp2 -lusrsctp -lmbedtls -lmbedx509 '
                     f'-lmbedcrypto -leverest -lp256m -liphlpapi -lpsapi -lbcrypt -luser32 -lgdi32 -ldwmapi -limm32 '
-                    f'-lwinmm -lole32 -loleaut32 -lmfplat -lmfuuid -lshell32 -luuid -lpdh -lrstrtmgr -lws2_32 -lwinhttp -o $out')
+                    f'-lwinmm -lole32 -loleaut32 -lmfplat -lmfuuid -lshell32 -luuid -lpdh -lrstrtmgr -lws2_32 -lwinhttp -ldnsapi -o $out')
     else:
         link_cmd = (f'{link_driver} -O2 -g {march} -Wl,--no-gc-sections -Wl,-rpath,\'$$ORIGIN\' '
                     f'@"{rsp_file.as_posix()}" -L"{(lay.deps / "lib").as_posix()}" {rt_libs}'
@@ -521,7 +521,9 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
         rt_sources = _runtime_sources_from_cmake(lay.root / 'CMakeLists.txt')
         if IS_WIN:
             rt_sources += ['runtime/gfx_window_win.c', 'runtime/platform/win32.c', 'runtime/ui/menu_win.cpp',
-                           'runtime/stream_host.c', 'runtime/stream_webrtc.cpp', 'runtime/stream_hwenc.cpp', 'runtime/mtf.rc']
+                           'runtime/stream/stream_win.c', 'runtime/stream/h264_mf_win.c',
+                           'runtime/stream/h264_annexb.c', 'runtime/stream/stream_scale.c',
+                           'runtime/stream/stream_rate.c', 'runtime/mtf.rc']
         else:
             raise InstallError('check.windows_only')
         for rel_src in rt_sources:

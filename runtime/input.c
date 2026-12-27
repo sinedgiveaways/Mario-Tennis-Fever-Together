@@ -29,7 +29,6 @@
 #include "input.h"
 #include "platform/platform.h"
 #include "steam_rpt.h"
-#include "stream_host.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 
@@ -48,6 +47,11 @@ static uint64_t pad_buttons;
 static int32_t pad_axes[4];
 static uint64_t pad_buttons_arr[INPUT_MAX_PADS];
 static int32_t pad_axes_arr[INPUT_MAX_PADS][4];
+
+// ---- players fed by a friend's browser (stream/stream_win.c: input_remote_*), under lock: their slot stays without a
+// gamepad. Adapted from MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT).
+static uint8_t remote_on[INPUT_MAX_PLAYERS];
+static struct { uint32_t b; int32_t a[4]; uint64_t at_ns; } remote_pad[INPUT_MAX_PLAYERS];
 
 // ---- Steam Remote Play Together's guests (steam_rpt.c), under lock. Adapted from MKW Together
 // (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT, the maintainer's own code), without the
@@ -220,7 +224,7 @@ static void open_pad(void) {
             // player 1 is the host's, also while the host plays on the keyboard: a guest's controller starts at 2
             int slot = -1;
             for (int i = guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
-                if (!pads[i]) { slot = i; break; }
+                if (!pads[i] && !(i < INPUT_MAX_PLAYERS && remote_on[i])) { slot = i; break; }
             }
             if (slot < 0) continue;
             SDL_Gamepad *gp = SDL_OpenGamepad(ids[j]);
@@ -761,7 +765,7 @@ static int auto_pad_connected(int player) {
 
 int input_player_connected(int player) {
     if (player < 0 || player >= INPUT_MAX_PLAYERS) return 0;
-    if (stream_host_remote_connected(player)) return 1;
+    if (__atomic_load_n(&remote_on[player], __ATOMIC_RELAXED)) return 1;   // a friend's browser
     static int mp_logged;
     int mp_on = cfg_bool("MTF_MULTIPLAYER_INPUT");
     if (!mp_logged) {
@@ -793,8 +797,16 @@ int input_connected_count(void) {
 }
 
 void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
-    if (stream_host_remote_poll(player, buttons, lx, ly, rx, ry)) {
-        if (menu_is_open()) { *buttons = 0; *lx = *ly = *rx = *ry = 0; }
+    if (player > 0 && player < INPUT_MAX_PLAYERS && __atomic_load_n(&remote_on[player], __ATOMIC_RELAXED)) {
+        uint64_t b = 0;
+        int32_t a[4] = {0};
+        plat_mutex_lock(&lock);
+        if (remote_on[player] && plat_now_ns() - remote_pad[player].at_ns < 500000000ull)   // a dropped link holds nothing
+            b = remote_pad[player].b, memcpy(a, remote_pad[player].a, sizeof a);
+        plat_mutex_unlock(&lock);
+        if (menu_is_open()) b = 0, memset(a, 0, sizeof a);
+        *buttons = b;
+        *lx = a[0], *ly = a[1], *rx = a[2], *ry = a[3];
         return;
     }
     if (!cfg_bool("MTF_MULTIPLAYER_INPUT")) {
@@ -1011,3 +1023,36 @@ int input_capture(int reset, int *id_out) {
     return input_capture_for(0, reset, id_out);
 }
 
+// ---- players fed by a friend's browser (stream/stream_win.c)
+int input_remote_attach(void) {
+    plat_mutex_lock(&lock);
+    int p = 1;
+    while (p < INPUT_MAX_PLAYERS && ((p < INPUT_MAX_PADS && pads[p]) || remote_on[p])) p++;
+    if (p < INPUT_MAX_PLAYERS) {
+        memset(&remote_pad[p], 0, sizeof remote_pad[p]);
+        __atomic_store_n(&remote_on[p], 1, __ATOMIC_RELAXED);
+    }
+    plat_mutex_unlock(&lock);
+    if (p == INPUT_MAX_PLAYERS) return -1;
+    rt_log("input: player %d in a friend's browser", p + 1);
+    return p;
+}
+
+void input_remote_detach(int player) {
+    if (player <= 0 || player >= INPUT_MAX_PLAYERS) return;
+    plat_mutex_lock(&lock);
+    int was = remote_on[player];
+    __atomic_store_n(&remote_on[player], 0, __ATOMIC_RELAXED);
+    memset(&remote_pad[player], 0, sizeof remote_pad[player]);
+    plat_mutex_unlock(&lock);
+    if (was) rt_log("input: player %d's browser gone", player + 1);
+}
+
+void input_remote_pad(int player, uint32_t buttons, int lx, int ly, int rx, int ry) {
+    if (player <= 0 || player >= INPUT_MAX_PLAYERS) return;
+    plat_mutex_lock(&lock);
+    if (remote_on[player])
+        remote_pad[player].b = buttons & 0xffffu, remote_pad[player].a[0] = lx, remote_pad[player].a[1] = ly,
+        remote_pad[player].a[2] = rx, remote_pad[player].a[3] = ry, remote_pad[player].at_ns = plat_now_ns();
+    plat_mutex_unlock(&lock);
+}

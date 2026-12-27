@@ -102,12 +102,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `steam_flat.h` | The part of Steam's flat C API steam_rpt.c calls, declared from the Steamworks SDK 1.65 headers so the build needs no SDK; `steam_api64.dll` is loaded at run time from the program's folder |
 | `steam_rpt.c` | Steam Remote Play Together (steam_rpt.h): starts Steam's API as the App ID before the game boots (main.c), then the `steam` thread: guests joining and leaving (their keyboards play no one), the menu's invite list and guest link; opens the invite list when the controller applet lacks players (ov_hid.c). From MKW Together |
 | `steam_rpt.h` | Steam Remote Play Together (steam_rpt.c): off unless `steam_appid` is set in mtf.ini; set-up in docs/remote-play.md |
-| `stream_host.c` | Clean-room browser streaming host: embedded HTTP + WebSocket (RFC 6455) + libvpx VP8 + Opus + cloudflared tunnel |
-| `stream_host.h` | Clean-room browser streaming host (HTTP + WebSocket + WebCodecs VP8/Opus + TryCloudflare) and remote gamepad/keyboard input receiver for P2-P4 |
-| `stream_hwenc.cpp` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
-| `stream_hwenc.h` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
-| `stream_webrtc.cpp` | WebRTC DataChannel peer manager using libdatachannel (MPL-2.0) + MbedTLS |
-| `stream_webrtc.h` | Clean-room WebRTC peer manager (libdatachannel) for low-latency UDP media + input DataChannels |
+| `stream/` | Online play in a browser: the picture and sound to friends' browsers through a Cloudflare link, their gamepads as players 2 to 4 (from MKW Together) |
 | `stubs.c` | Host subsystems that are not ported yet |
 | `svc.c` | The SVC entry of the lifted code |
 | `tex.h` | CPU-side texture code: block-linear <-> linear copies, ASTC decode, NVN format -> VkFormat |

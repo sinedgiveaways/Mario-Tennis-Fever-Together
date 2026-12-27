@@ -24,7 +24,7 @@
 #include "ui/binds_page.h"
 #include "ui/option_rows.h"
 #include "../achievements.h"
-#include "stream_host.h"
+#include "stream/stream.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
@@ -851,31 +851,18 @@ static void tab_controls(float scale) {
 }
 
 static void tab_multiplayer(float scale) {
-    StreamHostInfo info;
-    stream_host_info(&info);
-    static bool warn_open = false;
-    static bool reveal_link = false;
-    static uint64_t copied_until_ns = 0;
-
     ImGui::BeginChild("##mp_stream", ImVec2(0, -opt_bottom()), false);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "Browser Streaming (Cloudflare / Local Host)");
-    ImGui::TextWrapped("Hosts the game on this PC as Player 1 and streams video/audio to a browser link. "
-                       "Remote players open the link in Chrome/Edge and automatically control Player 2-4.");
-    ImGui::Spacing();
 
     float arrow_w = ImGui::GetFrameHeight();
     float label_start_x = ImGui::GetCursorPosX();
-    float sel_label_w = label_start_x + fmaxf(ImGui::CalcTextSize("Stream Quality:").x,
-                                              ImGui::CalcTextSize("Stream Codec:").x) + 18 * scale;
-    static const char *q_vals[3] = {"performance", "balanced", "quality"};
-    static const char *q_names[3] = {"Performance (540p, 2.2 Mbps)", "Balanced (720p, 4.5 Mbps)", "Quality (720p, 7.5 Mbps)"};
-    static const char *c_vals[4] = {"auto", "av1", "h264", "vp8"};
-    static const char *c_names[4] = {"Auto (Recommended)", "AV1 (GPU)", "H.264 (GPU)", "VP8 (CPU)"};
-    float sel_box_w = 0;
-    for (int i = 0; i < 3; i++) sel_box_w = fmaxf(sel_box_w, ImGui::CalcTextSize(q_names[i]).x);
-    for (int i = 0; i < 4; i++) sel_box_w = fmaxf(sel_box_w, ImGui::CalcTextSize(c_names[i]).x);
-    sel_box_w += 28 * scale;
+    UiTextId sel_labels[] = {UI_MENU_STREAM_RES, UI_MENU_STREAM_KBPS, UI_MENU_STREAM_FPS, UI_MENU_STREAM_CODEC,
+                             UI_MENU_RPT_APPID};
+    float sel_label_w = 0;
+    for (UiTextId id : sel_labels) sel_label_w = fmaxf(sel_label_w, ImGui::CalcTextSize(menu_text(id)).x);
+    sel_label_w += label_start_x + 18 * scale;
+    float sel_box_w = ImGui::CalcTextSize(menu_text(UI_MENU_STREAM_CODEC_AUTO)).x + 28 * scale;
 
+    // a row of choices over a setting: < and > step through them, the box opens the list. Each choice goes to mtf.ini.
     auto stream_selector = [&](const char *id, const char *label, const char *cfg_key,
                                const char *const *vals, const char *const *names,
                                const bool *avail, int count) {
@@ -930,156 +917,39 @@ static void tab_multiplayer(float scale) {
         ImGui::PopID();
     };
 
-    stream_selector("stream_quality", "Stream Quality:", "MTF_STREAM_QUALITY", q_vals, q_names, nullptr, 3);
-
+    // ---- Online play in a browser (stream/stream.h, from MKW Together): Start copies the link again once it is known
+    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_STREAM_TITLE));
+    ImGui::TextWrapped("%s", menu_text(UI_MENU_STREAM_INTRO));
+    ImGui::Spacing();
     {
-        int hw_mask = 0, active_c = 0;
-        stream_host_codec_info(&hw_mask, &active_c);
-        bool c_avail[4] = {true, (hw_mask & (1 << 2)) != 0, (hw_mask & (1 << 1)) != 0, true};
-        stream_selector("stream_codec", "Stream Codec:", "MTF_STREAM_CODEC", c_vals, c_names, c_avail, 4);
-
-        const char *act_name = active_c == 2 ? "AV1 (GPU)" : active_c == 1 ? "H.264 (GPU)" : "VP8 (CPU)";
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("Detected GPU encoders: AV1=%s, H.264=%s | Active: %s",
-                            (hw_mask & (1 << 2)) ? "Yes" : "No",
-                            (hw_mask & (1 << 1)) ? "Yes" : "No",
-                            act_name);
-        ImGui::SameLine(0, 14 * scale);
-
-        // Vector Cloudflare cloud logo + status checkmark (or Install button)
-        float h = ImGui::GetFrameHeight();
-        float icon_w = 28 * scale;
-        float check_w = info.cf_installed ? 18 * scale : 0;
-        ImVec2 p = ImGui::GetCursorScreenPos();
-        ImGui::Dummy(ImVec2(icon_w + check_w, h));
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", info.cf_installed ? "cloudflared.exe installed" : "cloudflared.exe not installed");
-        ImDrawList *dl = ImGui::GetWindowDrawList();
-        ImU32 cf_col = info.cf_installed ? IM_COL32(243, 128, 32, 255) : IM_COL32(140, 140, 140, 200);
-        float cy = p.y + h * 0.56f;
-        float cx = p.x + 13 * scale;
-        dl->AddCircleFilled(ImVec2(cx - 5 * scale, cy + 1 * scale), 4.5f * scale, cf_col);
-        dl->AddCircleFilled(ImVec2(cx + 1 * scale, cy - 3 * scale), 6.0f * scale, cf_col);
-        dl->AddCircleFilled(ImVec2(cx + 7 * scale, cy + 1.5f * scale), 4.0f * scale, cf_col);
-        dl->AddRectFilled(ImVec2(cx - 5 * scale, cy + 1 * scale), ImVec2(cx + 7 * scale, cy + 5.5f * scale), cf_col);
-        if (info.cf_installed) {
-            ImU32 chk = IM_COL32(85, 220, 115, 255);
-            float sx = p.x + icon_w + 2 * scale, sy = p.y + h * 0.52f;
-            dl->AddLine(ImVec2(sx, sy), ImVec2(sx + 4 * scale, sy + 4 * scale), chk, 2.2f * scale);
-            dl->AddLine(ImVec2(sx + 4 * scale, sy + 4 * scale), ImVec2(sx + 11 * scale, sy - 5 * scale), chk, 2.2f * scale);
-        } else {
-            ImGui::SameLine(0, 8 * scale);
-            if (info.cf_installing) {
-                ImGui::BeginDisabled();
-                ImGui::Button("Installing cloudflared...");
-                ImGui::EndDisabled();
-            } else {
-                if (ImGui::Button("Install Cloudflare")) stream_host_install_cloudflared();
-            }
-        }
-        if (info.cf_install_msg[0]) ImGui::TextDisabled("%s", info.cf_install_msg);
-        ImGui::Spacing();
-    }
-
-    if (info.state == STREAM_STATE_OFF) {
-        reveal_link = false;
-        const char *cf_lbl = "Cloudflare (WebSocket)";
-        const char *rtc_lbl = "WebRTC (Low Latency UDP)";
-        const char *loc_lbl = "Local Host";
-        float pad_x = 28 * scale;
-        float w_cf  = ImGui::CalcTextSize(cf_lbl).x + pad_x;
-        float w_rtc = ImGui::CalcTextSize(rtc_lbl).x + pad_x;
-        float w_loc = ImGui::CalcTextSize(loc_lbl).x + pad_x;
-
-        if (!info.cf_installed) ImGui::BeginDisabled();
-        if (ImGui::Button(cf_lbl, ImVec2(w_cf, 0))) stream_host_start_mode(STREAM_MODE_CLOUDFLARE);
-        if (!info.cf_installed) ImGui::EndDisabled();
-
+        int st = webplay_state();
+        char state[320];
+        if (st == WEBPLAY_STARTING) snprintf(state, sizeof state, "%s", menu_text(UI_MENU_STREAM_STARTING));
+        else if (st == WEBPLAY_FAILED) snprintf(state, sizeof state, menu_text(UI_MENU_STREAM_FAILED), webplay_reason());
+        else if (st == WEBPLAY_READY && webplay_clients())
+            snprintf(state, sizeof state, menu_text(UI_MENU_STREAM_PLAYING), webplay_clients());
+        else if (st == WEBPLAY_READY) snprintf(state, sizeof state, "%s", menu_text(UI_MENU_STREAM_READY));
+        else snprintf(state, sizeof state, "%s", menu_text(UI_MENU_STREAM_OFF));
+        if (ImGui::Button(menu_text(UI_MENU_STREAM_START))) webplay_start();
         ImGui::SameLine(0, 10 * scale);
-        if (ImGui::Button(rtc_lbl, ImVec2(w_rtc, 0))) {
-            if (info.cf_installed) {
-                stream_host_start_mode(STREAM_MODE_WEBRTC);
-            } else {
-                warn_open = true;
-                ImGui::OpenPopup("Privacy Warning##no_cf_warn");
-            }
-        }
-
-        ImGui::SameLine(0, 10 * scale);
-        if (ImGui::Button(loc_lbl, ImVec2(w_loc, 0))) {
-            warn_open = true;
-            ImGui::OpenPopup("Privacy Warning##no_cf_warn");
-        }
-    } else {
-        if (ImGui::Button("Stop Streaming Server", ImVec2(240 * scale, 0))) {
-            stream_host_stop();
-            reveal_link = false;
-        }
-    }
-
-    if (ImGui::BeginPopupModal("Privacy Warning##no_cf_warn", &warn_open, ImGuiWindowFlags_AlwaysAutoResize)) {
-        g_modal = true;
-        ImGui::PushTextWrapPos(480 * scale);
-        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "Warning: Local Host Mode");
+        if (st == WEBPLAY_OFF) ImGui::BeginDisabled();
+        if (ImGui::Button(menu_text(UI_MENU_STREAM_STOP))) webplay_stop();
+        if (st == WEBPLAY_OFF) ImGui::EndDisabled();
+        ImGui::TextWrapped(menu_text(UI_MENU_STREAM_STATE), state);
+        ImGui::TextDisabled("%s", menu_text(UI_MENU_STREAM_SECRET));
         ImGui::Spacing();
-        ImGui::TextWrapped("If you share your stream in Local Host mode (without Cloudflare), "
-                           "your public IP address will be exposed to the connected players.\n\n"
-                           "Use Cloudflare (WebSocket) or WebRTC to hide your IP behind a trycloudflare.com tunnel, "
-                           "or click OK to start in Local Host mode anyway.");
-        ImGui::PopTextWrapPos();
-        ImGui::Spacing();
-        if (ImGui::Button("OK", ImVec2(140 * scale, 0))) {
-            stream_host_start_mode(0);
-            warn_open = false;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel", ImVec2(140 * scale, 0)) ||
-            ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-            warn_open = false;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    const char *st = info.state == STREAM_STATE_OFF        ? "Offline"
-                   : info.state == STREAM_STATE_STARTING   ? (info.mode == STREAM_MODE_WEBRTC ? "Starting WebRTC + Cloudflare..." : "Starting Cloudflare tunnel...")
-                   : info.state == STREAM_STATE_LIVE       ? (info.mode == STREAM_MODE_WEBRTC ? "Online (WebRTC UDP)" : "Online (Cloudflare WS)")
-                   : info.state == STREAM_STATE_LOCAL_ONLY ? (info.mode == STREAM_MODE_WEBRTC ? "Online (WebRTC Local)" : "Online (Local Host)")
-                                                           : "Error";
-    ImGui::Text("Status: %s", st);
-    if (info.state != STREAM_STATE_OFF) {
-        ImGui::Text("Detail: %s", info.status_msg);
-        ImGui::Text("Browser Players Connected: %d   |   Frames sent: %llu   |   Data sent: %.2f MiB",
-                    info.clients, (unsigned long long)info.frames_sent, (double)info.bytes_sent / (1024.0 * 1024.0));
-        ImGui::Spacing();
-        // In Cloudflare mode, never show the local/IP link on screen; only show the active mode's link.
-        const char *active_url = info.use_cf ? info.public_url : info.local_url;
-        if (active_url && active_url[0]) {
-            ImGui::Text("%s (click field to %s):",
-                        info.use_cf ? "Cloudflare Link" : "Local Host Link",
-                        reveal_link ? "hide" : "reveal");
-            char shown[256];
-            if (reveal_link) {
-                snprintf(shown, sizeof(shown), "%s", active_url);
-            } else {
-                snprintf(shown, sizeof(shown), "%s", "**************************************** (hidden — click to reveal)");
-            }
-            ImGui::SetNextItemWidth(-180 * scale);
-            ImGui::InputText("##stream_url", shown, sizeof(shown), ImGuiInputTextFlags_ReadOnly);
-            if (ImGui::IsItemClicked()) reveal_link = !reveal_link;
-            ImGui::SameLine();
-            uint64_t now = plat_now_ns();
-            const char *copy_lbl = now < copied_until_ns ? "Copied!" : "Copy Link";
-            if (ImGui::Button(copy_lbl, ImVec2(160 * scale, 0))) {
-                if (stream_copy_clipboard(active_url)) copied_until_ns = now + 2000000000ull;
-            }
-        } else if (info.use_cf) {
-            ImGui::TextDisabled("Waiting for trycloudflare.com tunnel URL...");
-        }
+        // the picture's quality (cfg.c STREAM_*, read at each frame: they apply while the stream runs)
+        static const char *const res_v[] = {"480", "720", "900", "1080"}, *const res_n[] = {"480p", "720p", "900p", "1080p"};
+        stream_selector("stream_res", menu_text(UI_MENU_STREAM_RES), "MTF_STREAM_RES", res_v, res_n, nullptr, 4);
+        static const char *const kb_v[] = {"2000", "3000", "4500", "6000", "8000", "12000"},
+                                 *const kb_n[] = {"2 Mb/s", "3 Mb/s", "4.5 Mb/s", "6 Mb/s", "8 Mb/s", "12 Mb/s"};
+        stream_selector("stream_kbps", menu_text(UI_MENU_STREAM_KBPS), "MTF_STREAM_KBPS", kb_v, kb_n, nullptr, 6);
+        static const char *const fps_v[] = {"30", "60"}, *const fps_n[] = {"30", "60"};
+        stream_selector("stream_fps", menu_text(UI_MENU_STREAM_FPS), "MTF_STREAM_FPS", fps_v, fps_n, nullptr, 2);
+        const char *codec_v[] = {"auto", "vp8"};
+        const char *codec_n[] = {menu_text(UI_MENU_STREAM_CODEC_AUTO), menu_text(UI_MENU_STREAM_CODEC_VP8)};
+        stream_selector("stream_codec", menu_text(UI_MENU_STREAM_CODEC), "MTF_STREAM_CODEC", codec_v, codec_n, nullptr, 2);
+        ImGui::TextDisabled("%s", menu_text(UI_MENU_STREAM_QUALITY_NOTE));
     }
 
     // ---- Steam Remote Play Together (steam_rpt.h): the App ID (read at start), the invite list and a guest link
@@ -1115,7 +985,7 @@ static void tab_multiplayer(float scale) {
         int got = steam_rpt_take_link(url, sizeof url);
         if (got) {
             link_wait = 0;
-            link_msg = got > 0 && stream_copy_clipboard(url) ? UI_MENU_RPT_LINK_COPIED : UI_MENU_RPT_LINK_REFUSED;
+            link_msg = got > 0 && plat_clipboard_set(url) ? UI_MENU_RPT_LINK_COPIED : UI_MENU_RPT_LINK_REFUSED;
             link_msg_until = plat_now_ns() + 8000000000ull;
             memset(url, 0, sizeof url);   // whoever has it joins: not kept
         }
@@ -1738,65 +1608,12 @@ static void notice_draw(const MenuTarget *t, float scale) {
 }
 
 // ---- the overlay (present path, present lock held)
-static uint64_t g_mp_toast_start_ns = 0;
-static int g_mp_toast_player = 0;
-static int g_mp_toast_conn = 0;
-static bool g_mp_toast_on = false;
-
-static bool mp_toast_active(void) {
-    int p = 0, conn = 0;
-    while (stream_host_pop_toast(&p, &conn)) {
-        g_mp_toast_player = p;
-        g_mp_toast_conn = conn;
-        g_mp_toast_start_ns = plat_now_ns();
-        g_mp_toast_on = true;
-    }
-    return g_mp_toast_on;
-}
-
-static void mp_toast_draw(const MenuTarget *t, float scale) {
-    if (!g_mp_toast_on) return;
-    uint64_t now = plat_now_ns();
-    double elapsed = (double)(now - g_mp_toast_start_ns) / 1e9;
-    const double t_in = 0.25, t_hold = 3.0, t_out = 0.35;
-    const double total = t_in + t_hold + t_out;
-    if (elapsed >= total) {
-        g_mp_toast_on = false;
-        return;
-    }
-    float k = 1.0f;
-    if (elapsed < t_in) {
-        float u = (float)(elapsed / t_in);
-        k = 1.0f - (1.0f - u) * (1.0f - u);
-    } else if (elapsed > t_in + t_hold) {
-        float u = (float)((elapsed - (t_in + t_hold)) / t_out);
-        k = 1.0f - u * u;
-    }
-    float y = (-50.0f + 64.0f * k) * scale;
-    ImVec4 col = g_mp_toast_conn ? ImVec4(0.35f, 0.88f, 0.48f, 1.0f) : ImVec4(0.95f, 0.50f, 0.32f, 1.0f);
-    ImGui::SetNextWindowPos(ImVec2((float)t->width * 0.5f, y), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.88f * k);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, k);
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(col.x, col.y, col.z, 0.9f * k));
-    ImGui::Begin("##mp_toast", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                                            ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
-                                            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    char msg[96];
-    snprintf(msg, sizeof msg, menu_text(g_mp_toast_conn ? UI_MENU_PLAYER_CONNECTED : UI_MENU_PLAYER_DISCONNECTED),
-             g_mp_toast_player);
-    ImGui::TextColored(col, "%s", msg);
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
-}
-
 extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
     if (shot) *shot = NULL;
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     perf_tick(plat_now_ns(), t);
-    bool mp_toast = mp_toast_active() || notice_active();
+    bool mp_toast = notice_active();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
         if (g_save_pending) g_save_pending = opt_save_tick(1);   // closed: the last change goes to mtf.ini now
@@ -1861,7 +1678,6 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     ImGui::NewFrame();
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
-    mp_toast_draw(t, scale);
     notice_draw(t, scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);

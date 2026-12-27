@@ -22,7 +22,7 @@
 #include "input.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
-#include "stream_host.h"
+#include "stream/stream.h"
 #include "achievements.h"
 #include "ui/menu.h"
 #include "vk.h"
@@ -568,11 +568,10 @@ static void free_stream_cap(void) {
 }
 
 static int ensure_stream_cap(void) {
-    if (!stream_host_active() || g_st_failed) return 0;
+    int tw = 1280, th = 720;
+    if (g_st_failed || !webplay_video_wanted(&tw, &th)) return 0;   // a browser connected, and the size it wants
     VkCtx *c = vk_ctx();
     if (!c) return 0;
-    int tw = 1280, th = 720;
-    stream_host_target_size(&tw, &th);
     if (g_st_buf && (g_st_w != tw || g_st_h != th)) {
         vkDeviceWaitIdle(c->device);
         free_stream_cap();
@@ -733,9 +732,10 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
     }
     if (g_st_pending[slot]) {
         g_st_pending[slot] = 0;
-        if (g_st_ptr && g_st_w > 0 && g_st_h > 0 && stream_host_active()) {
+        if (g_st_ptr && g_st_w > 0 && g_st_h > 0) {
+            int rgba = g_st_fmt == VK_FORMAT_R8G8B8A8_UNORM || g_st_fmt == VK_FORMAT_R8G8B8A8_SRGB;   // else B, G, R, A
             vmaInvalidateAllocation(c->vma, g_st_alloc, g_st_bytes * slot, g_st_bytes);
-            stream_host_push_video(g_st_ptr + g_st_bytes * slot, g_st_w, g_st_h, g_st_w * 4);
+            webplay_push_video(g_st_ptr + g_st_bytes * slot, g_st_w, g_st_h, g_st_w * 4, rgba);
         }
     }
 

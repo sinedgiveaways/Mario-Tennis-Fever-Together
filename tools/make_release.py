@@ -285,7 +285,7 @@ def build_runtime_lib(llvm_dir: Path, deps_dir: Path, out_lib_dir: Path) -> None
         "-lusrsctp", "-lmbedtls", "-lmbedx509", "-lmbedcrypto", "-leverest", "-lp256m",
         "-liphlpapi", "-lpsapi", "-lbcrypt", "-luser32", "-lgdi32", "-ldwmapi", "-limm32",
         "-lwinmm", "-lole32", "-loleaut32", "-lmfplat", "-lmfuuid", "-lshell32", "-luuid",
-        "-lpdh", "-lrstrtmgr", "-lws2_32", "-lwinhttp", "-o", str(rt_exe),
+        "-lpdh", "-lrstrtmgr", "-lws2_32", "-lwinhttp", "-ldnsapi", "-o", str(rt_exe),
     ])
     print(f"Built split runtime {rt_exe} ({rt_exe.stat().st_size / (1024 * 1024):.2f} MiB)")
     shutil.rmtree(obj_root, ignore_errors=True)

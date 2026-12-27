@@ -216,6 +216,26 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Partie en ligne dans un navigateur (27/12/2026, Kiro, branche `feat/browser-stream`, phase 1 du plan)
+
+- **Statut : corrigé à vérifier** (pas encore essayé avec le jeu). Guide : [browser-play.fr.md](browser-play.fr.md).
+- **Repris de MKW Together** (`6d11f17`, `runtime/stream/`, MIT, code du mainteneur ; essayé par le mainteneur les 24 et
+  25/12/2026 dans MKW) à la place du partage de MTF Recomp (`stream_host.c`, `stream_webrtc.cpp`, `stream_hwenc.cpp`,
+  supprimés ; jamais essayé ici). Cloudflare seul, un encodeur par navigateur (H.264 de la carte graphique ou VP8), débit
+  qui suit la connexion de chaque navigateur, jusqu'à trois navigateurs (joueurs 2 à 4), plusieurs manettes par
+  navigateur, commandes tactiles.
+- **Adapté** : réglages `MTF_STREAM_RES`, `MTF_STREAM_KBPS`, `MTF_STREAM_FPS`, `MTF_STREAM_CODEC` (F1 > Multiplayer) ;
+  **pas de clavier dans la page** (décision du 27/12, appliquée au navigateur sans le redemander : à confirmer par le
+  mainteneur) ; pas de vibration pour les navigateurs (la vibration de ce runtime ne va qu'au joueur 1) ; le son pris au
+  rappel de SDL, 5.1 replié en stéréo. Joueurs distants dans `input.c` (`input_remote_attach`, `input_remote_pad`).
+  Quand il manque des joueurs sans Steam, un message rappelle F1 > Multiplayer. Onglet Multiplayer en français et en
+  anglais ; `plat_clipboard_set` écrit en Unicode.
+- **Vérifié ici** : le runtime compile sans avertissement et se lie (avec `dnsapi` en plus) ; `tests/stream/run.py`
+  (nouveau, dans Checks) : 19 contrôles, les valeurs de MKW passent, et le contrôle « pas de clavier » échoue sur la
+  page de MKW.
+- **À vérifier** : un match avec un ami dans un navigateur ; le journal (`stream: a browser joined as player 2`, puis
+  `stream: player 2: ...` toutes les 10 s).
+
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
 - **Vérifié, clavier** : `input: gamepads only, the keyboard plays no one` ; les icônes du jeu restent celles de la
