@@ -83,6 +83,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/hostfn.c
     runtime/input.c
     runtime/input_map.c
+    runtime/input_order.c
     runtime/ipc.c
     runtime/kernel.c
     runtime/ldn.c

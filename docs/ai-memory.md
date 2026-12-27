@@ -32,6 +32,11 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **les amis avant les autres manettes locales** (option 1 du mainteneur : « j'ai 2 manettes branchées en
+  local, j'invite un joueur via Steam il devient joueur 2, un autre via navigateur il devient joueur 3, et ma 2e manette
+  locale devient joueur 4 ») : joueur 1 = la première manette locale, puis les amis dans l'ordre d'arrivée (Steam,
+  navigateur), puis les autres manettes locales. Au-delà de 4, les manettes locales en trop ne jouent plus jusqu'à ce
+  qu'une place se libère ; un ami du navigateur garde son numéro tant qu'il est connecté.
 - 27/12/2026 : **une question quand il manque des joueurs** (« oui fais ça », après « si j'ai 2 manettes branchées en
   local, est-ce que j'aurais le choix entre jouer en local, par navigateur ou par Steam Together ? ») : joueurs locaux,
   Steam Remote Play Together (si Steam est prêt) ou un ami dans un navigateur. **Aussi avec une manette pour chaque
@@ -255,7 +260,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   « Un ami dans un navigateur ».
 - **Signalé** : « il a donné la priorité à ma 2e manette branchée en local » : avec 2 manettes locales, l'ami est le
   joueur 3, et le mode à 2 joueurs prend les joueurs 1 et 2 (les manettes locales d'abord, comme prévu). Décision à
-  prendre par le mainteneur sur l'ordre des joueurs.
+  prendre par le mainteneur sur l'ordre des joueurs. **Décidé** (option 1, voir « Décisions du mainteneur ») et fait :
+  `runtime/input_order.c` (la règle, testée par `tests/input`, 11 cas dont celui du mainteneur ; 7 échouent avec
+  l'ancien ordre) ; `input.c` garde une table des manettes ouvertes et refait les joueurs à chaque arrivée et départ
+  (`arrange`, une ligne `input: players: ...` dans le journal).
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
   message (le lien s'y affiche). `log_redact.c` remplace un lien par `<link>` dans la ligne `notice:` ; testé par
   `tests/stream`. Le lien de ce journal ne marche plus (le tunnel s'arrête avec le jeu).

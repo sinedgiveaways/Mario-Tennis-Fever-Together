@@ -22,6 +22,11 @@ Le code vient de MKW Together, où des amis ont déjà joué ainsi (24 et 25/12/
 
 **Arrêter** met fin au lien : vos amis sont déconnectés.
 
+- **L'ordre des joueurs** : le joueur 1 est votre première manette ; puis vos amis, dans l'ordre où ils arrivent
+  (Steam ou navigateur) ; puis vos autres manettes. Avec deux manettes à vous, un ami par Steam et un ami dans un
+  navigateur : votre première manette, l'ami Steam, l'ami du navigateur, votre deuxième manette. Au-delà de quatre
+  joueurs, vos autres manettes ne jouent personne jusqu'à ce qu'une place se libère.
+
 Le clavier d'un ami ne joue personne (choix du mainteneur, 27/12/2026) : chaque ami a besoin d'une manette, ou des
 commandes tactiles sur un téléphone ou une tablette.
 

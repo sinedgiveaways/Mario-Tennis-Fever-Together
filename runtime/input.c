@@ -27,6 +27,7 @@
 #include "gfx_wsys.h"
 #include "host.h"
 #include "input.h"
+#include "input_order.h"
 #include "platform/platform.h"
 #include "steam_rpt.h"
 #include "ui/menu.h"
@@ -47,6 +48,21 @@ static uint64_t pad_buttons;
 static int32_t pad_axes[4];
 static uint64_t pad_buttons_arr[INPUT_MAX_PADS];
 static int32_t pad_axes_arr[INPUT_MAX_PADS][4];
+
+// ---- the open gamepads, under lock: pads[] above is the player each plays (input_order.h: the host's first, then the
+// friends in the order they came, then the host's others; arrange). A gamepad with no player stays open (slot -1) and
+// gets one when a player is free again.
+enum { DEV_MAX = 8 };
+static struct {
+    SDL_Gamepad *gp;
+    SDL_JoystickID id;
+    char name[96];
+    uint8_t guest, virt;   // a Steam Remote Play guest's; a Steam virtual gamepad
+    uint64_t seq;          // the order they came in
+    int slot;              // its player (0-based), -1 none
+} devs[DEV_MAX];
+static int n_devs;
+static uint64_t dev_seq;
 
 // ---- players fed by a friend's browser (stream/stream_win.c: input_remote_*), under lock: their slot stays without a
 // gamepad. Adapted from MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT).
@@ -188,74 +204,91 @@ static int pad_type_of(SDL_Gamepad *gp) {
                : INPUT_DEV_XBOX;
 }
 
-static void open_pad(void) {
-    for (int i = 0; i < INPUT_MAX_PADS; i++) {
-        if (pads[i] && !SDL_GamepadConnected(pads[i])) {
-            rt_log("input: gamepad %d disconnected", i + 1);
-            SDL_CloseGamepad(pads[i]);
-            pads[i] = NULL;
-            pad_ids[i] = 0;
-            pad_names[i][0] = 0;
-            if (i == 0) {
-                sensors_on = 0;
-                sensor_pad = 0;
-            }
+// The players again from devs and remote_on (input_order.h), into pads[], pad_ids[] and pad_names[]; a gamepad that
+// moved is logged, and a guest's gamepad that got a player says which on screen. Under lock.
+static void arrange(void) {
+    InputDev d[DEV_MAX];
+    int slot_of[DEV_MAX];
+    for (int i = 0; i < n_devs; i++) d[i] = (InputDev){devs[i].guest, devs[i].seq};
+    input_order(d, n_devs, remote_on, INPUT_MAX_PLAYERS, slot_of);
+    SDL_Gamepad *was0 = pads[0];
+    for (int s = 0; s < INPUT_MAX_PADS; s++) pads[s] = NULL, pad_ids[s] = 0, pad_names[s][0] = 0;
+    int moved = 0;
+    for (int i = 0; i < n_devs; i++) {
+        int s = slot_of[i] < INPUT_MAX_PADS ? slot_of[i] : -1;
+        if (s >= 0) {
+            pads[s] = devs[i].gp, pad_ids[s] = devs[i].id;
+            snprintf(pad_names[s], sizeof pad_names[s], "%s", devs[i].name);
         }
+        if (s == devs[i].slot) continue;
+        moved = 1;
+        if (s < 0) rt_log("input: \"%s\" plays no one (every player is taken)", devs[i].name);
+        else rt_log("input: \"%s\"%s is player %d", devs[i].name, devs[i].guest ? " (a friend's)" : "", s + 1);
+        if (s >= 0 && devs[i].guest) {
+            char text[160];
+            snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_PAD), s + 1);
+            menu_notice(text, 5);
+        }
+        devs[i].slot = s;
+    }
+    if (pads[0] != was0) {   // player 1's gamepad: its kind for the button prompts, its sensors
+        sensors_on = 0, sensor_pad = 0;
+        if (pads[0]) pad_dev_type = pad_type_of(pads[0]), __atomic_store_n(&last_dev, pad_dev_type, __ATOMIC_RELAXED);
+    }
+    if (!moved) return;
+    char line[512];
+    size_t n = 0;
+    for (int p = 0; p < INPUT_MAX_PLAYERS && n < sizeof line; p++)
+        n += (size_t)snprintf(line + n, sizeof line - n, "%s%d %s", p ? ", " : "", p + 1,
+                              remote_on[p] ? "a browser" : pads[p] ? pad_names[p] : "none");
+    rt_log("input: players: %s", line);
+}
+
+static void open_pad(void) {
+    int changed = 0;
+    for (int i = n_devs - 1; i >= 0; i--) {
+        if (SDL_GamepadConnected(devs[i].gp)) continue;
+        rt_log("input: gamepad \"%s\" disconnected (player %d)", devs[i].name, devs[i].slot + 1);
+        SDL_CloseGamepad(devs[i].gp);
+        devs[i] = devs[--n_devs];
+        changed = 1;
     }
     int n = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&n);
     int steam = steam_rpt_state() == STEAM_RPT_READY, guests = steam ? steam_rpt_guests() : 0, direct = 0;
     for (int j = 0; steam && ids && j < n; j++) direct += !steam_virtual_id(ids[j]);
-    if (ids && n > 0) {
-        for (int j = 0; j < n; j++) {
-            int already = 0;
-            for (int i = 0; i < INPUT_MAX_PADS; i++) {
-                if (pads[i] && pad_ids[i] == ids[j]) { already = 1; break; }
-            }
-            if (already) continue;
-            int virtual_pad = steam && steam_virtual_id(ids[j]);
-            int host = virtual_pad ? host_virtual(ids[j], guests) : 0;
-            if (host < 0) continue;              // too early to tell whose: a later scan decides
-            if (host && direct) continue;        // the host's direct controller seen again through Steam Input
-            // a guest's: a virtual gamepad not called the host's, or any gamepad that appears while a guest is connected
-            // (Steam also hands a guest's controller over as its own kind: a "DualSense Wireless Controller" for the
-            // maintainer's guest, 27/12/2026, not 28DE:11FF)
-            int guest = virtual_pad ? !host : guests > 0;
-            // player 1 is the host's, also while the host plays on the keyboard: a guest's controller starts at 2
-            int slot = -1;
-            for (int i = guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
-                if (!pads[i] && !(i < INPUT_MAX_PLAYERS && remote_on[i])) { slot = i; break; }
-            }
-            if (slot < 0) continue;
-            SDL_Gamepad *gp = SDL_OpenGamepad(ids[j]);
-            if (gp) {
-                pads[slot] = gp;
-                pad_ids[slot] = ids[j];
-                const char *nm = SDL_GetGamepadName(gp);
-                snprintf(pad_names[slot], sizeof pad_names[slot], "%s", nm && *nm ? nm : "Controller");
-                int dt = pad_type_of(gp);
-                if (slot == 0) {
-                    pad_dev_type = dt;
-                    __atomic_store_n(&last_dev, dt, __ATOMIC_RELAXED);
-                }
-                // the USB ids and the kind of connection tell a host's controller from a guest's twin of the same one
-                // (27/12/2026: a "Manette Xbox One" came with the guest's DualSense)
-                const char *path = SDL_GetGamepadPath(gp);
-                rt_log("input: gamepad %d \"%s\" %04x:%04x %s%s", slot + 1, pad_names[slot], SDL_GetGamepadVendor(gp),
-                       SDL_GetGamepadProduct(gp), path && *path ? path : "(no path)",
-                       virtual_pad && guest ? " (a Remote Play guest's)"
-                       : virtual_pad        ? " (the host's through Steam Input)"
-                       : guest              ? " (appeared while a Remote Play guest is connected: a guest's)"
-                                            : "");
-                if (guest) {
-                    char text[160];
-                    snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_PAD), slot + 1);
-                    menu_notice(text, 5);
-                }
-            }
-        }
+    for (int j = 0; ids && j < n && n_devs < DEV_MAX; j++) {
+        int already = 0;
+        for (int i = 0; i < n_devs && !already; i++) already = devs[i].id == ids[j];
+        if (already) continue;
+        int virtual_pad = steam && steam_virtual_id(ids[j]);
+        int host = virtual_pad ? host_virtual(ids[j], guests) : 0;
+        if (host < 0) continue;              // too early to tell whose: a later scan decides
+        if (host && direct) continue;        // the host's direct controller seen again through Steam Input
+        // a guest's: a virtual gamepad not called the host's, or any gamepad that appears while a guest is connected
+        // (Steam also hands a guest's controller over as its own kind: a "DualSense Wireless Controller" for the
+        // maintainer's guest, 27/12/2026, not 28DE:11FF)
+        int guest = virtual_pad ? !host : guests > 0;
+        SDL_Gamepad *gp = SDL_OpenGamepad(ids[j]);
+        if (!gp) continue;
+        devs[n_devs] = (__typeof__(devs[0])){.gp = gp, .id = ids[j], .guest = (uint8_t)guest,
+                                              .virt = (uint8_t)virtual_pad, .seq = ++dev_seq, .slot = -1};
+        const char *nm = SDL_GetGamepadName(gp);
+        snprintf(devs[n_devs].name, sizeof devs[n_devs].name, "%s", nm && *nm ? nm : "Controller");
+        // the USB ids and the kind of connection tell a host's controller from a guest's twin of the same one
+        // (27/12/2026: a "Manette Xbox One" came with the guest's DualSense)
+        const char *path = SDL_GetGamepadPath(gp);
+        rt_log("input: gamepad \"%s\" %04x:%04x %s%s", devs[n_devs].name, SDL_GetGamepadVendor(gp),
+               SDL_GetGamepadProduct(gp), path && *path ? path : "(no path)",
+               virtual_pad && guest ? " (a Remote Play guest's)"
+               : virtual_pad        ? " (the host's through Steam Input)"
+               : guest              ? " (appeared while a Remote Play guest is connected: a guest's)"
+                                    : "");
+        n_devs++;
+        changed = 1;
     }
     SDL_free(ids);
+    if (changed) arrange();
 }
 
 static int nintendo_layout_dev(SDL_Gamepad *gp) {
@@ -1024,17 +1057,21 @@ int input_capture(int reset, int *id_out) {
 }
 
 // ---- players fed by a friend's browser (stream/stream_win.c)
+// A browser comes after the friends already in and before the host's other gamepads (input_order_remote): a host's
+// gamepad on that player moves on, or plays no one when every player is taken.
 int input_remote_attach(void) {
     plat_mutex_lock(&lock);
-    int p = 1;
-    while (p < INPUT_MAX_PLAYERS && ((p < INPUT_MAX_PADS && pads[p]) || remote_on[p])) p++;
-    if (p < INPUT_MAX_PLAYERS) {
+    InputDev d[DEV_MAX];
+    int slot_of[DEV_MAX];
+    for (int i = 0; i < n_devs; i++) d[i] = (InputDev){devs[i].guest, devs[i].seq}, slot_of[i] = devs[i].slot;
+    int p = input_order_remote(d, n_devs, slot_of, remote_on, INPUT_MAX_PLAYERS);
+    if (p >= 0) {
         memset(&remote_pad[p], 0, sizeof remote_pad[p]);
         __atomic_store_n(&remote_on[p], 1, __ATOMIC_RELAXED);
+        rt_log("input: player %d in a friend's browser", p + 1);
+        arrange();
     }
     plat_mutex_unlock(&lock);
-    if (p == INPUT_MAX_PLAYERS) return -1;
-    rt_log("input: player %d in a friend's browser", p + 1);
     return p;
 }
 
@@ -1044,8 +1081,8 @@ void input_remote_detach(int player) {
     int was = remote_on[player];
     __atomic_store_n(&remote_on[player], 0, __ATOMIC_RELAXED);
     memset(&remote_pad[player], 0, sizeof remote_pad[player]);
+    if (was) rt_log("input: player %d's browser gone", player + 1), arrange();   // a host's gamepad may move back
     plat_mutex_unlock(&lock);
-    if (was) rt_log("input: player %d's browser gone", player + 1);
 }
 
 void input_remote_pad(int player, uint32_t buttons, int lx, int ly, int rx, int ry) {

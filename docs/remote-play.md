@@ -48,6 +48,10 @@ where friends have played this way (Orbitals Together, 27/11/2026).
 - A guest's keyboard and mouse play no one and do not reach your window (the maintainer's choice, 27/12/2026): every
   guest needs a controller.
 - Your own controller through Steam Input stays player 1.
+- **The order of the players**: player 1 is your first controller; then your friends, in the order they came (Steam
+  or a browser); then your other controllers. With two controllers of your own, a friend by Steam and a friend in a
+  browser: your first controller, the Steam friend, the browser friend, your second controller. Past four players your
+  other controllers play no one until a place is free again.
 
 ## What the log says
 

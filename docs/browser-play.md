@@ -19,6 +19,11 @@ It comes from MKW Together, where friends have played this way (24 and 25/12/202
 
 **Stop** ends the link: your friends are disconnected.
 
+- **The order of the players**: player 1 is your first controller; then your friends, in the order they came (Steam
+  or a browser); then your other controllers. With two controllers of your own, a friend by Steam and a friend in a
+  browser: your first controller, the Steam friend, the browser friend, your second controller. Past four players your
+  other controllers play no one until a place is free again.
+
 A friend's keyboard plays no one (the maintainer's choice, 27/12/2026): each friend needs a gamepad, or the touch
 controls on a phone or a tablet.
 

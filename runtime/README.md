@@ -41,6 +41,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `hostfn.c` | Host functions at synthetic guest addresses |
 | `input.c` | Host input: SDL3 gamepads (buttons, sticks, gyro and accelerometer, rumble), one per player; the keyboard plays no one, it only drives the in-game menu |
 | `input.h` | Host input for the game's controller (input.c) |
+| `input_order.c` | Which player each gamepad is (input_order.h): the host's first, then the friends (Steam guests, browsers) in the order they came, then the host's other gamepads |
+| `input_order.h` | Which player each gamepad is (input_order.c), apart from SDL so tests/input builds it |
 | `input_map.c` | Binding tables (keyboard/mouse and gamepad), their totk.ini overrides, the pure mapping functions and the Buttons tab's edits (input_map.h) |
 | `input_map.h` | Keyboard, mouse and gamepad bindings, free of any window system: the tables map platform-neutral key and pad ids to Switch actions |
 | `input_win.h` | The Win32 window's input seams: gfx_window_win.c's window procedure calls these first |
