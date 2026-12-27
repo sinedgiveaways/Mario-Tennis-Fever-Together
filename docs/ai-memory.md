@@ -281,6 +281,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   controllers of players ... connected` à chaque changement, puis `hid: player N's controller pressed a button` pour le
   premier bouton de chaque manette après ce changement. À trancher : le mode lit-il d'autres npads, garde-t-il ses
   propres joueurs, ou prend-il celui qui appuie le premier ?
+- **Journal renvoyé** (`logsre.7z`, même lancement, à garder jusqu'à la fin de cette question) : 0:00-1:00 menus avec
+  les 2 manettes locales ; 1:00 la question, navigateur choisi ; 2:00 l'ami joueur 2, Manette Xbox One joueur 3 ;
+  2:50 l'invité Steam ; 3:00 DualSense joueur 3, Manette Xbox One joueur 4 ; 3:00-5:20 **un match, sans aucun appel à
+  l'applet manettes**, avec les 4 manettes connectées ; `prepo` à la fin. Ce mode choisit donc ses joueurs lui-même
+  parmi les 4 connectées (sans doute celui qui appuie le premier) : l'ordre des npads n'y décide rien. À confirmer avec
+  le diagnostic `note_npad` et le nom des modes.
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
