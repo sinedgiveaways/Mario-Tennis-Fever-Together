@@ -12,6 +12,8 @@
 #include "steam_rpt.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "ui/menu.h"
+#include "ui_text.h"
 
 enum { NPAD_NO1 = 0, NPAD_HANDHELD = 0x20 };
 enum { STYLE_FULLKEY = 1u << 0, STYLE_HANDHELD = 1u << 1, STYLE_JOYDUAL = 1u << 2, STYLE_JOYLEFT = 1u << 3,
@@ -162,9 +164,31 @@ static void joy_single_out(Cpu *c) { ret_x(c, 0); }
 // With fewer players than the minimum the console's applet waits, and closing it reads as canceled. With Steam Remote
 // Play Together ready (steam_rpt.h), the invite list opens instead of the console's wait: the game does not wait
 // inside the applet, since the picture (and with it the overlay and the guests' stream) would freeze meanwhile.
+// Mode dynamique (the maintainer, 27/12/2026, choice A: « il faut le désactiver »): on entry it supports single Joy-Cons
+// only (styles 0x18, held upright, for their motion) and asks the applet for 1 player; with a PC controller only the
+// d-pad answers there and the mode cannot be played. That applet closes as canceled, with a notice, to keep the game
+// out of the mode.
+static int motion_only(void) {
+    uint32_t s = __atomic_load_n(&styles_supported, __ATOMIC_RELAXED);
+    return s != 0xffffffffu && !(s & (STYLE_FULLKEY | STYLE_HANDHELD | STYLE_JOYDUAL));
+}
+
 static void controller_support(Cpu *c) {
     int32_t *info = arg_p(c, 0);
     const int8_t *arg = arg_p(c, 1);
+    if (motion_only()) {
+        static uint64_t said_ns;
+        uint64_t t = kern_now_ns();
+        if (!said_ns || t - said_ns >= 5000000000ull) {
+            said_ns = t;
+            rt_log("hid: controller applet with single Joy-Cons only (styles %#x, Mode dynamique): closed as canceled",
+                   __atomic_load_n(&styles_supported, __ATOMIC_RELAXED));
+            menu_notice(menu_text(UI_NOTICE_MOTION_ONLY), 8);
+        }
+        if (info) info[0] = 0, info[1] = 0;
+        ret_x(c, RES_CTRL_CANCELED);
+        return;
+    }
     int count = input_connected_count();
     // the question (steam_rpt.h): local players, Steam or a browser; 2: asked with a controller for every player, the
     // game goes back too and starts at the next request once it is answered

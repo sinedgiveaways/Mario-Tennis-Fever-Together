@@ -13,7 +13,7 @@ flowchart TD
   M --> C[Tours des épreuves, En coop: 2 players]
   M --> L[Jeu libre: Simple 1-2, Double 2-4]
   M --> S[Jeux spéciaux: Simple 1-2, Double 2-4]
-  M --> D[Mode dynamique: to be disabled]
+  M --> D[Mode dynamique: disabled]
   M --> P2[Jeu en local: phase 2]
   M --> P3[Match classé, Jeu en ligne, GameShare: phase 3]
   T --> Q[The question opens by itself: local players, Steam or a browser]
@@ -34,7 +34,7 @@ flowchart TD
 | Jeu libre, Double | 2 to 4 | RB for more players, then Start: the question | Works |
 | Jeux spéciaux, Simple | 1 to 2 | RB for more players, then Start: the question | Works |
 | Jeux spéciaux, Double | 2 to 4 | RB for more players, then Start: the question | Works |
-| Mode dynamique | – | – | To be disabled: it needs the console's motion controllers, and an Xbox controller cannot leave it |
+| Mode dynamique | – | – | Disabled: it needs the console's motion controllers (with a PC controller only the d-pad answers there); a notice says so |
 | Jeu en local | 2 PCs | Phase 2: a LAN between two PCs with the same game and launcher versions | Not built |
 | Match classé, Jeu en ligne, GameShare | – | Phase 3: the LAN over the internet, public games with or without a password | Not built |
 

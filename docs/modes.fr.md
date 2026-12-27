@@ -13,7 +13,7 @@ flowchart TD
   M --> C[Tours des épreuves, En coop : 2 joueurs]
   M --> L[Jeu libre : Simple 1-2, Double 2-4]
   M --> S[Jeux spéciaux : Simple 1-2, Double 2-4]
-  M --> D[Mode dynamique : à désactiver]
+  M --> D[Mode dynamique : désactivé]
   M --> P2[Jeu en local : phase 2]
   M --> P3[Match classé, Jeu en ligne, GameShare : phase 3]
   T --> Q[La question s'ouvre seule : joueurs locaux, Steam ou navigateur]
@@ -34,7 +34,7 @@ flowchart TD
 | Jeu libre, Double | 2 à 4 | RB pour plus de joueurs, puis Start : la question | Marche |
 | Jeux spéciaux, Simple | 1 à 2 | RB pour plus de joueurs, puis Start : la question | Marche |
 | Jeux spéciaux, Double | 2 à 4 | RB pour plus de joueurs, puis Start : la question | Marche |
-| Mode dynamique | – | – | À désactiver : il demande les manettes à détection de mouvement de la console, et une manette Xbox ne peut plus en sortir |
+| Mode dynamique | – | – | Désactivé : il demande les manettes à détection de mouvement de la console (avec une manette PC seule la croix y répond) ; un message le dit |
 | Jeu en local | 2 PC | Phase 2 : un LAN entre deux PC ayant les mêmes versions du jeu et du lanceur | Pas fait |
 | Match classé, Jeu en ligne, GameShare | – | Phase 3 : le LAN par Internet, parties publiques avec ou sans mot de passe | Pas fait |
 

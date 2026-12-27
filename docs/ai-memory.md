@@ -35,7 +35,7 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
 - 27/12/2026 : **désactiver le Mode dynamique** (« on peut le garder mais il faut des manettes spécifiques pour y
   jouer et si on va dans ce mode de jeu avec une manette Xbox on ne peut plus revenir en arrière donc il faut le
   désactiver, c'est beaucoup plus simple pour nous ») : une exception voulue par le mainteneur à « corriger, pas
-  désactiver » d'AGENTS.md. Comment, sans rien mettre du jeu dans git : à trouver (« Les modes du jeu » ci-dessous).
+  désactiver » d'AGENTS.md. Choix A : l'applet manettes refusé à l'entrée du mode (« Les modes du jeu » ci-dessous).
 - 27/12/2026 : **le schéma des modes** ([modes.fr.md](modes.fr.md)) convient « pour l'instant » ; à refaire comme celui
   de MKW Together quand tout sera fini.
 - 27/12/2026 : **la règle de la phase 3 changée** (« on peut la changer vu que c'est notre projet », puis « ok très
@@ -351,6 +351,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   verticale `hold type 0`) et demande l'applet pour 1 joueur (`wants 1 to 1`) ; à la sortie `styles 0x1f`, `hold type
   1`, `wants 0 to 4`. Avec une manette Xbox, seule la croix directionnelle agit dans ce mode (le mainteneur : « une fois
   dans ce mode-là c'est la croix directionnelle qui est prise en compte ») : c'est elle qui permet d'en sortir.
+- **Mode dynamique désactivé** (choix A du mainteneur, 27/12/2026, plutôt que B : présenter la manette comme un
+  Joy-Con) : quand le jeu n'accepte que des Joy-Con seuls (aucun des styles 0x7), l'applet manettes se ferme comme
+  annulé, avec un message (`UI_NOTICE_MOTION_ONLY`) et la ligne `hid: controller applet with single Joy-Cons only`.
+  **Hypothèse à vérifier** : le jeu revient alors au menu principal. Sinon, la croix permet toujours d'en sortir.
+- **Vidéo et log `175516`** (`prie.7z`, encore `test-f368b1c`) : Start sur le panneau J2 vide (Simple, 2 manettes
+  branchées) donne la question « jouer maintenant, ou inviter des amis ? » ; en Double à 3 joueurs, Start sur J3
+  ne donnait rien (`wants 3 to 3 ... too few` dans les 15 s) : le cas que la correction ci-dessus règle.
 
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
