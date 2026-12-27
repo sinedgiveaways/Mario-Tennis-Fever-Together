@@ -207,6 +207,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Essai de `test-2079c76` (27/12/2026, mainteneur, `logs6.7z`)
+
+- **Vérifié** : l'applet manettes n'écrit plus qu'une ligne (`asked 0 more times since the last line`) ; partie à 2
+  avec une manette : liste d'invitation ouverte, une seule fois ; l'invité (le compte du mainteneur) rejoint, sa
+  DualSense devient le joueur 2 (`appeared while a Remote Play guest is connected`, notice « La manette d'un invité est
+  le joueur 2 ») ; sortie normale par le menu, pas de plantage.
+- **Question ouverte** : dans le même balayage que la DualSense, une « Manette Xbox One » est devenue le joueur 3
+  (comptée comme celle d'un invité). C'est le nom de la 2e manette Xbox du mainteneur dans ses essais précédents, mais
+  les deux sont arrivées au même instant : soit sa manette s'est rallumée, soit Steam montre la manette de l'invité deux
+  fois. Le journal donne maintenant l'identifiant USB et le chemin de chaque manette (`input: gamepad N "..."
+  vvvv:pppp <chemin>`) pour trancher au prochain essai.
+
 ## Premier invité Steam, et le plantage de MTF Recomp (27/12/2026, mainteneur, `test-c72beb6`, `logs5.7z`)
 
 - **Vérifié** : l'App ID choisi dans F1 est maintenant enregistré (`cfg: settings saved`), Steam démarre

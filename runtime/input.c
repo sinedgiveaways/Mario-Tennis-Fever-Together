@@ -237,7 +237,11 @@ static void open_pad(void) {
                     pad_dev_type = dt;
                     __atomic_store_n(&last_dev, dt, __ATOMIC_RELAXED);
                 }
-                rt_log("input: gamepad %d \"%s\"%s", slot + 1, pad_names[slot],
+                // the USB ids and the kind of connection tell a host's controller from a guest's twin of the same one
+                // (27/12/2026: a "Manette Xbox One" came with the guest's DualSense)
+                const char *path = SDL_GetGamepadPath(gp);
+                rt_log("input: gamepad %d \"%s\" %04x:%04x %s%s", slot + 1, pad_names[slot], SDL_GetGamepadVendor(gp),
+                       SDL_GetGamepadProduct(gp), path && *path ? path : "(no path)",
                        virtual_pad && guest ? " (a Remote Play guest's)"
                        : virtual_pad        ? " (the host's through Steam Input)"
                        : guest              ? " (appeared while a Remote Play guest is connected: a guest's)"
