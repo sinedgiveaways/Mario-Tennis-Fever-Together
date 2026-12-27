@@ -49,6 +49,8 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
 - Le clavier et la souris d'un invité ne jouent personne et n'atteignent pas votre fenêtre (choix du mainteneur,
   27/12/2026) : chaque invité a besoin d'une manette.
 - Votre propre manette passée par Steam Input reste le joueur 1.
+- **Jeu libre et Jeux spéciaux** ne posent pas la question : ils prennent les manettes déjà là. Invitez vos amis
+  avant d'y entrer (F1 > Multiplayer > Inviter des amis).
 - **L'ordre des joueurs** : le joueur 1 est votre première manette ; puis vos amis, dans l'ordre où ils arrivent
   (Steam ou navigateur) ; puis vos autres manettes. Avec deux manettes à vous, un ami par Steam et un ami dans un
   navigateur : votre première manette, l'ami Steam, l'ami du navigateur, votre deuxième manette. Au-delà de quatre

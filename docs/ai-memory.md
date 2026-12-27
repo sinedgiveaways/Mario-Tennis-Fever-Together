@@ -32,6 +32,9 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
+  dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
+  Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.
 - 27/12/2026 : **les amis avant les autres manettes locales** (option 1 du mainteneur : « j'ai 2 manettes branchées en
   local, j'invite un joueur via Steam il devient joueur 2, un autre via navigateur il devient joueur 3, et ma 2e manette
   locale devient joueur 4 ») : joueur 1 = la première manette locale, puis les amis dans l'ordre d'arrivée (Steam,
