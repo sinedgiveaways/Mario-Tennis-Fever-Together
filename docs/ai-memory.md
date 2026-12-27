@@ -207,6 +207,29 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Plantage dans `tex_bl_copy` (27/12/2026, Kiro, branche `fix/texture-copy-crash`)
+
+- Demandé par le mainteneur (« attaque-toi au plantage »). **Statut : hypothèse, corrigé à vérifier.**
+- **Où** : `upload` (`runtime/vk_texture.c`) copie le stockage d'une texture depuis la mémoire du jeu (`nvn_deswizzle`,
+  puis `tex_bl_copy`), appelé quand une texture est liée pour un dessin (`make_fresh`). L'adresse lue est chaque fois un
+  **début de page** (0x6c81a7000, 0x346840000, 0x6a7480000) : la copie sort d'une zone mappée vers une page qui ne l'est
+  pas.
+- **Hypothèse** : le jeu finalise un pool et rend sa mémoire alors qu'une texture de ce pool est encore liée ou nommée
+  par un descripteur (le commentaire de `tex_t` dans `nvn_obj.h` le prévoit déjà pour l'objet pool). Sur la console, le
+  GPU lit ce qu'il y a ; ici, la copie par le processeur plantait. Écartée par le code : le tas paresseux
+  (`MTF_HEAP_LAZY`) se met en mémoire à la première lecture, donc une faute dans le tas voudrait dire un échec de mise
+  en mémoire ; le rapport le dit maintenant.
+- **Changements** : `storage_mapped` vérifie que le stockage est lisible avant la copie (`mem_guest_readable` : la
+  disposition pour le tas et les modules, une requête au système sinon) ; sinon une ligne `vk: texture ... storage ...
+  not all mapped (page ... <état>)`, pas de copie, l'image garde ce qu'elle avait, nouvel essai 1 s plus tard. Le
+  **rapport de plantage** donne maintenant les fonctions de l'hôte qui ont mené à une faute dans notre code (`host
+  frame N`), le nom de la fonction de l'hôte appelée par le jeu (`in host function ...`) et où se trouve l'adresse
+  fautive (tas, alias, pile ; page réservée, non réservée...), avec l'échec éventuel du tas paresseux.
+- **Vérifié ici** : compile sans avertissement. Pas de test : il faut le jeu et un GPU.
+- **À vérifier** : une partie à plusieurs comme celles qui plantaient ; chercher `storage ... not all mapped` dans le
+  journal (l'hypothèse se confirme, et la ligne dit quelle texture) ou, si ça plante encore, les nouvelles lignes du
+  rapport.
+
 ## Essai de `test-4c435c8` : Steam Remote Play Together vérifié (27/12/2026, mainteneur, `logs7.7z`)
 
 - **Vérifié** : partie à 3 (joueur 1 l'hôte, 2 et 3 un invité Steam avec deux manettes) : liste d'invitation ouverte

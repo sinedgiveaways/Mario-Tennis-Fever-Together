@@ -64,6 +64,7 @@ typedef struct Tex {
     uint64_t use_seq;             // order of the last creation or take-back among all entries
     uint64_t rel_seq;             // while released: use_seq of the newest entry placed before this release; an entry
                                   // with a later use_seq on overlapping storage replaced this one's bytes
+    uint64_t gone_ns;             // when upload last found the storage not mapped (0: it was); checked again 1 s later
 } Tex;
 
 // A slot keeps what vk_texture_by_id resolved for it, so a draw binding skips the key lookup and the address chain: the
@@ -1037,13 +1038,46 @@ int vk_patch_r8_atlas(const uint8_t *old_px, const uint8_t *new_px, const uint8_
     return hits > 0;
 }
 
+// Whether a texture's storage can be read, and if not, says so (once per texture until it is readable again). The
+// game can finalize a pool and give its memory back while a texture in it is still bound or named by a descriptor; a
+// console's GPU then reads whatever is there, while the copy here faulted: the game closed in tex_bl_copy in three of
+// the maintainer's local multiplayer runs (27/12/2026), as in MTF Recomp's issues #47 and #50. The image keeps what it
+// had. The storage is checked again 1 s later (a check outside the heap and the modules asks the OS, tens of
+// microseconds, and a draw may bind the texture every frame).
+static int storage_mapped(Tex *e) {
+    static volatile int32_t n_gone;
+    const tex_t *t = &e->t;
+    uint64_t a = (uint64_t)(uintptr_t)t->mem, now = kern_now_ns();
+    if (e->gone_ns && now - e->gone_ns < 1000000000ull) return 0;
+    if (mem_guest_readable(a, t->L.size)) {
+        if (e->gone_ns)
+            rt_log("vk: texture %#llx: its storage is mapped again; uploaded", (unsigned long long)e->pub.addr);
+        e->gone_ns = 0;
+        return 1;
+    }
+    if (!e->gone_ns) {
+        uint64_t p = a & ~0xfffull, end = a + t->L.size, next;   // the first page that cannot be read, and its state
+        while (p < end && plat_mem_readable(p, 1)) p += 0x1000;
+        int st = plat_mem_state(p, end, &next);
+        log_limited(&n_gone, "texture %#llx fmt %#x %ux%ux%u target %d, %u levels, %u layers: storage %#llx+%#llx not "
+                    "all mapped (page %#llx %s); not uploaded, the image keeps what it had",
+                    (unsigned long long)e->pub.addr, t->d.format, t->d.width, t->d.height, t->d.depth, t->d.target,
+                    e->pub.levels, e->pub.layers, (unsigned long long)a, (unsigned long long)t->L.size,
+                    (unsigned long long)p,
+                    st == PLAT_MEM_FREE ? "not reserved" : st == PLAT_MEM_RESERVED ? "reserved, not committed"
+                                                                                 : "committed, no access");
+    }
+    e->gone_ns = now ? now : 1;
+    return 0;
+}
+
 // Copies the whole storage into the image (every level and layer the image has).
 static void upload(Tex *e) {
     static volatile int32_t n_bad, n_undecoded, n_split;
     const tex_t *t = &e->t;
     const nvn_texdesc *d = &t->d;
     int bw, bh, bpb = nvn_fmt_bpb(d->format, &bw, &bh);
-    if (!bpb || !t->mem) return;
+    if (!bpb || !t->mem || !storage_mapped(e)) return;
     uint64_t p0 = perf_begin(), u0 = kern_now_ns();
     if (bpb == 1 && e->pub.mirrored && nvn_tex_is_linear(d) && d->width == 8192 && d->height == 2048) {
         register_r8_atlas(e, (uint8_t *)t->mem, d->width, d->height, nvn_tex_linear_stride(d), 1);
