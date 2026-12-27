@@ -19,6 +19,10 @@ log goes to <game>/logs/setup-<date>-<time>.log, beside the game's.
 The package (tools/make_release.py): <exe dir>/setup/ holds python/, llvm/, bin/ (ninja, xlate/), deps/ (headers,
 import libraries, the runtime) and src/ (recomp/, runtime/, profiles/, tools/, installer/, CMakeLists.txt, VERSION).
 
+The start screen also passes, in the environment: MTF_SETUP_LANG (its menu language, en or fr: the error lines'
+language, installer/text/<lang>.json over the English catalog) and MTF_SETUP_DLSS=1 (download NVIDIA DLSS: the
+player ticked its box, which accepts NVIDIA's license).
+
 Usage: python -I setup/src/tools/prepare/prepare.py --game DIR --runtime EXE_DIR --port VERSION
                                                     [--source NUP_OR_FOLDER] [--romfs copy|link]
 """
@@ -33,7 +37,7 @@ SRC = Path(__file__).resolve().parents[2]   # setup/src, or a source checkout's 
 sys.path.insert(0, str(SRC))   # -I leaves the script's folder out of the path
 
 from installer import state as statefile  # noqa: E402
-from installer.events import Reporter, render  # noqa: E402
+from installer.events import Reporter, load_catalog, render  # noqa: E402
 from installer.layout import IS_WIN, Layout  # noqa: E402
 from installer.runner import Context, run_steps  # noqa: E402
 from installer.steps import all_steps  # noqa: E402
@@ -47,10 +51,16 @@ OURS = ['check', 'exefs', 'romfs', 'generate', 'compile', 'shaders', 'warm', 'cl
 class LauncherReporter(Reporter):
     """The installer's events to the launcher's lines on stdout; the log file gets them all, in English."""
 
-    def __init__(self, out, log_path):
+    def __init__(self, out, log_path, lang="en"):
         super().__init__(out=out, log_path=log_path)
         self.current = None
         self.failed = False
+        # the error line in the start screen's language (MTF_SETUP_LANG, set by the launcher from its menu language):
+        # installer/text/fr.json over the English catalog; the log stays in English
+        self.player = dict(self.catalog)
+        fr = SRC / 'installer' / 'text' / f'{lang}.json'
+        if lang != 'en' and fr.is_file():
+            self.player.update(load_catalog(fr))
 
     def line(self, text):
         with self.lock:
@@ -78,7 +88,7 @@ class LauncherReporter(Reporter):
         elif type == 'error':
             self.failed = True
             code = fields.get('id', 'failed').split('.')[0] or 'failed'
-            self.line(f'error {code} {render(self.catalog, fields.get("id", ""), fields.get("params"))}')
+            self.line(f'error {code} {render(self.player, fields.get("id", ""), fields.get("params"))}')
         elif type == 'end' and fields.get('result') == 'ok' and not self.failed:
             self.line('done')
         self.log(self.describe(event))
@@ -108,12 +118,14 @@ def main(argv=None) -> int:
     source = args.source.resolve() if args.source else None
     layout = layout_for(SRC, game)
     log = game / 'logs' / time.strftime('setup-%Y%m%d-%H%M%S.log')
-    rep = LauncherReporter(sys.stdout, log)
+    rep = LauncherReporter(sys.stdout, log, os.environ.get('MTF_SETUP_LANG', 'en'))
     options = argparse.Namespace(
         nup=source if source and source.is_file() else None,
         content=source if source and source.is_dir() else None,
         firmware=None, keys=None, dest=game, root=SRC, temp=None,
-        jobs=max(1, (os.cpu_count() or 2) - 1), dlss=False, dlss_file=None, shaders_from=None,
+        # NVIDIA DLSS: the start screen's box (MTF_SETUP_DLSS=1, the player accepted NVIDIA's license)
+        jobs=max(1, (os.cpu_count() or 2) - 1), dlss=os.environ.get('MTF_SETUP_DLSS') == '1', dlss_file=None,
+        shaders_from=None,
         only=[], force=[], keep_work=False, lang=None,
     )
     t0 = time.monotonic()

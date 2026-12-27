@@ -56,6 +56,7 @@ int menu_roboto_ttf_size(void);
 }
 
 enum { PAGE_MAIN, PAGE_FILES };
+enum : uint64_t { CHECK_EVERY_MS = 10 * 60 * 1000 };   // the start screen looks for a newer build again
 
 static struct {
     SDL_Window *win;
@@ -105,7 +106,10 @@ static bool setup_from_other_version(void) {
     // maintainer's first setup failed before it, and every start after the update asked for the game again)
     const char *at = strstr(json, "\"extract\"") ? strstr(json, "\"release\"") : nullptr;
     bool other = false;
-    if (at && (at = strchr(at + 9, '"')) && (at = strchr(at + 1, '"'))) {
+    // at + 9 is past "release"; the next quote opens the value. One strchr too many used to land on the value's closing
+    // quote and compare the text up to "steps" instead: every start set the game up again and, before 8cc3a2e, skipped
+    // the update check (the maintainer's launcher logs, 27/12/2026)
+    if (at && (at = strchr(at + 9, '"'))) {
         const char *end = strchr(++at, '"');
         other = end && ((size_t)(end - at) != strlen(rt_port_version) || strncmp(at, rt_port_version, (size_t)(end - at)));
     }
@@ -427,6 +431,15 @@ static void setup_progress(const SetupState &st) {
     }
 }
 
+// The setup, with what the start screen decided beside the shared setup_start's arguments, in the environment the
+// child inherits (tools/prepare/prepare.py): the language of its error lines and NVIDIA DLSS. source NULL: the last
+// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again).
+static void start_setup(const char *source) {
+    plat_setenv("MTF_SETUP_LANG", menu_lang());
+    plat_setenv("MTF_SETUP_DLSS", cfg_bool("MTF_SETUP_DLSS") ? "1" : "0");
+    setup_start(L.exe_dir, L.exe_dir, source, source ? 0 : -1);
+}
+
 static void accent_push(void) {
     ImGui::PushStyleColor(ImGuiCol_Button, col4(LOOK_ACCENT));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col4(LOOK_ACCENT_HOT));
@@ -475,7 +488,7 @@ static void page_files(float w, float h) {
         ImGui::BeginDisabled(st.running != 0);
         ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_SOURCE));
         ImGui::SameLine();
-        ImGui::TextWrapped("%s", L.source[0] ? L.source : "-");
+        ImGui::TextWrapped("%s", L.source[0] ? L.source : ok ? menu_text(UI_LAUNCH_SOURCE_LAST) : "-");
         static const SDL_DialogFileFilter kNup[] = {{"Switch 2 package (.nup)", "nup"}};
         if (ImGui::Button(menu_text(UI_LAUNCH_PICK_NUP), ImVec2(0, act_h))) {
             L.picking = 1;
@@ -487,10 +500,19 @@ static void page_files(float w, float h) {
             SDL_ShowOpenFolderDialog(picked, nullptr, L.win, nullptr, false);
         }
         ImGui::Dummy(ImVec2(0, 8 * s));
-        ImGui::BeginDisabled(!L.source[0]);
+        bool dlss = cfg_bool("MTF_SETUP_DLSS") != 0;
+        if (ImGui::Checkbox(menu_text(UI_LAUNCH_DLSS_ON), &dlss)) {
+            cfg_set("MTF_SETUP_DLSS", dlss ? "1" : "0");
+            cfg_save();
+        }
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + fminf(ImGui::GetContentRegionAvail().x, 940 * s));
+        ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_DLSS_HELP));
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, 8 * s));
+        ImGui::BeginDisabled(!L.source[0] && !ok);
         accent_push();   // the page's main action, in the blue
         if (ImGui::Button(menu_text(ok ? UI_LAUNCH_SETUP_AGAIN : UI_LAUNCH_SETUP), ImVec2(0, act_h)))
-            setup_start(L.exe_dir, L.exe_dir, L.source, 0);
+            start_setup(L.source[0] ? L.source : nullptr);
         ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
         ImGui::EndDisabled();
@@ -600,13 +622,20 @@ extern "C" int launcher_run(void) {
         // set up again what the new version changed, from the last setup's copy (prepare.py without --source)
         rt_log("launcher: %s: setting up again what changed", updated ? "updated" : "the game files are another version's");
         L.page = PAGE_FILES;
-        setup_start(L.exe_dir, L.exe_dir, nullptr, -1);
-    } else if (!L.shot_at) {
-        update_check_start(L.exe_dir);
+        start_setup(nullptr);
     }
+    // a newer build is looked for at every start but the one right after an update: a start that set the game up again
+    // by itself used to skip it (the maintainer saw no offer after a restart, 26/12/2026); and again every 10 minutes
+    // while the start screen is open (CHECK_EVERY_MS), for a build published meanwhile
+    if (!L.shot_at && !updated) update_check_start(L.exe_dir);
+    uint64_t checked_ms = plat_now_ms();
     rt_log("launcher: start screen in %s, game files %s, setup tools %s", L.exe_dir,
            launcher_game_ready(L.exe_dir) ? "ready" : "not set up", L.tools ? "present" : "missing");
     for (long frame = 1; L.result < 0; frame++) {
+        if (!L.shot_at && plat_now_ms() - checked_ms > CHECK_EVERY_MS) {
+            checked_ms = plat_now_ms();
+            check_again();
+        }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == L.picked_event) {

@@ -368,11 +368,22 @@ int update_apply(const char *exe_dir) {
         path_of(cur, sizeof cur, exe_dir, name, "");
         path_of(old, sizeof old, exe_dir, name, ".old");
         path_of(src, sizeof src, s.path, name, "");
-        if (SDL_GetPathInfo(old, nullptr)) {   // left by an update whose clean-up did not run
-            char why[1700];
-            snprintf(why, sizeof why, "remove %s first", old);
-            set_state(fail, why);
-            break;
+        if (SDL_GetPathInfo(old, nullptr)) {
+            // left by an update whose clean-up did not run, or by the setup, which renames a DLL in use before it
+            // copies the new one (installer/steps.py _safe_copy): out of the way under a name of its own, which
+            // update.py clean removes with the others (the maintainer's update stopped at libc++.dll.old, 26/12/2026)
+            char aside[1600];
+            bool moved = false;
+            for (int k = 1; k < 100 && !moved; k++) {
+                snprintf(aside, sizeof aside, "%s.%d", old, k);
+                moved = !SDL_GetPathInfo(aside, nullptr) && SDL_RenamePath(old, aside);
+            }
+            if (!moved) {
+                char why[1700];
+                snprintf(why, sizeof why, "remove %s first", old);
+                set_state(fail, why);
+                break;
+            }
         }
         if (SDL_GetPathInfo(cur, nullptr) && !SDL_RenamePath(cur, old)) {
             set_state(fail, SDL_GetError());

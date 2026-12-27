@@ -156,6 +156,40 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
+
+- **Vérifié** (le mainteneur : « c'est bon ») : le build de la PR #10 marche chez lui (mise à jour sans souci de
+  `.old`, plus de préparation à chaque démarrage, recherche de mise à jour au démarrage, DLSS et erreurs en
+  français). Suite du plan : Steam Remote Play Together.
+
+## DLSS et messages en français dans le lanceur (26/12/2026, Kiro, points 2 et 3 de la reprise)
+
+- Page Fichiers du jeu : case **Télécharger NVIDIA DLSS (cartes RTX)** (`MTF_SETUP_DLSS` dans `mtf.ini`, décochée par
+  défaut : cocher accepte la licence de NVIDIA) ; la préparation (`--dlss` de l'installateur, `nvngx_dlss.dll`
+  310.9.1, SHA-256 fixé) ne le télécharge que sur une carte RTX. **Préparer à nouveau** marche sans rechoisir le
+  `.nup` (la copie de la dernière préparation).
+- Les lignes d'erreur de la préparation sont dans la langue du menu : `installer/text/fr.json` (22 messages),
+  `MTF_SETUP_LANG` passé par le lanceur ; le journal reste en anglais.
+- La clé de construction de `mtf-game.dll` ne contient plus `installer/steps.py` mais `BUILD_RULES` (à changer avec
+  les règles de construction), le nom du programme et de sa bibliothèque d'import.
+
+## Mise à jour pas proposée au démarrage (26/12/2026, mainteneur, `test-8b1e779` → `test-b7569e4`)
+
+- Programme fermé et relancé après la publication : rien de proposé ; « Chercher une mise à jour maintenant » l'a
+  trouvée, puis la mise à jour s'est faite sans problème. Le démarrage ne cherchait pas quand il relançait lui-même la
+  préparation (`setup_from_other_version`). Corrigé (branche `fix/update-old-files`) : il cherche à chaque démarrage
+  sauf juste après une mise à jour, et toutes les 10 minutes tant que l'écran d'accueil est ouvert. Cause exacte à
+  confirmer avec le journal `mtf-together-launcher-*.log` de ce démarrage.
+
+## Mise à jour bloquée par un `.old` (26/12/2026, mainteneur, `test-1c73459` vers `test-8b1e779`)
+
+- « La mise à jour a échoué : remove …/libc++.dll.old first ». La préparation copie les DLL de `setup/deps/bin` et
+  du compilateur à côté du programme ; celles que l'écran d'accueil tient sont renommées `.old` puis remplacées
+  (`_safe_copy`), même identiques. `update_apply` (copié d'Orbitals) refusait un `.old` déjà là.
+- Corrigé : la préparation ne copie plus un fichier identique (taille et SHA-256) ; `update_apply` met un `.old`
+  existant de côté sous `<nom>.old.<n>` ; `update.py clean` les supprime aussi. Contournement : supprimer les
+  `*.old` du dossier, puis Mettre à jour.
+
 ## Le lanceur du mainteneur à la place de l'installateur de MTF (26/12/2026, Kiro, branche `feat/launcher`)
 
 - Demandé par le mainteneur (« pourquoi l'installateur n'est pas le même esprit que celui d'Orbitals ou MKW » puis

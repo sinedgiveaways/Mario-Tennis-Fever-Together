@@ -474,6 +474,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_LAUNCH_TEST_BAD] = "This is not a GitHub token (github_pat_... or ghp_...).",
     [UI_LAUNCH_TEST_CHECK] = "Look for an update now",
     [UI_LAUNCH_TEST_LATEST] = "This is the newest build.",
+    [UI_LAUNCH_DLSS_ON] = "Download NVIDIA DLSS (RTX graphics cards)",
+    [UI_LAUNCH_DLSS_HELP] = "For DLAA and the DLSS modes of the Graphics tab. Ticking it accepts NVIDIA's license for that file (github.com/NVIDIA/DLSS, LICENSE.txt). The setup downloads it only on a PC with an NVIDIA RTX card; it applies at the next setup.",
+    [UI_LAUNCH_SOURCE_LAST] = "the copy of the last setup",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -978,6 +981,9 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_TEST_BAD] = "Ce n'est pas un jeton GitHub (github_pat_... ou ghp_...).",
     [UI_LAUNCH_TEST_CHECK] = "Chercher une mise à jour maintenant",
     [UI_LAUNCH_TEST_LATEST] = "C'est le build le plus récent.",
+    [UI_LAUNCH_DLSS_ON] = "Télécharger NVIDIA DLSS (cartes RTX)",
+    [UI_LAUNCH_DLSS_HELP] = "Pour le DLAA et les modes DLSS de l'onglet Graphismes. En cochant, vous acceptez la licence de NVIDIA pour ce fichier (github.com/NVIDIA/DLSS, LICENSE.txt). La préparation ne le télécharge que sur un PC avec une carte NVIDIA RTX ; cela s'applique à la prochaine préparation.",
+    [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

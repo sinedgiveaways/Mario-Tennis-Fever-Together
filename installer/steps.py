@@ -33,6 +33,9 @@ UPDATE = '327680'   # 1.1.1
 EXE = 'Mtf-together.exe' if IS_WIN else 'Mtf-together'
 IMPLIB = 'libmtf-together.dll.a'   # tools/make_release.py writes it beside libmtfrt.a
 LEGACY_EXE = ('mtf-recomp.exe', 'mtf-recomp.exe.old')   # the program's earlier name, removed by Finish
+# The game's build rules (_write_build_ninja: compiler flags, the link of mtf-game.dll): change this when they change,
+# so that the next setup builds the game again (game_build_hash)
+BUILD_RULES = 'build-rules-1'
 GB = 1000 ** 3
 DEST_NEED = 7 * GB     # the game's files (base and update, while extracting), the shaders and the executable
 TEMP_NEED = 2 * GB     # generated C and objects, while the install runs
@@ -113,11 +116,13 @@ def lifter_hash(lay):
 
 def game_build_hash(lay):
     """What mtf-game.dll depends on beside the lifted C: the runtime headers the lifted C and the glue include (the
-    functions it calls in mtf-recomp.exe, bound by name, and MTF_GAME_ABI_VERSION) and the build's rules (this file).
-    Not the runtime itself: a new mtf-recomp.exe with the same headers loads the same mtf-game.dll."""
+    functions it calls in the program, bound by name, and MTF_GAME_ABI_VERSION), the program's name it binds to
+    (EXE, IMPLIB) and the build's rules (BUILD_RULES). Not the runtime itself: a new program with the same headers
+    loads the same mtf-game.dll. This file once was in the hash: any change to it, a message or the setup's copy, built
+    the game again (26/12/2026)."""
     rt = ['runtime/cpu.h', 'runtime/simd.h', 'runtime/simd_fp.h', 'runtime/dispatch.h', 'runtime/host.h',
-          'runtime/game_abi.h', 'installer/steps.py']
-    return tree_sha256(lay.root, rt)
+          'runtime/game_abi.h']
+    return fingerprint(tree_sha256(lay.root, rt), EXE, IMPLIB, BUILD_RULES)
 
 
 def has_c_files(folder):
@@ -734,6 +739,10 @@ class Build(Step):
         def _safe_copy(src, dst, optional=False):
             try:
                 if src.resolve() == dst.resolve():
+                    return
+                # the same file already there (the package's own DLLs beside the program): nothing to replace, and no
+                # .old left behind for a DLL the running start screen holds
+                if dst.is_file() and dst.stat().st_size == src.stat().st_size and file_sha256(dst) == file_sha256(src):
                     return
             except OSError:
                 pass
