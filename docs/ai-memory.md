@@ -354,7 +354,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - **Mode dynamique désactivé** (choix A du mainteneur, 27/12/2026, plutôt que B : présenter la manette comme un
   Joy-Con) : quand le jeu n'accepte que des Joy-Con seuls (aucun des styles 0x7), l'applet manettes se ferme comme
   annulé, avec un message (`UI_NOTICE_MOTION_ONLY`) et la ligne `hid: controller applet with single Joy-Cons only`.
-  **Hypothèse à vérifier** : le jeu revient alors au menu principal. Sinon, la croix permet toujours d'en sortir.
+  **Vérifié** avec `test-3919965` (ci-dessous) : le jeu revient au menu principal.
+- **Essai de `test-3919965`** (27/12/2026, mainteneur, vidéo et log `180939`) : **vérifié**. En Jeu libre, Start
+  donne la question à chaque appui, même juste après une question fermée : 2 joueurs (« jouer maintenant, ou inviter
+  des amis ? », Steam choisi, la liste d'invitation s'ouvre), puis 3 et 4 joueurs (« comment les autres joueurs
+  rejoignent-ils ? »). **Mode dynamique** : le jeu affiche d'abord son propre avertissement (Joy-Con tenus
+  verticalement, Continuer ? Non / Oui) ; sur Oui, l'applet est refusé, notre message s'affiche et le jeu revient au
+  menu principal (`styles 0x1f`, `hold type 1`). La ligne `asks the style of players` reste `1 2 3 4` quel que soit le
+  nombre de joueurs : pas un signal, mais inutile maintenant que Start suffit.
 - **Vidéo et log `175516`** (`prie.7z`, encore `test-f368b1c`) : Start sur le panneau J2 vide (Simple, 2 manettes
   branchées) donne la question « jouer maintenant, ou inviter des amis ? » ; en Double à 3 joueurs, Start sur J3
   ne donnait rien (`wants 3 to 3 ... too few` dans les 15 s) : le cas que la correction ci-dessus règle.
@@ -639,7 +646,9 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
   dernier essai). Supprimés ensuite : `lo3gs.7z` et `logs.7z` (essais du navigateur, analysés ; ils
   contenaient le lien du navigateur, mort depuis). Puis `logsre.7z`, `lo6654gs.7z` et `logs54.7z` (l'ordre des joueurs et les modes
-  sans applet, question réglée le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
+  sans applet, question réglée le 27/12/2026). Puis `Enregistrements.d.ecran.7z`, `Enregistrements.d.ecrane.7z`,
+  `Enregistrements.d.ecranaaa.7z`, `lossssgs.7z`, `logs.7z` et `prie.7z` (les modes, Start en Jeu libre et le Mode
+  dynamique, vérifiés le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 

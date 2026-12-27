@@ -30,11 +30,11 @@ flowchart TD
 | Aventure | 1 | No one joins | Works |
 | Tournoi, Double | 2 | The question opens by itself when the game asks for players | Works |
 | Tours des épreuves, En coop | 2 | The question opens by itself | Works |
-| Jeu libre, Simple | 1 to 2 | RB for more players, then Start: the question | Works |
-| Jeu libre, Double | 2 to 4 | RB for more players, then Start: the question | Works |
-| Jeux spéciaux, Simple | 1 to 2 | RB for more players, then Start: the question | Works |
-| Jeux spéciaux, Double | 2 to 4 | RB for more players, then Start: the question | Works |
-| Mode dynamique | – | – | Disabled: it needs the console's motion controllers (with a PC controller only the d-pad answers there); a notice says so |
+| Jeu libre, Simple | 1 to 2 | RB for more players, then Start: the question | Works (Jeu libre verified) |
+| Jeu libre, Double | 2 to 4 | RB for more players, then Start: the question | Works (Jeu libre verified) |
+| Jeux spéciaux, Simple | 1 to 2 | RB for more players, then Start: the question | Works (Jeu libre verified) |
+| Jeux spéciaux, Double | 2 to 4 | RB for more players, then Start: the question | Works (Jeu libre verified) |
+| Mode dynamique | – | – | Disabled, verified: it needs the console's motion controllers (with a PC controller only the d-pad answers there); a notice says so |
 | Jeu en local | 2 PCs | Phase 2: a LAN between two PCs with the same game and launcher versions | Not built |
 | Match classé, Jeu en ligne, GameShare | – | Phase 3: the LAN over the internet, public games with or without a password | Not built |
 
