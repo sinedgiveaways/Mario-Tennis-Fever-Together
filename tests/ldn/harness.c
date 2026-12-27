@@ -119,8 +119,8 @@ static void case_two_pcs(void) {
     net.ldn.node_count = 1;
     net.ldn.nodes[0].is_connected = 1;
     net.ldn.nodes[0].ipv4_addr = LDN_SUBNET_BASE | 1u;
-    struct sockaddr_in host_ctrl = addr("127.0.0.2", 11452);
-    deliver(PKT_SCAN_RSP, 0, 11452, version_tag(), &net, sizeof net, host_ctrl);
+    struct sockaddr_in host_ctrl = addr("127.0.0.2", 7777);
+    deliver(PKT_SCAN_RSP, 0, 7777, version_tag(), &net, sizeof net, host_ctrl);
     CHECK(g_scan_n == 1, "%d networks listed", g_scan_n);
 
     // its join answer: node 1, the host listed at 127.0.0.1 with its game port
@@ -128,14 +128,14 @@ static void case_two_pcs(void) {
     sp.net = net;
     sp.net.ldn.node_count = 2;
     sp.net.ldn.nodes[1].is_connected = 1;
-    sp.peers[0] = (PeerEndpoint){htonl(INADDR_LOOPBACK), 11452, 1, 0};
+    sp.peers[0] = (PeerEndpoint){htonl(INADDR_LOOPBACK), 7777, 1, 0};
     sp.peers[1] = (PeerEndpoint){inet_addr("127.0.0.1"), g_ctrl_port, 1, 0};
     sp.ports[0][0] = (PortMapping){host_game_port, host_real};
-    g_host_ip = host_ctrl.sin_addr.s_addr, g_host_port = 11452;
+    g_host_ip = host_ctrl.sin_addr.s_addr, g_host_port = 7777;
     deliver(PKT_JOIN_RSP, 1, 0, 0, &sp, sizeof sp, host_ctrl);
     CHECK(ldn_get_state() == LDN_STATE_STATION_CONNECTED && g_my_node == 1, "state %u, node %d", ldn_get_state(),
           g_my_node);
-    CHECK(g_peers[0].real_ip == host_ctrl.sin_addr.s_addr && g_peers[0].ctrl_port == 11452,
+    CHECK(g_peers[0].real_ip == host_ctrl.sin_addr.s_addr && g_peers[0].ctrl_port == 7777,
           "the host is kept at %08x:%u, not where its packets came from", ntohl(g_peers[0].real_ip),
           g_peers[0].ctrl_port);
 
@@ -185,11 +185,11 @@ static void case_other_version(void) {
     g_scan_n = 0;
     LdnNetworkInfo net = {0};
     net.network_id.raw[0] = 0x55;
-    struct sockaddr_in other = addr("127.0.0.3", 11452);
+    struct sockaddr_in other = addr("127.0.0.3", 7777);
     uint16_t tag = (uint16_t)(version_tag() + 1);
-    deliver(PKT_SCAN_RSP, 0, 11452, tag, &net, sizeof net, other);
-    deliver(PKT_SCAN_RSP, 0, 11452, tag, &net, sizeof net, other);
-    deliver(PKT_SCAN_RSP, 0, 11452, 0, &net, sizeof net, other);   // a build before the version tag
+    deliver(PKT_SCAN_RSP, 0, 7777, tag, &net, sizeof net, other);
+    deliver(PKT_SCAN_RSP, 0, 7777, tag, &net, sizeof net, other);
+    deliver(PKT_SCAN_RSP, 0, 7777, 0, &net, sizeof net, other);   // a build before the version tag
     CHECK(g_scan_n == 0, "%d networks of another version listed", g_scan_n);
     CHECK(strstr(logbuf, "ldn: a game of another version at 127.0.0.3, not listed (this one is 0.1.0+test)") != NULL,
           "no log line");

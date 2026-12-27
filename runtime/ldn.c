@@ -43,7 +43,7 @@ static void sock_set_nonblock(SOCKET s, int nb) {
 #include "ui_text.h"
 
 #define LDN_MAGIC 0x314E444Cu /* 'LDN1' */
-#define LDN_DEFAULT_PORT 11452
+#define LDN_DEFAULT_PORT 7777   // the port of the LAN games of Orbitals Together (the maintainer, 27/12/2026)
 #define LDN_SUBNET_BASE 0x0A720000u /* 10.114.0.0 */
 #define LDN_SUBNET_MASK 0xFFFF0000u /* 255.255.0.0 */
 #define LDN_MAX_NODES 8
@@ -350,7 +350,7 @@ static void ldn_ctrl_thread(void *arg) {
     }
 }
 
-// A host must listen on the control port the other PCs scan (MTF_LDN_PORT, 11452). Jeu en local scans first
+// A host must listen on the control port the other PCs scan (MTF_LDN_PORT, 7777). Jeu en local scans first
 // (OpenStation, Scan, CloseStation twice), which opened the socket on a port of the system's choice, then created its
 // network there (« network created on port 65132 », the maintainer's log, 27/12/2026): no scan from another PC
 // could reach it. Hosting moves the socket to the control port; when that port is taken (a second game on the same
