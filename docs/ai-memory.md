@@ -273,6 +273,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - **Corrigé ensuite** : la question avec toutes les manettes, fermée (le menu fermé par F1 ou Moins+Plus), revenait
   aussitôt, le jeu redemandant tout de suite. Fermée, elle vaut maintenant « Jouer » : la demande suivante lance le
   match (`tests/steam`).
+- **Signalé ensuite** (le mainteneur) : « ça a fonctionné sur un mode de jeu, mais sur un autre la manette du joueur 2
+  est détectée automatiquement » : dans un autre mode, la 2e manette locale a joué le joueur 2 malgré l'ami du
+  navigateur. Dans ce lancement, l'applet manettes n'a été appelé qu'une fois (`2 to 2`, avant l'ami) : ce mode choisit
+  ses joueurs sans lui. **Erreur de Kiro** : `logs.7z` (ce lancement) a été supprimé après la première analyse, avant ce
+  signalement ; il faut un nouveau journal. **Diagnostic ajouté** (`ov_hid.c` `note_npad`) : `hid: the game finds the
+  controllers of players ... connected` à chaque changement, puis `hid: player N's controller pressed a button` pour le
+  premier bouton de chaque manette après ce changement. À trancher : le mode lit-il d'autres npads, garde-t-il ses
+  propres joueurs, ou prend-il celui qui appuie le premier ?
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque

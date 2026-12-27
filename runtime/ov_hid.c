@@ -41,8 +41,30 @@ static uint32_t style_of(uint32_t id) {
     return 0;
 }
 
+// What the game sees of its controllers, for the log: the npads it finds connected (each change), and the first button
+// each npad presses after that change. Some modes pick their players without the controller applet (27/12/2026: in one
+// mode the host's second controller was player 2 while a friend's browser was): these lines say what the game had.
+static volatile uint32_t seen_conn = 0xffffffffu, seen_press;
+static void note_npad(uint32_t id, int connected, uint64_t buttons) {
+    if (id >= INPUT_MAX_PLAYERS) return;
+    uint32_t bit = 1u << id, was = __atomic_load_n(&seen_conn, __ATOMIC_RELAXED);
+    uint32_t now = connected ? was | bit : was & ~bit;
+    if (was == 0xffffffffu) now = connected ? bit : 0;
+    if (now != was && __atomic_compare_exchange_n(&seen_conn, &was, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+        __atomic_store_n(&seen_press, 0, __ATOMIC_RELAXED);
+        char list[32];
+        size_t n = 0;
+        for (int i = 0; i < INPUT_MAX_PLAYERS; i++)
+            if (now & 1u << i) n += (size_t)snprintf(list + n, sizeof list - n, " %d", i + 1);
+        rt_log("hid: the game finds the controllers of players%s connected", n ? list : " (none)");
+    }
+    if (connected && (buttons & 0xffffu) && !(__atomic_fetch_or(&seen_press, bit, __ATOMIC_RELAXED) & bit))
+        rt_log("hid: player %u's controller pressed a button (first since the controllers changed)", id + 1);
+}
+
 static void fill(NpadState *s, uint32_t id, uint32_t style) {
     memset(s, 0, sizeof *s);
+    if (!ov_handheld() && id < INPUT_MAX_PLAYERS && !(style_of(id) & style)) note_npad(id, style_of(id) != 0, 0);
     s->sampling = __atomic_add_fetch(&sampling, 1, __ATOMIC_RELAXED);
     if (!(style_of(id) & style)) return;   // no controller of this id and style: attributes 0
     uint64_t b = 0;
@@ -58,6 +80,7 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
     if (s->rx > STICK_THRESH) b |= 1u << 22;
     if (s->ry < -STICK_THRESH) b |= 1u << 23;
     s->buttons = b;
+    if (!ov_handheld()) note_npad(id, 1, b);
     s->attributes = ATTR_CONNECTED | (id == NPAD_HANDHELD ? ATTR_WIRED | ATTR_LEFT_CONN | ATTR_LEFT_WIRED |
                                                                ATTR_RIGHT_CONN | ATTR_RIGHT_WIRED
                                                          : ATTR_LEFT_CONN | ATTR_RIGHT_CONN);
