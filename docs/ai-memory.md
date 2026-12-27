@@ -362,6 +362,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   1 », normal hors du Jeu en local (chaque PC sa partie). Expliqué au mainteneur. **Bug trouvé** : taper un pseudo ou
   un mot de passe avec un E (ou un Q) changeait d'onglet (les touches d'onglet du menu). **Corrigé à vérifier** : Q et
   E ne changent plus d'onglet pendant la saisie (`WantTextInput`), les gâchettes LB/RB si.
+- **Deuxième essai, `test-0eef8e0`** (27/12/2026, mainteneur, ses deux PC ; logs supprimés après analyse) : **Jeu en
+  local par Internet vérifié jusqu'au salon** : le PC 2 trouve le salon par la session (`found=1`), le rejoint (2
+  joueurs sur 4, « joined from 10.77.0.2:7777 »), paquets de jeu dans les deux sens par le programme d'aide ; ~1 min
+  dans le salon, sans erreur. « Les 2 joueurs sont reconnus comme joueur 1 » : cause pas trouvée dans les logs ; les
+  deux PC donnaient au jeu le même nom de compte, « Local » (`ov_system.c` GetNickname, écrit en dur).
+- 27/12/2026 : **chaque PC donne au jeu son pseudo** (le mainteneur : « c'est une bonne idée ») : GetNickname rend
+  `MTF_INET_NAME` (le pseudo de F1 > Multiplayer), 10 caractères au plus comme sur la console, « Local » sans pseudo
+  (`inet_game_nickname`). À vérifier : que le jeu montre bien deux noms, et si « joueur 1 » venait de là.
 
 ## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
 

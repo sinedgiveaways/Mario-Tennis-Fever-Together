@@ -22,6 +22,7 @@
 #include "cfg.h"
 #include "fs.h"
 #include "host.h"
+#include "inet.h"
 #include "ov.h"
 #include "platform/platform.h"
 
@@ -635,10 +636,7 @@ static void ov_nickname(Cpu *c) {
     load_uid();
     int ok = out && same_uid(arg_p(c, 1));
     plat_mutex_unlock(&account_lock);
-    if (ok) {
-        memset(out, 0, 33);
-        memcpy(out, "Local", 5);
-    }
+    if (ok) inet_game_nickname(out);   // the player name of F1 > Multiplayer (inet.c), so each PC's player is its own
     ret_x(c, ok ? 0 : ACCOUNT_R_INVALID);
 }
 

@@ -121,6 +121,25 @@ int inet_clean_name(const char *in, char out[INET_NAME]) {
     out[n] = 0;
     return n > 0;
 }
+// The account's nickname the game shows for this PC's player (nn::account GetNickname, ov_system.c): the player name of
+// F1 > Multiplayer > Internet play (MTF_INET_NAME), at most 10 characters as a console's; "Local" without one. Every
+// PC gave "Local", so two PCs in Jeu en local showed the same player (the maintainer, 27/12/2026: « chaque PC donne au
+// jeu son pseudo »).
+void inet_game_nickname(char out[33]) {
+    char name[INET_NAME];
+    inet_clean_name(cfg_get("MTF_INET_NAME"), name);
+    size_t n = 0;
+    int chars = 0;
+    for (const uint8_t *c = (const uint8_t *)name; c[n] && chars < 10; chars++) {   // whole characters, 32 bytes at most
+        size_t len = c[n] < 0x80 ? 1 : (c[n] & 0xE0) == 0xC0 ? 2 : (c[n] & 0xF0) == 0xE0 ? 3 : 4;
+        if (n + len > 32) break;
+        n += len;
+    }
+    memset(out, 0, 33);
+    if (n) memcpy(out, name, n);
+    else memcpy(out, "Local", 5);
+}
+
 // A name the helper gives in hex ("-": none), cleaned again here
 static void name_from_hex(const char *hex, char out[INET_NAME]) {
     char raw[INET_NAME * 2];

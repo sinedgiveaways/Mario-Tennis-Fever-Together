@@ -104,6 +104,7 @@ int inet_new_identity(void);   // off only: this PC's player key is erased, the 
 // ("" none) and told to a running session, as it is typed; said: a notice with it (Enter). A host's places
 // (MTF_INET_PLACES, 2 to 4 PCs) changed: told to its session.
 int inet_clean_name(const char *text, char out[INET_NAME]);
+void inet_game_nickname(char out[33]);   // the nickname the game shows: the player name, 10 characters, or "Local"
 int inet_set_name(const char *text, int said);
 void inet_places_changed(void);
 
