@@ -379,6 +379,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   signalé par `Initialize`). **Corrigé à vérifier** : l'argument est lu une fois. Pas de test (il faudrait faire
   tourner le SDK du jeu) ; à retenir : **ne jamais relire `arg_x`/`arg_p` après un `rt_call` ou un
   `kern_bind_system_event` sur le même `Cpu`**.
+- **Essai de `test-500cfd9`** (27/12/2026, mainteneur, un PC, `log200s.7z` sur `mkw-analysis`, supprimé après
+  analyse) : **plus de plantage**. Le jeu cherche (`OpenStation`, `Scan`, `CloseStation`, deux fois), puis crée une
+  partie (`OpenAccessPoint`, `SetAdvertiseData`, `CreateNetwork` -> 0, « max 4 nodes, user 'Local' »),
+  `GetIpv4Address`, ouvre un socket UDP, `Bind`, `GetSecurityParameter`, `RecvFrom` : il attend des joueurs.
+  **Bug trouvé** : `Scan(max=0)`. `ldn_ov_scan` (de MTF Recomp) prenait le 5e argument (le canal, 0) pour la taille
+  de la liste, qui est le 3e (24 à `nro+0x80bbcc`) : aucune recherche ne pouvait lister une partie. **Corrigé à
+  vérifier** sur deux PC. Les autres signatures (Connect, CreateNetworkPrivate, SetAdvertiseData) relues : bonnes.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

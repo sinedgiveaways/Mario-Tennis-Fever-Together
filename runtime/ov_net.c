@@ -65,10 +65,14 @@ static void ldn_ov_open_ap(Cpu *c) { uint32_t r = ldn_open_access_point(); rt_lo
 static void ldn_ov_close_ap(Cpu *c) { uint32_t r = ldn_close_access_point(); rt_log("ldn: CloseAccessPoint() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_disconnect(Cpu *c) { uint32_t r = ldn_disconnect(); rt_log("ldn: Disconnect() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_destroy(Cpu *c) { uint32_t r = ldn_destroy_network(); rt_log("ldn: DestroyNetwork() -> %#x", r); ret_x(c, r); }
+// Result Scan(NetworkInfo *out, int *count, int bufferCount, const ScanFilter &, int channel): the list's size is the
+// third argument (24 at nro+0x80bbcc), the fifth the channel (0). MTF Recomp took the channel as the size: every scan
+// listed nothing (« Scan(max=0) », the maintainer's log, 27/12/2026).
 static void ldn_ov_scan(Cpu *c) {
     int32_t *cnt = arg_p(c, 1);
-    uint32_t r = ldn_scan(arg_p(c, 0), cnt, (int32_t)arg_x(c, 4), arg_p(c, 3));
-    rt_log("ldn: Scan(max=%d) -> %#x (found=%d)", (int)arg_x(c, 4), r, cnt ? *cnt : -1);
+    int32_t max = (int32_t)arg_x(c, 2), channel = (int32_t)arg_x(c, 4);
+    uint32_t r = ldn_scan(arg_p(c, 0), cnt, max, arg_p(c, 3));
+    rt_log("ldn: Scan(max=%d, channel %d) -> %#x (found=%d)", max, channel, r, cnt ? *cnt : -1);
     ret_x(c, r);
 }
 static void ldn_ov_create(Cpu *c) {
