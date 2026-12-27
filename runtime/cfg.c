@@ -74,7 +74,7 @@ static const struct { const char *key, *def; } defaults[] = {
     {"PAD_LAYOUT", "auto"},
     {"STICK_DEADZONE", "8"},
     {"MULTIPLAYER_INPUT", "0"},     // input.c, ov_hid.c: 1 enables per-player input routing (P1..P4)
-    {"P1_INPUT", "auto"},           // input.c: auto | none | keyboard | pad:0..pad:3
+    {"P1_INPUT", "auto"},           // input.c: auto | none | pad:0..pad:3 (no keyboard)
     {"P2_INPUT", "none"},
     {"P3_INPUT", "none"},
     {"P4_INPUT", "none"},
@@ -168,7 +168,7 @@ static CfgMeta metas[] = {
     {"OPERATION_MODE", NULL, "docked|handheld", RESTART}, {"ASSUME_FOCUS", NULL, "0|1", LIVE},
     // Sound, Controls, Menu
     {"VOLUME", NULL, "0..100", LIVE}, {"AUDIO_CHANNELS", NULL, "auto|stereo|5.1", RESTART},
-    {"PAD_LAYOUT", NULL, "auto|positional", LIVE}, {"BUTTON_ICONS", "auto", "auto|nintendo|xbox|playstation|keyboard", LIVE},
+    {"PAD_LAYOUT", NULL, "auto|positional", LIVE}, {"BUTTON_ICONS", "auto", "auto|nintendo|xbox|playstation", LIVE},
     {"MULTIPLAYER_INPUT", NULL, "0|1", LIVE},
     {"STREAM_QUALITY", "balanced", "performance|balanced|quality", LIVE},
     {"STREAM_CODEC", "auto", "auto|av1|h264|vp8", LIVE},

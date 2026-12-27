@@ -1,6 +1,7 @@
-// Host input: one SDL3 gamepad (buttons, sticks, gyro and accelerometer, rumble) and the keyboard, merged into the
-// controller ov_hid.c reports as player 1; gamepads 2-4 are players 2-4, Steam Remote Play Together guests' among them
-// (steam_rpt.c).
+// Host input: SDL3 gamepads (buttons, sticks, gyro and accelerometer, rumble): gamepad 1 is the controller ov_hid.c
+// reports as player 1, gamepads 2-4 are players 2-4, Steam Remote Play Together guests' among them (steam_rpt.c). The
+// keyboard plays no one (the maintainer, 27/12/2026: the game showed keyboard keys in its menus): only F1 and Esc, the
+// in-game menu's, and the menu's own navigation (input_pad_read) read it.
 //
 // The SDL sensor setup, the SDL-to-Switch motion axes and the 4 ms sensor feed are adapted; the button layout rule and
 // the default keys are this port's.
@@ -9,8 +10,8 @@
 // any other pad maps Xbox-style, so the button labelled A (or the south button of a PlayStation pad) is Switch A.
 // MTF_PAD_LAYOUT=positional maps every pad by Nintendo position instead.
 //
-// Keyboard (while this process's window is in front): WASD left stick, arrow keys right stick, IJKL... see keymap
-// below; Space shakes the controller (the swing the six-axis sensor reports).
+// Keyboard (while this process's window is in front), for the in-game menu only: WASD and the arrow keys move in it,
+// K and J are A and B (keymap below).
 // Contains adapted code under the MIT licence: authors and licence texts in THIRD_PARTY_NOTICES.md.
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -165,15 +166,11 @@ static void keyboard_read(uint64_t *buttons, int32_t axes[4]) {
     keyboard_read_for(input_map_for_player(0), buttons, axes);
 }
 
-int input_shake_held(void) {
-    uint8_t down[KEY_COUNT];
-    read_key_down(down);
-    return input_map_shake(down);
-}
+int input_shake_held(void) { return 0; }   // the shake key was the keyboard's: no keyboard in the game
 
 // ---- gamepad (under lock)
 static int pad_dev_type = INPUT_DEV_XBOX;
-static int last_dev = INPUT_DEV_KEYBOARD;
+static int last_dev = INPUT_DEV_XBOX;   // a gamepad kind only: the game's button prompts never show keys
 int input_last_device(void) { return __atomic_load_n(&last_dev, __ATOMIC_RELAXED); }
 
 static int pad_type_of(SDL_Gamepad *gp) {
@@ -365,7 +362,7 @@ static int sensors_ready(void) {
                  SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_GYRO, true) &&
                  SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_ACCEL, true);
     rt_log(sensors_on ? "input: motion sensors on" : "input: the gamepad has no gyro and accelerometer: motion reads a "
-                                                      "controller at rest (Space shakes it)");
+                                                      "controller at rest");
     return sensors_on;
 }
 
@@ -416,8 +413,7 @@ static void start(void) {
     if (!sdl_ok) rt_log("input: SDL gamepad init failed (%s): keyboard only", SDL_GetError());
     else open_pad();
     if (sdl_ok && !plat_thread_spawn(input_main, NULL, "input", 0)) rt_fatal("input: cannot start the input thread");
-    rt_log("input: keyboard WASD / arrows sticks, K A, J B, I X, U Y, Q L, E R, Z ZL, C ZR, Enter +, Backspace -, "
-           "Space shake%s", pad ? "; gamepad open" : "; no gamepad yet");
+    rt_log("input: gamepads only, the keyboard plays no one%s", pad ? "; gamepad open" : "; no gamepad yet");
 }
 
 // MTF_INPUT_SCRIPT=<seconds>:<button>[+<button>...][/<hold ms>],... presses buttons at those times after start (for
@@ -618,7 +614,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     memcpy(a, pad_axes, sizeof a);
     int dt = pad_dev_type;
     plat_mutex_unlock(&lock);
-    static uint64_t prev_b, prev_kb;
+    static uint64_t prev_b;
     static int32_t prev_a[4];
     uint64_t new_pad = b & ~prev_b;
     prev_b = b;
@@ -632,24 +628,14 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
             prev_a[i] = a[i];
         }
     }
-    uint64_t kb = 0;
-    int32_t ka[4] = {0};
-    keyboard_read(&kb, ka);
-    uint64_t new_kb = kb & ~prev_kb;
-    prev_kb = kb;
-    int kb_moved = new_kb != 0;
-    for (int i = 0; i < 4; i++) kb_moved |= ka[i] > STICK_ACTIVE || ka[i] < -STICK_ACTIVE;
     int old_dev = __atomic_load_n(&last_dev, __ATOMIC_RELAXED);
-    int new_dev = kb_moved ? INPUT_DEV_KEYBOARD : (pad_moved ? dt : old_dev);
+    int new_dev = pad_moved ? dt : old_dev;
     if (new_dev != old_dev) {
         __atomic_store_n(&last_dev, new_dev, __ATOMIC_RELAXED);
-        rt_log("input: device %d -> %d (kb=%d pad=%d)", old_dev, new_dev, kb_moved, pad_moved);
+        rt_log("input: device %d -> %d", old_dev, new_dev);
     }
     extern void ov_font_tick(void);
     ov_font_tick();
-    b |= kb;
-    for (int i = 0; i < 4; i++)
-        if (ka[i]) a[i] = ka[i];
     // the menu's combination, held by the player (not the script): an edge toggles the menu
     static int combo_was, held_off, was_open;
     int combo = (b & (BIT(B_PLUS) | BIT(B_MINUS))) == (BIT(B_PLUS) | BIT(B_MINUS));
@@ -787,7 +773,6 @@ int input_player_connected(int player) {
     if (!src || !*src) return player == 0;
     if (!strcmp(src, "none")) return 0;
     if (!strcmp(src, "auto")) return player == 0 || auto_pad_connected(player);
-    if (!strcmp(src, "keyboard")) return 1;
     if (!strncmp(src, "pad:", 4)) {
         int idx = atoi(src + 4);
         if (idx < 0 || idx >= INPUT_MAX_PADS) return 0;
@@ -849,8 +834,6 @@ void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, 
             memcpy(a, pad_axes_arr[player], sizeof a);
         }
         plat_mutex_unlock(&lock);
-    } else if (!strcmp(src, "keyboard")) {
-        keyboard_read_for(pmap, &b, a);
     } else if (!strncmp(src, "pad:", 4)) {
         int idx = atoi(src + 4);
         if (idx >= 0 && idx < INPUT_MAX_PADS) {
@@ -917,12 +900,11 @@ int input_rumble(float low, float high, uint32_t ms) {
     return ok;
 }
 
-// ---- the game window's mouse: this port reads no mouse, so the window keeps the cursor
+// ---- the game window's mouse and keys: this port reads no mouse, so the window keeps the cursor; a key or a click no
+// longer turns the game's button prompts into keys (F1 or Esc to open the menu did, 27/12/2026)
 #ifdef _WIN32
 int input_window_msg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res) {
-    (void)h, (void)w, (void)l, (void)res;
-    if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN || m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN)
-        __atomic_store_n(&last_dev, INPUT_DEV_KEYBOARD, __ATOMIC_RELAXED);
+    (void)h, (void)m, (void)w, (void)l, (void)res;
     return 0;
 }
 #endif

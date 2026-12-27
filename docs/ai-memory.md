@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **le clavier ne joue plus du tout** (choix 1 du mainteneur, après « les touches du clavier
+  apparaissent dans les menus du jeu ») : seules les manettes jouent, les icônes du jeu ne montrent jamais de touches
+  (une touche ou un clic dans la fenêtre, F1 et Échap compris, les faisaient passer au clavier). F1 et Échap ouvrent
+  toujours le menu, que le clavier parcourt encore. Plus de touche de secousse (Espace) ni de joueur « Clavier ».
 - 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
   pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
   de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
@@ -206,6 +210,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
+
+## Essai de `test-1548b10` (27/12/2026, mainteneur, `logs8.7z`)
+
+- Partie à 3 (hôte + un invité Steam avec deux manettes) d'environ 6 minutes : **pas de plantage**, mais pas non plus de
+  ligne `storage ... not all mapped` : le cas ne s'est pas présenté, rien n'est encore prouvé.
+- **Signalé** : des touches du clavier dans les menus du jeu. Cause : les icônes suivent le dernier appareil, et
+  `input_window_msg` passait au clavier à chaque touche ou clic dans la fenêtre (le menu F1 ouvert à la ligne 626 du
+  journal, `font: icon device 2 -> 0` juste après). Les touches de l'invité étaient bien jetées. Corrigé par la
+  décision « le clavier ne joue plus du tout » (branche `feat/controllers-only`).
 
 ## Plantage dans `tex_bl_copy` (27/12/2026, Kiro, branche `fix/texture-copy-crash`)
 
