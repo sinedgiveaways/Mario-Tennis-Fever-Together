@@ -249,8 +249,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page de MKW.
 - **À vérifier** : un match avec un ami dans un navigateur ; le journal (`stream: a browser joined as player 2`, puis
   `stream: player 2: ...` toutes les 10 s).
-- Build de test **`test-b3dd5ca`** (« top », run 52112779862, SHA-256 du zip
-  `57a211b5aad1d4de4c78d36a17a4b2b9b40ba30a8c6cb36f2453d5aca0f70b4b`) : le navigateur, la question (aussi avec toutes
+- Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
+  `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
 
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
