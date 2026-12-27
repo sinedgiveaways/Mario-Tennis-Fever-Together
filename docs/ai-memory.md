@@ -33,7 +33,8 @@ toute seule, lui donner cette consigne :
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
 - 27/12/2026 : **le lanceur ajoute la règle du pare-feu** (option 2 : « Laisser le lanceur ajouter la règle du
-  pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. Confirmé : un match
+  pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. **Vérifié par le mainteneur
+  avec `test-e0a4aa9`** (« ok c'est bon »). Confirmé : un match
   joué entre deux PC, le pare-feu du PC 2 changé entre les deux tentatives.
 - 27/12/2026 : **la PR #17 (« Vibe », `vibe/lan-loopback-451aea`) attend** : l'autre IA du mainteneur va y ajouter des
   choses ; ne pas la fermer ni en reprendre les parties avant.
