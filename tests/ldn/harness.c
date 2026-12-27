@@ -5,6 +5,7 @@
 // Usage: harness; prints "ok <case>" or "FAIL <case>: ..." per case and exits 0 or 1.
 #define _GNU_SOURCE
 #include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -243,7 +244,52 @@ static void case_host_after_scan(void) {
     failed |= was;
 }
 
+// The host of Jeu en local polls its game socket with RecvFrom(..., MSG_DONTWAIT): with nothing received it must come
+// back at once with EAGAIN (35), not wait (27/12/2026: the game stayed on « Veuillez patienter... »). An alarm turns a
+// receive that waits into a failure.
+static void recv_waited(int sig) {
+    (void)sig;
+    static const char msg[] = "FAIL recv_dontwait: RecvFrom with MSG_DONTWAIT waited\n";
+    if (write(1, msg, sizeof msg - 1) < 0) {}
+    _exit(1);
+}
+static void case_recv_dontwait(void) {
+    g_case = "recv_dontwait";
+    int was = failed;
+    failed = 0;
+    CHECK(ldn_initialize() == LDN_RES_OK, "not initialized");
+    int fd = ldn_sock_socket(2, 2, 17);
+    uint8_t any[16];
+    hz_addr(any, 0, 0);
+    CHECK(fd >= 0 && ldn_sock_bind(fd, any, 16) == 0, "socket %d not bound", fd);
+    char buf[64];
+    uint8_t from[16];
+    uint32_t fl = sizeof from;
+    signal(SIGALRM, recv_waited);
+    alarm(5);
+    int64_t got = ldn_sock_recvfrom(fd, buf, sizeof buf, 0x80, from, &fl);
+    alarm(0);
+    CHECK(got == -1 && ldn_sock_last_errno() == 35, "RecvFrom -> %lld, errno %d", (long long)got, ldn_sock_last_errno());
+    // a packet that is there is still received
+    struct sockaddr_in me;
+    socklen_t ml = sizeof me;
+    getsockname(get_sock(fd)->s, (struct sockaddr *)&me, &ml);
+    me.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    SOCKET tx = socket(AF_INET, SOCK_DGRAM, 0);
+    sendto(tx, "hi", 2, 0, (struct sockaddr *)&me, sizeof me);
+    plat_wait_ns(50000000);
+    fl = sizeof from;
+    got = ldn_sock_recvfrom(fd, buf, sizeof buf, 0x80, from, &fl);
+    CHECK(got == 2, "the packet there was not received: %lld", (long long)got);
+    closesocket(tx);
+    ldn_sock_close(fd);
+    ldn_finalize();
+    if (!failed) printf("ok %s\n", g_case);
+    failed |= was;
+}
+
 int main(void) {
+    case_recv_dontwait();
     case_info_before_network();
     case_host_after_scan();
     case_two_pcs();

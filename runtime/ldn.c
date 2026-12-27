@@ -835,10 +835,23 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
     return sent;
 }
 
+// Horizon's MSG_DONTWAIT (BSD's 0x80): a receive that finds nothing returns EAGAIN at once. The host of Jeu en local
+// polls its game socket this way each frame (RecvFrom with 0x80 at nro+0x7e21fc); the flag was ignored, the receive
+// waited for a packet that no one sends while nobody has joined, and the game stayed on « Veuillez patienter... »
+// (the maintainer's video, 27/12/2026).
+#define HZ_MSG_DONTWAIT 0x80
+static int sock_readable_now(SOCKET s) {
+    WSAPOLLFD pfd = {.fd = s, .events = POLLIN, .revents = 0};
+    return WSAPoll(&pfd, 1, 0) > 0 && (pfd.revents & (POLLIN | POLLERR | POLLHUP));
+}
+
 int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr, uint32_t *addrlen) {
-    (void)flags;
     LdnSock *sk = get_sock(fd);
     if (!sk) { g_last_errno = 9; return -1; }
+    if ((flags & HZ_MSG_DONTWAIT) && !sock_readable_now(sk->s)) {
+        g_last_errno = 35;   // EAGAIN on Horizon
+        return -1;
+    }
     struct sockaddr_in sa = {0};
     socklen_t slen = sizeof sa;
     int got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);

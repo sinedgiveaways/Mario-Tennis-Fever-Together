@@ -397,6 +397,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   11452 et ne l'auraient jamais trouvée. **Corrigé à vérifier** : héberger déplace le socket sur le port de contrôle
   (`ctrl_move_to_host_port`), ou le laisse et le dit si ce port est pris (deux jeux sur un PC). `tests/ldn`
   (`host_after_scan`) échoue sans.
+- **Essai de `test-44314e9`** (27/12/2026, mainteneur, un PC (RTX 4080), deux journaux et une vidéo,
+  `logzzzzzs.7z` sur `mkw-analysis`, supprimé après analyse) : « control UDP socket moved to port 7777 to host »,
+  « network created on port 7777 » : **vérifié**. Vidéo : Jeu en local > 2 joueurs > Créer un salon, puis « Veuillez
+  patienter... » sans fin. Le journal finit sur `RecvFrom` du socket de jeu de l'hôte. **Cause trouvée** : le jeu
+  l'appelle avec `MSG_DONTWAIT` (0x80, `nro+0x7e21fc`) à chaque image ; `ldn_sock_recvfrom` ignorait les drapeaux et
+  attendait un paquet que personne n'envoie. **Corrigé à vérifier** : sans paquet, retour immédiat avec EAGAIN (35).
+  `tests/ldn` (`recv_dontwait`) échoue sans.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
