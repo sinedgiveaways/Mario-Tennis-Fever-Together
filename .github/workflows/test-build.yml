@@ -63,6 +63,8 @@ jobs:
 
       - name: Steam's steam_api64.dll for Remote Play Together (pinned SHA-256, docs/remote-play.md)
         run: python tools/steamlib.py
+      - name: Node.js and its packages for internet play's helper (pinned SHA-256, tools/nodelib.py)
+        run: python tools/nodelib.py
 
       - name: Runtime and zip
         shell: pwsh

@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
+  (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
+  renvoyer** : une **liste de parties** (Nostr) où l'hôte crée sa partie **avec un mot de passe ou sans** (« partie
+  sans mot de passe possible »), avec le **pseudo** de MKW (16 caractères).
 - 27/12/2026 : **le lanceur ajoute la règle du pare-feu** (option 2 : « Laisser le lanceur ajouter la règle du
   pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. **Vérifié par le mainteneur
   avec `test-e0a4aa9`** (« ok c'est bon »). Confirmé : un match
@@ -334,6 +338,24 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
+
+- **Copié de MKW Together** (@ 6d11f17b, MIT, le code du mainteneur) : `internet/lan_peer.cjs`, `lan_route.cjs` (4 PC :
+  l'hôte 10.77.0.1, les amis 10.77.0.2 à .4 ; l'app Nostr `mtf-lan`, à part de MKW et d'Orbitals), `runtime/inet.c`,
+  `inet.h`, `inet_win.c` (depuis `ov_inet*` : sans mods, sans interrupteur LAN, le dossier du programme), Node.js et ses
+  paquets épinglés (`tools/nodelib.py`, les mêmes sha256 que `tools/build/dist.py` de MKW), le test du public
+  (`tests/internet/`).
+- **Branché sur `ldn.c`** : pendant une session, les sockets du Jeu en local (contrôle et jeu) sont des sockets locaux
+  qui parlent au programme d'aide (trames `MKI1` de `inet.h`) ; l'adresse « réelle » d'un PC est son adresse de session,
+  un port son port virtuel (chaque socket enregistre le sien), une recherche part vers 10.77.0.255 et attend 600 ms au
+  lieu de 200. Le reste de `ldn.c` ne change pas. `tests/ldn` (`internet`) : un faux programme d'aide sur la machine.
+- **Le menu** (F1 > Multiplayer > Jeu par Internet, `inet_section` de `ui/menu.cpp`) : pseudo, mot de passe (vide :
+  aucun), **Créer une partie** (`inet_host_public` : la partie va dans la liste dès que le programme d'aide est prêt,
+  avec son mot de passe), **Trouver une partie** (la liste, Rejoindre, le mot de passe d'une partie qui en demande un),
+  les joueurs connectés avec Exclure, Arrêter. Les codes restent dans le programme d'aide, sans bouton.
+- **Vérifié ici** : `tests/internet` (liste, mot de passe jamais affiché, exclure, bloquer, partie pleine à 4 places),
+  `tests/ldn` (dont `internet`), le runtime compile (108 sources). **Pas encore essayé dans le jeu.**
 
 ## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
 

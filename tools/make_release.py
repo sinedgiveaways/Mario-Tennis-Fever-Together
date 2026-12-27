@@ -115,6 +115,9 @@ ROOT_FILES = [
 CXX_RUNTIME = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
 # Steam Remote Play Together: Valve's library, fetched by tools/steamlib.py (pinned SHA-256), not built here
 STEAM_DLL = ROOT / "build" / "steam" / "steam_api64.dll"
+# Internet play's helper: its scripts (internet/), and Node.js with its npm packages fetched by tools/nodelib.py
+INTERNET_SCRIPTS = ("lan_peer.cjs", "lan_route.cjs", "lan_lobby.cjs", "README.md")
+INTERNET_NODE = ROOT / "build" / "internet"
 
 
 def python_pth(text: str) -> str:
@@ -132,6 +135,8 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
 
         Mtf-together.exe, its DLLs    the program: the start screen (runtime/ui/launcher), then the game
         steam_api64.dll               Steam's library for Remote Play Together, when tools/steamlib.py fetched it
+        internet/                     internet play's helper (runtime/inet_win.c): its scripts, and runtime/node.exe
+                                      and node_modules/ when tools/nodelib.py fetched them
         LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
         setup/python, llvm, bin, deps  the tools the start screen's setup runs (bin: ninja and the shader translator)
         setup/src/                     installer/, profiles/, recomp/, runtime/, tools/, CMakeLists.txt, VERSION:
@@ -159,6 +164,11 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
                 zf.write(p, top / name)
         if STEAM_DLL.is_file():   # loaded at run time beside the program (runtime/steam_rpt.c)
             zf.write(STEAM_DLL, top / STEAM_DLL.name)
+        for name in INTERNET_SCRIPTS:   # started by the game for internet play (runtime/inet_win.c)
+            zf.write(ROOT / "internet" / name, top / "internet" / name)
+        for p in sorted(INTERNET_NODE.rglob("*")) if INTERNET_NODE.is_dir() else ():
+            if p.is_file():
+                zf.write(p, top / "internet" / p.relative_to(INTERNET_NODE))
         for p in sorted(bundle_dir.rglob("*")):   # setup/python, llvm, bin, deps
             if not p.is_file():
                 continue

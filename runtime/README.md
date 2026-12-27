@@ -50,6 +50,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ipc.h` | In-process Horizon IPC: HIPC messages with CMIF or TIPC payloads, answered in place in the caller's message buffer |
 | `kernel.c` | Threads, synchronization, virtual cores and fibers of the Horizon kernel |
 | `kernel.h` | Kernel internals shared by kernel.c, svc.c and the kernel probe (kernel_probe.c) |
+| `inet.c`, `inet.h` | Internet play's session: the helper's lines (`internet/lan_peer.cjs`), the public list, the players, names and passwords, the notices; Jeu en local's sockets ask it for the helper's loopback port. From MKW Together's `ov_inet.c` |
+| `inet_win.c` | The helper's process on Windows: `internet\\runtime\\node.exe internet\\lan_peer.cjs`, in a job that ends it with the game, its errors in `logs/inet.log`; this player's key in `inet/identity.key` (DPAPI). From MKW Together's `ov_inet_win.c` |
 | `ldn.c` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 / POSIX sockets |
 | `ldn.h` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 |
 | `loader.c` | NSO loading at the fixed layout bases, dynamic linking with host overrides, the nnMain identity check, sealing, and --probe-loader |

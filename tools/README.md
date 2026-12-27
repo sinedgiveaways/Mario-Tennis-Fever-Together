@@ -18,6 +18,7 @@ Tools for the installer, the release and diagnostics.
 | `nup_extract.py` | Extract matching base/update NUP packages to ignored build content |
 | `nup_types.py` | Data types shared by the local NUP audit and extraction commands |
 | `requirements.txt` | Python packages the tools need (numpy, zstandard...) |
+| `nodelib.py` | Node.js and the npm packages of internet play's helper, pinned by SHA-256, into `build/internet` for the zip |
 | `steamlib.py` | Fetches Valve's `steam_api64.dll` (Steamworks SDK 1.65, pinned SHA-256) into `build/steam/`, which `make_release.py` puts next to the program, for Steam Remote Play Together |
 | `shaders/` | Extraction of the game's shaders and their translation to SPIR-V, run by the installer. |
 | `vendor/` | Vendored tools, unmodified: `nup/` (the .nup reader, MIT) and `macnativegames/` (the system fonts, MIT) |

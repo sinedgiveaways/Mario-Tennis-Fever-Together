@@ -60,5 +60,9 @@ thread and the depth twins of `vk_exec_draw.c`.
 | CMake, Ninja | https://cmake.org, https://ninja-build.org | BSD-3-Clause, Apache-2.0 | build the game on the player's PC |
 | .NET runtime | https://dotnet.microsoft.com | MIT | runs the shader translator |
 | Steamworks SDK 1.65 redistributable (`steam_api64.dll`, unmodified) | Valve, from the Steamworks.NET 2025.165.0 standalone archive (byte-identical), fetched by `tools/steamlib.py` (pinned SHA-256) | Valve's Steamworks SDK licence | Steam Remote Play Together; `runtime/steam_rpt.c` loads it at run time, nothing links it (as in Orbitals Together, GPL-3.0) |
+| Node.js `v24.24.0` (`internet/runtime/node.exe`, unmodified) | https://nodejs.org, fetched by `tools/nodelib.py` (pinned SHA-256) | MIT (its `LICENSE` beside it) | runs internet play's helper (`internet/lan_peer.cjs`) |
+| node-datachannel `0.33.7` and `@node-datachannel/win32-x64-msvc` `0.33.7` (`internet/node_modules/`) | https://github.com/murat-dogan/node-datachannel (libdatachannel) | MPL-2.0 | WebRTC data channels of internet play |
+| detect-libc `2.1.2` (`internet/node_modules/`) | https://github.com/lovell/detect-libc | Apache-2.0 | loaded by node-datachannel |
+| @noble/curves `1.9.7`, @noble/hashes `1.8.0` (`internet/node_modules/`) | https://github.com/paulmillr/noble-curves, noble-hashes | MIT | the public list's signatures (`internet/lan_lobby.cjs`) |
 | libdatachannel (`v0.22.5`) | https://github.com/paullouisageneau/libdatachannel | MPL-2.0 | in the setup's `deps/` from MTF Recomp's zip; not used since the browser stream of MKW Together replaced MTF Recomp's WebRTC one (27/12/2026) |
 | Mbed TLS (`v3.6.2`) | https://github.com/Mbed-TLS/mbedtls | Apache-2.0 | DTLS/TLS crypto backend for `libdatachannel` |

@@ -35,6 +35,7 @@ extern "C" {
 #include "cfg.h"
 int gfx_window_refresh_hz(void);
 int vk_dlaa_supported(void);
+#include "inet.h"
 #include "input.h"
 #include "log_redact.h"
 #include "platform/platform.h"
@@ -851,6 +852,110 @@ static void tab_controls(float scale) {
     binds_after_page();
 }
 
+// ---- Internet play (inet.h): Jeu en local between friends' PCs over the internet. The host creates a game that goes in
+// the public list (Nostr), with a password or none; a friend finds it with Find a game and joins it, with its password
+// when it asks one (the maintainer, 27/12/2026: no codes to send each other). The passwords are this session's only:
+// typed here, kept nowhere.
+static char g_inet_host_pass[INET_PASSWORD * 4 + 1], g_inet_join_pass[INET_PASSWORD * 4 + 1];
+static void inet_section(float scale) {
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_INET_TITLE));
+    ImGui::TextWrapped("%s", menu_text(UI_MENU_INET_INTRO));
+    ImGui::Spacing();
+    int st = inet_state();
+    bool idle = st == INET_OFF || st == INET_FAILED, hosting = st == INET_HOST, browsing = inet_browsing() != 0;
+    char status[300];
+    if (hosting) snprintf(status, sizeof status, menu_text(UI_MENU_INET_HOSTING), inet_peers());
+    else if (st == INET_GUEST || st == INET_JOINING) {
+        uint32_t a = inet_address();
+        char addr[16];
+        snprintf(addr, sizeof addr, "%u.%u.%u.%u", a & 255, a >> 8 & 255, a >> 16 & 255, a >> 24);
+        int n = snprintf(status, sizeof status, menu_text(st == INET_GUEST ? UI_MENU_INET_JOINED : UI_MENU_INET_WAITING), addr);
+        int ms = inet_host_ping();
+        if (ms >= 0 && n > 0 && (size_t)n < sizeof status) snprintf(status + n, sizeof status - (size_t)n, " \xc2\xb7 %d ms", ms);
+    } else if (st == INET_FAILED) snprintf(status, sizeof status, menu_text(UI_MENU_INET_FAILED), inet_reason());
+    else snprintf(status, sizeof status, "%s", menu_text(st == INET_STARTING ? (browsing ? UI_MENU_INET_SEARCHING
+                                                                                         : UI_MENU_INET_STARTING)
+                                                                          : UI_MENU_INET_OFF));
+    ImGui::TextWrapped("%s", status);
+    if (!hosting && st != INET_STARTING) memset(g_inet_host_pass, 0, sizeof g_inet_host_pass);
+    if (!browsing && st != INET_JOINING) memset(g_inet_join_pass, 0, sizeof g_inet_join_pass);
+
+    // this player's name, shown in the list and to the host (MTF_INET_NAME), saved as it is typed
+    static char name[INET_NAME * 2];
+    static bool name_read;
+    if (!name_read) inet_clean_name(cfg_get("MTF_INET_NAME"), name), name_read = true;
+    char before[sizeof name];
+    memcpy(before, name, sizeof name);
+    ImGui::SetNextItemWidth(260 * scale);
+    bool enter = ImGui::InputTextWithHint("##inet_name", menu_text(UI_MENU_INET_NAME_NONE), name, sizeof name,
+                                          ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine(0, 10 * scale);
+    ImGui::TextUnformatted(menu_text(UI_MENU_INET_NAME));
+    if (enter || strcmp(before, name)) {
+        inet_set_name(name, enter);
+        cfg_save();
+    }
+
+    if (idle) {   // create a game (its password, or none), or look for one
+        ImGui::SetNextItemWidth(260 * scale);
+        ImGui::InputTextWithHint("##inet_host_pass", menu_text(UI_MENU_INET_PASSWORD_HINT), g_inet_host_pass,
+                                 sizeof g_inet_host_pass, ImGuiInputTextFlags_Password);
+        ImGui::SameLine(0, 10 * scale);
+        if (ImGui::Button(menu_text(UI_MENU_INET_HOST))) inet_host_public(g_inet_host_pass);
+        if (ImGui::Button(menu_text(UI_MENU_INET_BROWSE))) inet_browse();
+    }
+    if (hosting) {   // the friends connected, each with its round trip and Kick
+        int n = inet_friend_count();
+        if (n) ImGui::TextDisabled("%s", menu_text(UI_MENU_INET_PLAYERS));
+        for (int i = 0; i < n; i++) {
+            char addr[16], tag[5], fname[INET_NAME], label[200], id[32];
+            int ping = -1;
+            if (!inet_friend(i, addr, tag, fname, &ping)) continue;
+            if (ping >= 0) snprintf(label, sizeof label, "%s \xc2\xb7 %d ms", fname[0] ? fname : addr, ping);
+            else snprintf(label, sizeof label, "%s", fname[0] ? fname : addr);
+            ImGui::BulletText("%s", label);
+            ImGui::SameLine(0, 10 * scale);
+            snprintf(id, sizeof id, "%s##inet_kick%d", menu_text(UI_MENU_INET_KICK), i);
+            if (ImGui::SmallButton(id)) inet_kick(addr, 0);
+        }
+    }
+    if (browsing && st == INET_STARTING) {   // the games of this version, each with its Join
+        int n = inet_public_count(), any_locked = 0;
+        for (int i = 0; i < n && !any_locked; i++) {
+            char gid[17], gname[INET_NAME];
+            int gp = 0, gpl = 0;
+            inet_public_game(i, gid, &gp, &gpl, gname, &any_locked);
+        }
+        if (any_locked) {   // a game asks a password: typed here, then its Join
+            ImGui::SetNextItemWidth(260 * scale);
+            ImGui::InputTextWithHint("##inet_join_pass", menu_text(UI_MENU_INET_JOIN_PASSWORD), g_inet_join_pass,
+                                     sizeof g_inet_join_pass, ImGuiInputTextFlags_Password);
+        }
+        for (int i = 0; i < n; i++) {
+            char gid[17], gname[INET_NAME], label[200], shown[240], id[48];
+            int pcs = 0, places = INET_FRIENDS + 1, locked = 0;
+            if (!inet_public_game(i, gid, &pcs, &places, gname, &locked)) continue;
+            gid[4] = 0;   // the first four of its key: enough to tell games apart
+            if (gname[0]) snprintf(label, sizeof label, menu_text(UI_MENU_INET_PUBLIC_GAME_NAMED), gname, pcs, places);
+            else snprintf(label, sizeof label, menu_text(UI_MENU_INET_PUBLIC_GAME), gid, pcs, places);
+            if (locked) snprintf(shown, sizeof shown, menu_text(UI_MENU_INET_LOCKED), label);
+            else snprintf(shown, sizeof shown, "%s", label);
+            ImGui::BulletText("%s", shown);
+            ImGui::SameLine(0, 10 * scale);
+            snprintf(id, sizeof id, "%s##inet_pick%d", menu_text(UI_MENU_INET_PICK), i);
+            bool wait = inet_asking() != 0;   // one request at a time: its answer first
+            if (wait) ImGui::BeginDisabled();
+            if (ImGui::SmallButton(id)) inet_pick(i, locked ? g_inet_join_pass : NULL);
+            if (wait) ImGui::EndDisabled();
+        }
+        if (inet_asking()) ImGui::TextDisabled("%s", menu_text(UI_MENU_INET_ASKING));
+    }
+    if (!idle && ImGui::Button(menu_text(UI_MENU_INET_STOP))) inet_stop();
+}
+
 static void tab_multiplayer(float scale) {
     ImGui::BeginChild("##mp_stream", ImVec2(0, -opt_bottom()), false);
 
@@ -1001,6 +1106,7 @@ static void tab_multiplayer(float scale) {
     if (rpt != STEAM_RPT_READY) ImGui::EndDisabled();
     if (link_wait) ImGui::TextDisabled("%s", menu_text(UI_MENU_RPT_LINK_WAIT));
     else if (plat_now_ns() < link_msg_until) ImGui::TextWrapped("%s", menu_text(link_msg));
+    inet_section(scale);
     ImGui::EndChild();
 }
 

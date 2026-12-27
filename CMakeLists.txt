@@ -87,6 +87,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ipc.c
     runtime/kernel.c
     runtime/ldn.c
+    runtime/inet.c
     runtime/loader.c
     runtime/log_redact.c
     runtime/main.c
@@ -168,6 +169,7 @@ set(MTF_RUNTIME_SOURCES
 )
 if(WIN32)
     list(APPEND MTF_RUNTIME_SOURCES
+        runtime/inet_win.c
         runtime/gfx_window_win.c
         runtime/platform/win32.c
         runtime/ui/menu_win.cpp
