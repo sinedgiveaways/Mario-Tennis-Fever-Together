@@ -41,6 +41,7 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   apparaissent dans les menus du jeu ») : seules les manettes jouent, les icônes du jeu ne montrent jamais de touches
   (une touche ou un clic dans la fenêtre, F1 et Échap compris, les faisaient passer au clavier). F1 et Échap ouvrent
   toujours le menu, que le clavier parcourt encore. Plus de touche de secousse (Espace) ni de joueur « Clavier ».
+  Le clavier d'un ami dans un navigateur ne joue pas non plus (le mainteneur, 27/12/2026).
 - 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
   pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
   de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
@@ -225,8 +226,7 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   qui suit la connexion de chaque navigateur, jusqu'à trois navigateurs (joueurs 2 à 4), plusieurs manettes par
   navigateur, commandes tactiles.
 - **Adapté** : réglages `MTF_STREAM_RES`, `MTF_STREAM_KBPS`, `MTF_STREAM_FPS`, `MTF_STREAM_CODEC` (F1 > Multiplayer) ;
-  **pas de clavier dans la page** (décision du 27/12, appliquée au navigateur sans le redemander : à confirmer par le
-  mainteneur) ; pas de vibration pour les navigateurs (la vibration de ce runtime ne va qu'au joueur 1) ; le son pris au
+  **pas de clavier dans la page** (confirmé par le mainteneur : « le clavier par navigateur disparaît aussi ») ; pas de vibration pour les navigateurs (la vibration de ce runtime ne va qu'au joueur 1) ; le son pris au
   rappel de SDL, 5.1 replié en stéréo. Joueurs distants dans `input.c` (`input_remote_attach`, `input_remote_pad`).
   Quand il manque des joueurs sans Steam, un message rappelle F1 > Multiplayer. Onglet Multiplayer en français et en
   anglais ; `plat_clipboard_set` écrit en Unicode.
