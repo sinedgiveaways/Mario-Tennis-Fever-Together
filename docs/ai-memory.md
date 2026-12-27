@@ -442,6 +442,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   sollicités : le PC 2 n'a rien envoyé à ce port avant), ou un port mal traduit. **Ajouté** : le journal note le
   port de chaque socket de jeu lié, et les 16 premiers paquets de jeu envoyés (nœud, adresse et port réels) et
   reçus (d'où).
+- **Deuxième essai sur deux PC, `test-8d75042`** (27/12/2026, mainteneur ; PC 1 192.168.1.192 hôte, PC 2
+  192.168.1.170 ; `pc1.7z` sur `mkw-analysis`, `pc2.7z` sur `mtf-analysis`, supprimés après analyse) : les deux
+  sockets de jeu sur le port 12345 des deux côtés. **1re tentative** : l'hôte envoie à 192.168.1.170:12345, le PC 2
+  ne reçoit rien et abandonne (`0x2 0x90e 0x215 0x7`). **2e tentative** (PC 2 relancé, après le réglage du pare-feu
+  demandé) : **les paquets de jeu passent dans les deux sens** et la partie dure ~6 min sans erreur, jusqu'à ce que
+  les joueurs quittent (`Disconnect`, `DestroyNetwork`, sans erreur) ; un ami par navigateur a rejoint le PC 2 en
+  même temps (720p30, aucune image perdue). **Jeu en local entre deux PC : fonctionne (vérifié)**, une fois le
+  pare-feu de Windows ouvert à `Mtf-together.exe`. Reste à dire aux joueurs d'autoriser le pare-feu (Privé et
+  Public), ou à l'ajouter au lanceur.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
