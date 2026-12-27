@@ -19,8 +19,8 @@ It comes from MKW Together, where friends have played this way (24 and 25/12/202
 
 **Stop** ends the link: your friends are disconnected.
 
-- **Free play and Special games** do not ask: they take the controllers already there. Start the link and let your
-  friends join before you enter them.
+- **Free play and Special games**: on the character select, raise the number of players with RB, then press Start
+  (Menu on an Xbox controller) for the question; or start the link before you enter them.
 - **The order of the players**: player 1 is your first controller; then your friends, in the order they came (Steam
   or a browser); then your other controllers. With two controllers of your own, a friend by Steam and a friend in a
   browser: your first controller, the Steam friend, the browser friend, your second controller. Past four players your

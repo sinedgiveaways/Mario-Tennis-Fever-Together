@@ -42,6 +42,8 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   bien » sur la formulation) : Match classé et Jeu en ligne peuvent passer par notre système (les PC des joueurs, les
   parties publiques sur Nostr) ; jamais les serveurs de Nintendo, ni compte, certificats ou clés d'une console ; pas de
   serveur du projet (donc pas de vrai classement). Écrit dans AGENTS.md (« Never Nintendo's servers »).
+- 27/12/2026 : **Jeu libre et Jeux spéciaux : RB puis Start donne la question** (le mainteneur ; remplace l'entrée
+  suivante pour ces deux modes, voir « Les modes du jeu »). Inviter d'abord par F1 reste possible.
 - 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
   dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
   Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.
@@ -338,7 +340,9 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`hid: the game asks the style of players ...`), peut-être le signal.
 - **« Synchroniser une manette » ouvre l'applet manettes** (log `174741`, `test-f368b1c`, `logs.7z`) : un appel par
   appui, du nombre de joueurs choisi (`wants 3 to 3`, `wants 4 to 4 players, 2 connected`), donc la question. Le
-  mainteneur : « ça fonctionne parfois ». **Cause trouvée** : après une question fermée, plus de question pendant 15 s
+  geste (le mainteneur) : RB monte le nombre de joueurs (le 2e apparaît avec sa manette locale), puis Start donne
+  l'invitation Steam ou navigateur. Écrit dans `README.md`, les deux guides et `modes`. Le mainteneur : « ça
+  fonctionne parfois ». **Cause trouvée** : après une question fermée, plus de question pendant 15 s
   (`ANSWER_HOLD_S`, prévu pour le Tournoi qui redemande à chaque image) ; un appui dans ces 15 s ne donnait rien (`wants
   3 to 3 players, 2 connected: too few, closed as canceled` juste après une question). **Corrigé à vérifier** : une
   demande qui arrive après 1 s sans demande est celle du joueur, posée tout de suite ; seules les répétitions du jeu

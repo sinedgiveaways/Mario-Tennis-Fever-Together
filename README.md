@@ -12,9 +12,10 @@ Friends who are not in the room join local multiplayer by **Steam Remote Play To
 or from their **browser** ([docs/browser-play.md](docs/browser-play.md)), up to four players with your own controllers.
 Player 1 is your first controller, then your friends in the order they came, then your other controllers.
 
-When a mode asks for players, a question offers local players, Steam or a browser. **Free play** and **Special games**
-do not ask: they take the controllers already there. For those two, invite your friends first, from F1 > Multiplayer
-(Invite friends, or Start and copy the link), then enter the mode.
+When a mode asks for players, a question offers local players, Steam or a browser. In **Free play** and **Special
+games**, raise the number of players with RB on the character select, then press Start (Menu on an Xbox controller):
+the same question comes. You can also invite your friends first, from F1 > Multiplayer (Invite friends, or Start and
+copy the link).
 Every mode and how friends join it: [docs/modes.md](docs/modes.md).
 
 ## The repository
