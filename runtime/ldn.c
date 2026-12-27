@@ -758,6 +758,7 @@ int ldn_sock_bind(int fd, const void *addr, uint32_t addrlen) {
     plat_mutex_lock(&g_lock);
     sk->game_port = game_port ? game_port : real_port;
     sk->real_port = real_port;
+    rt_log("ldn: game socket %d bound: game port %u, real port %u (node %d)", fd, sk->game_port, real_port, g_my_node);
     if (g_my_node >= 0 && g_my_node < LDN_MAX_NODES) {
         for (int i = 0; i < LDN_MAX_PORTS; i++) {
             if (!g_ports[g_my_node][i].game_port || g_ports[g_my_node][i].game_port == sk->game_port) {
@@ -798,6 +799,17 @@ static uint16_t lookup_real_port_locked(int node, uint16_t game_port) {
     return game_port;
 }
 
+// Between two PCs the station got none of the host's game packets (the maintainer's logs, 27/12/2026): the first sends
+// and receives say where each packet went and where it came from.
+static volatile int32_t g_said_send, g_said_recv;
+static void say_send(int node, uint32_t ip_net, uint16_t port, uint16_t game_port, int64_t r) {
+    if (__atomic_fetch_add(&g_said_send, 1, __ATOMIC_RELAXED) >= 16) return;
+    char ip[INET_ADDRSTRLEN] = "?";
+    struct in_addr a = {.s_addr = ip_net};
+    inet_ntop(AF_INET, &a, ip, sizeof ip);
+    rt_log("ldn: game packet to node %d (game port %u) sent to %s:%u -> %lld", node, game_port, ip, port, (long long)r);
+}
+
 int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const void *addr, uint32_t addrlen) {
     (void)flags;
     (void)addrlen;
@@ -818,7 +830,8 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_family = AF_INET;
                 sa.sin_addr.s_addr = g_peers[n].real_ip;
                 sa.sin_port = htons(lookup_real_port_locked(n, dst_port));
-                sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                int r = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                say_send(n, sa.sin_addr.s_addr, ntohs(sa.sin_port), dst_port, r);
             }
             plat_mutex_unlock(&g_lock);
             return (int64_t)len;
@@ -836,9 +849,11 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_addr.s_addr = rip;
                 sa.sin_port = htons(rport);
                 int sent = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                say_send(node, rip, rport, dst_port, sent);
                 if (sent < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
                 return sent;
             }
+            say_send(node, 0, 0, dst_port, -2);   // no such peer: sent to the virtual address as it is, below
         }
     }
     struct sockaddr_in sa = {0};
@@ -871,6 +886,11 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
     socklen_t slen = sizeof sa;
     int got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);
     if (got < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
+    if (__atomic_fetch_add(&g_said_recv, 1, __ATOMIC_RELAXED) < 16) {
+        char ip[INET_ADDRSTRLEN] = "?";
+        inet_ntop(AF_INET, &sa.sin_addr, ip, sizeof ip);
+        rt_log("ldn: game packet of %d bytes received from %s:%u", got, ip, ntohs(sa.sin_port));
+    }
     if (addr && addrlen && *addrlen >= 16) {
         uint32_t src_ip = sa.sin_addr.s_addr;
         uint16_t src_port = ntohs(sa.sin_port);

@@ -433,6 +433,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   octets d'un champ de 16. **Corrigé à vérifier** : disposition réordonnée (vérifiée par `_Static_assert` sur ces
   deux offsets), données d'annonce gardées, paramètre de sécurité = 16 octets + id de session. `tests/ldn`
   (`info_as_the_game_reads_it`) échoue sans.
+- **Premier essai sur deux PC, `test-4f94b9a`** (27/12/2026, mainteneur ; PC 1 RTX 4080 hôte, PC 2 RTX 2060 SUPER
+  à 192.168.1.170 ; `logspc1.7z` sur `mkw-analysis`, `logspc2.7z` sur `mtf-analysis`, supprimés après analyse) :
+  **le salon reste ouvert, le PC 2 le trouve (`found=1`) et le rejoint** (`Connect() -> 0`, « node 1 (Local) joined
+  from 192.168.1.170:62966 », 2 joueurs sur 4 des deux côtés). Ensuite l'hôte envoie au PC 2 (`SendTo` de 109 octets,
+  12 fois au moins) mais le PC 2 ne reçoit rien (`RecvFrom` -> EAGAIN sans fin), puis se déconnecte avec
+  `0x2 0x90e 0x215 0x7`. **Hypothèse** : le pare-feu de Windows du PC 2 rejette les paquets de jeu de l'hôte (non
+  sollicités : le PC 2 n'a rien envoyé à ce port avant), ou un port mal traduit. **Ajouté** : le journal note le
+  port de chaque socket de jeu lié, et les 16 premiers paquets de jeu envoyés (nœud, adresse et port réels) et
+  reçus (d'où).
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
