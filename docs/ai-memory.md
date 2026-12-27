@@ -156,6 +156,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
+
+- **Vérifié** (le mainteneur : « c'est bon ») : le build de la PR #10 marche chez lui (mise à jour sans souci de
+  `.old`, plus de préparation à chaque démarrage, recherche de mise à jour au démarrage, DLSS et erreurs en
+  français). Suite du plan : Steam Remote Play Together.
+
 ## DLSS et messages en français dans le lanceur (26/12/2026, Kiro, points 2 et 3 de la reprise)
 
 - Page Fichiers du jeu : case **Télécharger NVIDIA DLSS (cartes RTX)** (`MTF_SETUP_DLSS` dans `mtf.ini`, décochée par
