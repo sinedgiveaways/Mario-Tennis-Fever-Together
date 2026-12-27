@@ -593,7 +593,8 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   donc une archive récente contient souvent les précédentes. Gardés le 27/12/2026 : `logo.7z` (pas un journal),
   `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
   dernier essai). Supprimés ensuite : `lo3gs.7z` et `logs.7z` (essais du navigateur, analysés ; ils
-  contenaient le lien du navigateur, mort depuis). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
+  contenaient le lien du navigateur, mort depuis). Puis `logsre.7z`, `lo6654gs.7z` et `logs54.7z` (l'ordre des joueurs et les modes
+  sans applet, question réglée le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 
