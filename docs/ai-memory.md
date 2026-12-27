@@ -356,6 +356,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   les joueurs connectés avec Exclure, Arrêter. Les codes restent dans le programme d'aide, sans bouton.
 - **Vérifié ici** : `tests/internet` (liste, mot de passe jamais affiché, exclure, bloquer, partie pleine à 4 places),
   `tests/ldn` (dont `internet`), le runtime compile (108 sources). **Pas encore essayé dans le jeu.**
+- **Premier essai, `test-0eef8e0`** (27/12/2026, mainteneur, ses deux PC ; logs supprimés après analyse) : **la
+  session se fait** (l'hôte crée, la partie est dans la liste, le PC 2 la rejoint en 10.77.0.2, le pseudo arrive),
+  mais personne n'entre dans le Jeu en local ensuite (aucune ligne `ldn`) : « les 2 joueurs sont reconnus comme joueur
+  1 », normal hors du Jeu en local (chaque PC sa partie). Expliqué au mainteneur. **Bug trouvé** : taper un pseudo ou
+  un mot de passe avec un E (ou un Q) changeait d'onglet (les touches d'onglet du menu). **Corrigé à vérifier** : Q et
+  E ne changent plus d'onglet pendant la saisie (`WantTextInput`), les gâchettes LB/RB si.
 
 ## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
 
