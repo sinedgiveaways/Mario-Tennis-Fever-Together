@@ -58,5 +58,6 @@ thread and the depth twins of `vk_exec_draw.c`.
 | LLVM-MinGW 20261104 | https://github.com/mstorsjo/llvm-mingw | Apache-2.0 with LLVM exception and the licences of its parts | compiles the game on the player's PC |
 | CMake, Ninja | https://cmake.org, https://ninja-build.org | BSD-3-Clause, Apache-2.0 | build the game on the player's PC |
 | .NET runtime | https://dotnet.microsoft.com | MIT | runs the shader translator |
+| Steamworks SDK 1.65 redistributable (`steam_api64.dll`, unmodified) | Valve, from the Steamworks.NET 2025.165.0 standalone archive (byte-identical), fetched by `tools/steamlib.py` (pinned SHA-256) | Valve's Steamworks SDK licence | Steam Remote Play Together; `runtime/steam_rpt.c` loads it at run time, nothing links it (as in Orbitals Together, GPL-3.0) |
 | libdatachannel (`v0.22.5`) | https://github.com/paullouisageneau/libdatachannel | MPL-2.0 | WebRTC DataChannel transport (`runtime/stream_webrtc.cpp`) |
 | Mbed TLS (`v3.6.2`) | https://github.com/Mbed-TLS/mbedtls | Apache-2.0 | DTLS/TLS crypto backend for `libdatachannel` |

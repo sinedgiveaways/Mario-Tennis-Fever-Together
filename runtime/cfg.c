@@ -78,6 +78,10 @@ static const struct { const char *key, *def; } defaults[] = {
     {"P2_INPUT", "none"},
     {"P3_INPUT", "none"},
     {"P4_INPUT", "none"},
+    // steam_rpt.c: Steam Remote Play Together, off without an App ID (a number, or auto: the Steam game that started
+    // the program); STEAM_INVITE off keeps the invite list from opening when the game lacks controllers
+    {"STEAM_APPID", ""},
+    {"STEAM_INVITE", "auto"},
     // vk_exec.c: a masked stencil clear (the game clears bits 0xf0 every frame) clears every bit. A stopgap until the
     // masked clear is replayed as a draw: skipped, the sky stayed dark (open: the low bits are lost)
     {"STENCIL_MASK_FULL", "1"},
@@ -168,6 +172,7 @@ static CfgMeta metas[] = {
     {"MULTIPLAYER_INPUT", NULL, "0|1", LIVE},
     {"STREAM_QUALITY", "balanced", "performance|balanced|quality", LIVE},
     {"STREAM_CODEC", "auto", "auto|av1|h264|vp8", LIVE},
+    {"STEAM_APPID", NULL, NULL, RESTART}, {"STEAM_INVITE", NULL, "auto|off", LIVE},
     {"P1_INPUT", NULL, NULL, LIVE}, {"P2_INPUT", NULL, NULL, LIVE},
     {"P3_INPUT", NULL, NULL, LIVE}, {"P4_INPUT", NULL, NULL, LIVE},
 #define PLAYER_BINDS(pfx) \

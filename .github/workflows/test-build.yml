@@ -61,6 +61,9 @@ jobs:
           Expand-Archive -Path build/llvm.zip -DestinationPath toolchain -Force
           Remove-Item -Force build/llvm.zip
 
+      - name: Steam's steam_api64.dll for Remote Play Together (pinned SHA-256, docs/remote-play.md)
+        run: python tools/steamlib.py
+
       - name: Runtime and zip
         shell: pwsh
         run: |

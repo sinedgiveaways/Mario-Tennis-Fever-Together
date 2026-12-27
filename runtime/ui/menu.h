@@ -25,6 +25,9 @@ extern "C" {
 // ---- state, any thread
 int menu_is_open(void);
 void menu_toggle(void);                   // F1 / Esc on the keyboard, Minus+Plus on the pad
+// A line at the top of the picture for seconds, menu open or not (Steam Remote Play Together's guests, steam_rpt.c);
+// a new one replaces the one shown. Any thread.
+void menu_notice(const char *text, int seconds);
 
 // ---- events from the window adapter, used only while the menu is open. key: an ImGuiKey; coordinates in pixels of the
 // window's client area, which is the swapchain image.

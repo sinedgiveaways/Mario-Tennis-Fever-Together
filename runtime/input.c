@@ -1,5 +1,6 @@
 // Host input: one SDL3 gamepad (buttons, sticks, gyro and accelerometer, rumble) and the keyboard, merged into the
-// controller ov_hid.c reports as player 1.
+// controller ov_hid.c reports as player 1; gamepads 2-4 are players 2-4, Steam Remote Play Together guests' among them
+// (steam_rpt.c).
 //
 // The SDL sensor setup, the SDL-to-Switch motion axes and the 4 ms sensor feed are adapted; the button layout rule and
 // the default keys are this port's.
@@ -26,8 +27,10 @@
 #include "host.h"
 #include "input.h"
 #include "platform/platform.h"
+#include "steam_rpt.h"
 #include "stream_host.h"
 #include "ui/menu.h"
+#include "ui_text.h"
 
 #define BIT(b) (1ull << (b))
 #define TRIGGER_ON 8000   // SDL trigger axis 0..32767: past a quarter counts as ZL / ZR
@@ -44,6 +47,40 @@ static uint64_t pad_buttons;
 static int32_t pad_axes[4];
 static uint64_t pad_buttons_arr[INPUT_MAX_PADS];
 static int32_t pad_axes_arr[INPUT_MAX_PADS][4];
+
+// ---- Steam Remote Play Together's guests (steam_rpt.c), under lock. Adapted from MKW Together
+// (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT, the maintainer's own code), without the
+// guests' keyboards (the maintainer, 27/12/2026).
+// A guest's controller reaches the host as a Steam virtual gamepad, which SDL lists once steam_rpt_start allowed them.
+// Steam does not say whose a virtual gamepad is, but the ones there while no guest is connected are the host's own
+// controllers through Steam Input (host_virtual): beside a direct controller (the same one seen twice) they are left out,
+// alone they play as usual. A virtual gamepad is only called the host's after VIRTUAL_SETTLE_NS without a guest: Steam
+// may list a guest's controller a moment before its session callback reaches steam_rpt.c, and a pad called the host's
+// stays so.
+#define VIRTUAL_SETTLE_NS 2000000000ull
+enum { VIRT_MAX = 16 };
+static struct { SDL_JoystickID id; uint64_t seen_ns; uint8_t twin; } virt[VIRT_MAX];
+static int virt_n;
+
+static int steam_virtual_id(SDL_JoystickID id) {
+    return SDL_GetGamepadVendorForID(id) == STEAM_VENDOR_ID && SDL_GetGamepadProductForID(id) == STEAM_VIRTUAL_PAD_ID;
+}
+
+// 1 for a host's virtual gamepad, 0 for a guest's, -1 while it is too early to tell (the pad waits for a later scan).
+static int host_virtual(SDL_JoystickID id, int guests) {
+    int i = 0;
+    while (i < virt_n && virt[i].id != id) i++;
+    if (i == virt_n) {
+        if (virt_n == VIRT_MAX) memmove(virt, virt + 1, sizeof virt[0] * --virt_n);   // the oldest is long gone
+        i = virt_n++;
+        virt[i].id = id, virt[i].seen_ns = plat_now_ns(), virt[i].twin = 0;
+    }
+    if (virt[i].twin) return 1;
+    if (guests) return 0;
+    if (plat_now_ns() - virt[i].seen_ns < VIRTUAL_SETTLE_NS) return -1;
+    virt[i].twin = 1;
+    return 1;
+}
 
 // ---- keyboard
 #ifdef _WIN32
@@ -166,6 +203,8 @@ static void open_pad(void) {
     }
     int n = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    int steam = steam_rpt_state() == STEAM_RPT_READY, guests = steam ? steam_rpt_guests() : 0, direct = 0;
+    for (int j = 0; steam && ids && j < n; j++) direct += !steam_virtual_id(ids[j]);
     if (ids && n > 0) {
         for (int j = 0; j < n; j++) {
             int already = 0;
@@ -173,11 +212,20 @@ static void open_pad(void) {
                 if (pads[i] && pad_ids[i] == ids[j]) { already = 1; break; }
             }
             if (already) continue;
+            int virtual_pad = steam && steam_virtual_id(ids[j]);
+            int host = virtual_pad ? host_virtual(ids[j], guests) : 0;
+            if (host < 0) continue;              // too early to tell whose: a later scan decides
+            if (host && direct) continue;        // the host's direct controller seen again through Steam Input
+            // a guest's: a virtual gamepad not called the host's, or any gamepad that appears while a guest is connected
+            // (Steam also hands a guest's controller over as its own kind: a "DualSense Wireless Controller" for the
+            // maintainer's guest, 27/12/2026, not 28DE:11FF)
+            int guest = virtual_pad ? !host : guests > 0;
+            // player 1 is the host's, also while the host plays on the keyboard: a guest's controller starts at 2
             int slot = -1;
-            for (int i = 0; i < INPUT_MAX_PADS; i++) {
+            for (int i = guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
                 if (!pads[i]) { slot = i; break; }
             }
-            if (slot < 0) break;
+            if (slot < 0) continue;
             SDL_Gamepad *gp = SDL_OpenGamepad(ids[j]);
             if (gp) {
                 pads[slot] = gp;
@@ -189,7 +237,20 @@ static void open_pad(void) {
                     pad_dev_type = dt;
                     __atomic_store_n(&last_dev, dt, __ATOMIC_RELAXED);
                 }
-                rt_log("input: gamepad %d \"%s\"", slot + 1, pad_names[slot]);
+                // the USB ids and the kind of connection tell a host's controller from a guest's twin of the same one
+                // (27/12/2026: a "Manette Xbox One" came with the guest's DualSense)
+                const char *path = SDL_GetGamepadPath(gp);
+                rt_log("input: gamepad %d \"%s\" %04x:%04x %s%s", slot + 1, pad_names[slot], SDL_GetGamepadVendor(gp),
+                       SDL_GetGamepadProduct(gp), path && *path ? path : "(no path)",
+                       virtual_pad && guest ? " (a Remote Play guest's)"
+                       : virtual_pad        ? " (the host's through Steam Input)"
+                       : guest              ? " (appeared while a Remote Play guest is connected: a guest's)"
+                                            : "");
+                if (guest) {
+                    char text[160];
+                    snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_PAD), slot + 1);
+                    menu_notice(text, 5);
+                }
             }
         }
     }
@@ -967,3 +1028,4 @@ int input_capture_for(int player, int reset, int *id_out) {
 int input_capture(int reset, int *id_out) {
     return input_capture_for(0, reset, id_out);
 }
+

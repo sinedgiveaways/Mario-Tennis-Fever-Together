@@ -37,6 +37,7 @@ int gfx_window_refresh_hz(void);
 int vk_dlaa_supported(void);
 #include "input.h"
 #include "platform/platform.h"
+#include "steam_rpt.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 #include "perfmon.h"
@@ -898,6 +899,7 @@ static void tab_multiplayer(float scale) {
                 int ni = (idx + dir * k + count * 4) % count;
                 if (!avail || avail[ni]) {
                     cfg_set(cfg_key, vals[ni]);
+                    opt_save_soon();   // mtf.ini: opt_save_tick writes only what opt_save_soon asked for
                     opt_save_tick(1);
                     break;
                 }
@@ -928,6 +930,7 @@ static void tab_multiplayer(float scale) {
                 if (!ok) ImGui::BeginDisabled();
                 if (ImGui::Selectable(names[i], i == idx) && ok) {
                     cfg_set(cfg_key, vals[i]);
+                    opt_save_soon();
                     opt_save_tick(1);
                 }
                 if (!ok) ImGui::EndDisabled();
@@ -1088,6 +1091,55 @@ static void tab_multiplayer(float scale) {
             ImGui::TextDisabled("Waiting for trycloudflare.com tunnel URL...");
         }
     }
+
+    // ---- Steam Remote Play Together (steam_rpt.h): the App ID (read at start), the invite list and a guest link
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_RPT_TITLE));
+    ImGui::TextWrapped("%s", menu_text(UI_MENU_RPT_INTRO));
+    ImGui::Spacing();
+    {
+        static char other_name[64];
+        const char *cur = cfg_value("MTF_STEAM_APPID");
+        const char *ids[4] = {"", "auto", "1118310", cur};
+        const char *names[4] = {menu_text(UI_MENU_RPT_APPID_OFF), menu_text(UI_MENU_RPT_APPID_AUTO),
+                                menu_text(UI_MENU_RPT_APPID_RETROARCH), other_name};
+        int count = 3;
+        if (*cur && strcmp(cur, "off") && strcmp(cur, "auto") && strcmp(cur, "1118310")) {   // a number set in mtf.ini
+            snprintf(other_name, sizeof other_name, menu_text(UI_MENU_RPT_APPID_OTHER), cur);
+            count = 4;
+        }
+        stream_selector("steam_appid", menu_text(UI_MENU_RPT_APPID), "MTF_STEAM_APPID", ids, names, nullptr, count);
+        ImGui::TextDisabled("%s", menu_text(UI_MENU_RPT_RESTART));
+    }
+    int rpt = steam_rpt_state();
+    if (rpt == STEAM_RPT_READY) ImGui::Text(menu_text(UI_MENU_RPT_STATE_READY), steam_rpt_app_id(), steam_rpt_guests());
+    else if (rpt == STEAM_RPT_FAILED) ImGui::TextWrapped(menu_text(UI_MENU_RPT_STATE_FAILED), steam_rpt_reason());
+    else ImGui::TextWrapped("%s", menu_text(UI_MENU_RPT_STATE_OFF));
+    static int link_wait;
+    static uint64_t link_msg_until;
+    static UiTextId link_msg;
+    if (link_wait) {
+        static char url[1024];
+        int got = steam_rpt_take_link(url, sizeof url);
+        if (got) {
+            link_wait = 0;
+            link_msg = got > 0 && stream_copy_clipboard(url) ? UI_MENU_RPT_LINK_COPIED : UI_MENU_RPT_LINK_REFUSED;
+            link_msg_until = plat_now_ns() + 8000000000ull;
+            memset(url, 0, sizeof url);   // whoever has it joins: not kept
+        }
+    }
+    if (rpt != STEAM_RPT_READY) ImGui::BeginDisabled();
+    if (ImGui::Button(menu_text(UI_MENU_RPT_INVITE))) steam_rpt_invite();
+    ImGui::SameLine(0, 10 * scale);
+    if (ImGui::Button(menu_text(UI_MENU_RPT_LINK)) && !link_wait) {
+        steam_rpt_request_link();
+        link_wait = 1;
+    }
+    if (rpt != STEAM_RPT_READY) ImGui::EndDisabled();
+    if (link_wait) ImGui::TextDisabled("%s", menu_text(UI_MENU_RPT_LINK_WAIT));
+    else if (plat_now_ns() < link_msg_until) ImGui::TextWrapped("%s", menu_text(link_msg));
     ImGui::EndChild();
 }
 
@@ -1657,6 +1709,44 @@ static void perf_draw(const MenuTarget *t, float scale) {
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
 }
 
+// ---- a notice at the top of the picture (menu_notice, any thread; drawn by the present path)
+static PlatMutex notice_lock = PLAT_MUTEX_INIT;
+static char g_notice[640];
+static uint64_t g_notice_until_ns;
+
+extern "C" void menu_notice(const char *text, int seconds) {
+    if (!text || !*text) return;
+    plat_mutex_lock(&notice_lock);
+    snprintf(g_notice, sizeof g_notice, "%s", text);
+    g_notice_until_ns = plat_now_ns() + (uint64_t)(seconds > 0 ? seconds : 5) * 1000000000ull;
+    plat_mutex_unlock(&notice_lock);
+    rt_log("notice: %s", text);
+}
+
+static bool notice_active(void) {
+    return plat_now_ns() < __atomic_load_n(&g_notice_until_ns, __ATOMIC_RELAXED);
+}
+
+static void notice_draw(const MenuTarget *t, float scale) {
+    char text[sizeof g_notice];
+    plat_mutex_lock(&notice_lock);
+    bool on = plat_now_ns() < g_notice_until_ns;
+    if (on) memcpy(text, g_notice, sizeof text);
+    plat_mutex_unlock(&notice_lock);
+    if (!on) return;
+    float wrap = fminf(760 * scale, (float)t->width * 0.8f);
+    ImGui::SetNextWindowPos(ImVec2((float)t->width * 0.5f, 64 * scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    ImGui::Begin("##notice", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                                          ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                                          ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
+    ImGui::TextUnformatted(text);
+    ImGui::PopTextWrapPos();
+    ImGui::End();
+}
+
 // ---- the overlay (present path, present lock held)
 static uint64_t g_mp_toast_start_ns = 0;
 static int g_mp_toast_player = 0;
@@ -1716,7 +1806,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (!g_test.parsed) test_parse();
     if (g_test.next_set < g_test.n_sets && frame >= g_test.sets[g_test.next_set].frame) test_apply_sets(frame);
     perf_tick(plat_now_ns(), t);
-    bool mp_toast = mp_toast_active();
+    bool mp_toast = mp_toast_active() || notice_active();
     bool open = g_open.load(std::memory_order_relaxed);
     if (!open) {
         if (g_save_pending) g_save_pending = opt_save_tick(1);   // closed: the last change goes to mtf.ini now
@@ -1782,6 +1872,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
     mp_toast_draw(t, scale);
+    notice_draw(t, scale);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;

@@ -23,6 +23,7 @@
 #include "ui/launcher/launcher.h"
 #include "platform/platform.h"
 #include "sha256.h"
+#include "steam_rpt.h"
 
 #define MAX_MODULES 16
 
@@ -518,11 +519,20 @@ static int usage(const char *argv0) {
 // process again with MTF_LAUNCHED=1, so the game claims its address space in a fresh process (and the window's
 // libraries are gone). MTF_NO_LAUNCHER=1, --play or any mode go straight to the game. Before game_host_load: a folder
 // not set up yet has no mtf-game.dll.
+// Steam launch options `"...\\Mtf-together.exe" %command%` on a Steam game (docs/remote-play.md: RetroArch's, the App ID
+// of Remote Play Together) start the program as that game, with its overlay and Steam Input, and append the game's own
+// program: with SteamAppId set (Steam started us), an argument that is not an option and names an existing file is
+// that program, and is left out. From MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, main.c, MIT).
+static int steam_command_arg(const char *arg) {
+    const char *app = getenv("SteamAppId");
+    return app && *app && strncmp(arg, "--", 2) && plat_file_exists(arg);
+}
+
 static int want_launcher(int argc, char **argv) {
     const char *done = getenv("MTF_LAUNCHED"), *off = getenv("MTF_NO_LAUNCHER");
     if ((done && *done) || (off && !strcmp(off, "1"))) return 0;
     for (int i = 1; i < argc; i++)
-        if (strcmp(argv[i], "--launcher")) return 0;
+        if (strcmp(argv[i], "--launcher") && !steam_command_arg(argv[i])) return 0;
     return 1;
 }
 
@@ -574,6 +584,8 @@ int main(int argc, char **argv) {
             if (++i == argc) return usage(argv[0]);
             *path = argv[i];
         } else if (!strcmp(argv[i], "--play") || !strcmp(argv[i], "--launcher")) {   // want_launcher's: the game
+        } else if (steam_command_arg(argv[i])) {
+            rt_log("boot: started by Steam's %%command%%: %s left out", argv[i]);
         } else if (!mode && !strncmp(argv[i], "--", 2)) {
             mode = argv[i];
         } else {
@@ -581,7 +593,13 @@ int main(int argc, char **argv) {
         }
     }
     log_open(!mode);
-    if (!mode) { rt_boot(); return 0; }
+    if (!mode) {
+        // Remote Play Together (MTF_STEAM_APPID): before the boot creates the Vulkan device (the overlay) and scans
+        // the gamepads (Steam's virtual ones); a game run only, not the probes or the start screen
+        steam_rpt_start();
+        rt_boot();
+        return 0;
+    }
     if (!strcmp(mode, "--selftest")) return selftest();
     if (!strcmp(mode, "--probe-loader")) return probe_loader();
     if (!strcmp(mode, "--probe-crash-call")) return probe_crash(0);

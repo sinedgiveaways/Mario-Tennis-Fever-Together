@@ -9,6 +9,7 @@
 
 #include "host.h"
 #include "input.h"
+#include "steam_rpt.h"
 #include "ov.h"
 #include "platform/platform.h"
 
@@ -87,14 +88,28 @@ static void ok(Cpu *c) { ret_x(c, RES_OK); }
 static void joy_single_out(Cpu *c) { ret_x(c, 0); }
 
 // ControllerSupportArg starts { int8 min, max }; ControllerSupportResultInfo is { int count; uint32 selected id }.
-// With fewer players than the minimum the console's applet waits, and closing it reads as canceled.
+// With fewer players than the minimum the console's applet waits, and closing it reads as canceled. With Steam Remote
+// Play Together ready (steam_rpt.h), the invite list opens instead of the console's wait: the game does not wait
+// inside the applet, since the picture (and with it the overlay and the guests' stream) would freeze meanwhile.
 static void controller_support(Cpu *c) {
     int32_t *info = arg_p(c, 0);
     const int8_t *arg = arg_p(c, 1);
     int count = input_connected_count();
     int canceled = arg && arg[0] > count;
-    if (arg) rt_log("hid: controller applet wants %d to %d players, %d connected%s", arg[0], arg[1], count,
-                    canceled ? ": too few, closed as canceled" : "");
+    // A canceled applet is asked for again at once, every frame while the game waits for players (2482 times in one
+    // of the maintainer's runs, 27/12/2026): the same request is logged once per 10 s, with how many came between.
+    static int32_t last_key, repeats;
+    static uint64_t last_ns;
+    int32_t key = arg ? (arg[0] & 0xff) | (arg[1] & 0xff) << 8 | count << 16 : -1;
+    uint64_t now = kern_now_ns();
+    if (arg && (key != last_key || now - last_ns >= 10000000000ull)) {
+        rt_log("hid: controller applet wants %d to %d players, %d connected%s (asked %d more times since the last line)",
+               arg[0], arg[1], count, canceled ? ": too few, closed as canceled" : "", repeats);
+        last_key = key, last_ns = now, repeats = 0;
+    } else if (arg) {
+        repeats++;
+    }
+    if (canceled) steam_rpt_multiplayer(arg[0], count);
     if (info) {
         info[0] = count;
         info[1] = (int32_t)connected_id();

@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
+  pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
+  de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
+
 - 26/12/2026 : on **reprend uniquement ce qui nous intéresse** de MTF Recomp, sans fork complet (voir AGENTS.md).
 - 26/12/2026 : ordre du travail : briques connues, puis étude du jeu entre plusieurs PC (plan ci-dessus).
 - 26/12/2026 : dépôt privé ; une mémoire partagée pour toutes les IA, dans ce fichier.
@@ -155,6 +159,115 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
+## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
+
+- **Statut : vérifié** avec un vrai Steam le 27/12/2026 (voir « Essai de `test-4c435c8` »). Point 4 de la reprise, demandé par le
+  mainteneur (« c'est bon », puis la suite du plan). Guide : [remote-play.fr.md](remote-play.fr.md).
+- **Repris de MKW Together** (`6d11f17`, MIT, code du mainteneur ; le même qu'Orbitals Together, où un ami a joué ainsi
+  le 27/11/2026) : `runtime/steam_flat.h` (inchangé), `steam_rpt.c/.h` (adaptés : réglages `MTF_STEAM_APPID` et
+  `MTF_STEAM_INVITE`, pas de liste d'App ID tapés, pas de question quand des manettes manquent : la liste d'invitation
+  s'ouvre directement), les manettes et claviers des invités dans `input.c`, `steam_command_arg` dans `main.c`.
+- **Branché** : `steam_rpt_start()` avant `rt_boot()` (processus du jeu seulement, pas l'écran d'accueil) ; l'écran
+  d'accueil et le jeu ignorent l'argument que Steam ajoute avec `%command%` ; `ov_hid.c` (applet manettes) ouvre la
+  liste d'invitation quand il manque des joueurs ; F1 > Multijoueur : App ID (Désactivé, Automatique, RetroArch
+  1118310), Inviter des amis, Copier un lien d'invité ; `menu_notice` (une ligne en haut de l'image) ; textes en
+  anglais et en français.
+- **Joueurs** : la manette d'un invité (manette virtuelle Steam 28DE:11FF) prend le joueur libre suivant à partir du 2 ;
+  une manette virtuelle vue sans invité pendant 2 s est celle de l'hôte (laissée de côté à côté d'une manette directe) ;
+  le clavier d'un invité sans manette devenait un joueur à sa première touche après 5 s : **retiré le 27/12/2026**
+  (décision du mainteneur, voir « Décisions du mainteneur »).
+- **Zip** : `tools/steamlib.py` récupère `steam_api64.dll` (Steamworks SDK 1.65, SHA-256 fixés, comme MKW et Orbitals),
+  `make_release.py` le met à côté de `Mtf-together.exe`, `test-build.yml` le lance.
+- **Vérifié ici** : le runtime compile (llvm-mingw, 0 erreur, 0 avertissement `-Wall`) et se lie (seuls manquent les
+  symboles de `loader.c`, `memory.c` et du code généré, attendu sans le jeu) ; les 20 symboles liés sont exportés par la
+  DLL de Valve ; `tests/steam/run.py` (nouveau, lancé par Checks) : 9 cas contre une imitation de Steam, tous passent,
+  et le test échoue bien si l'attente de 5 s du clavier est retirée.
+- **Pas connu** : si Mario Tennis Fever appelle `nn::hid::ShowControllerSupport` (aucune ligne `hid: controller applet`
+  dans les journaux de `mtf-analysis`, aucun multijoueur local essayé) ; si l'overlay de Steam suit la relance du jeu
+  par l'écran d'accueil (oui dans MKW Together). **Prochain essai** : RetroArch dans Steam avec
+  `"<dossier>\Mtf-together.exe" %command%`, App ID RetroArch dans F1 > Multijoueur, relancer depuis Steam, inviter un
+  ami (ou son propre compte sur un autre PC), puis le journal : `steam: running as App ID 1118310`, `steam: ... joined`,
+  `input: gamepad 2 ... (a Remote Play guest's)`.
+- **Build de test `test-f57b63b`** (« top » du mainteneur, run 52040690216) : zip de 202 Mo, SHA-256
+  `2e8f372c891b7f002cbcd569bb7faa386482bff1ae5c1c26a51b4e833865337a` ; vérifié dedans : `Mtf-together/steam_api64.dll`
+  (SHA-256 de Valve) et `Mtf-together.exe` avec le code Steam.
+
+## L'App ID Steam pas retenu (27/12/2026, mainteneur, `test-f57b63b`)
+
+- **Signalé** : « le jeu ne se souvient pas que j'ai activé le Steam Remote Play Together » (`log3s.7z` sur
+  `mtf-analysis`, 4 lancements de `test-f57b63b`). Aucune ligne `steam:` (App ID vide, donc désactivé sans rien dire)
+  et aucune ligne `cfg: settings saved` dans les journaux du jeu.
+- **Cause** : les choix de l'onglet Multijoueur (`stream_selector` de `menu.cpp`, venu de MTF Recomp : App ID Steam,
+  qualité et codec du partage navigateur) faisaient `cfg_set` puis `opt_save_tick(1)`, qui n'écrit que ce que
+  `opt_save_soon` a demandé : rien n'allait dans `mtf.ini`. **Corrigé** : `opt_save_soon()` avant. À vérifier : la
+  ligne `cfg: settings saved` après le choix, puis `steam: ...` au lancement suivant.
+- Build de test **`test-c72beb6`** (« top », run 52043532777, SHA-256 du zip
+  `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
+- Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
+  lancement de RetroArch).
+
+## Essai de `test-4c435c8` : Steam Remote Play Together vérifié (27/12/2026, mainteneur, `logs7.7z`)
+
+- **Vérifié** : partie à 3 (joueur 1 l'hôte, 2 et 3 un invité Steam avec deux manettes) : liste d'invitation ouverte
+  une fois, invité rejoint, `054c:0ce6 XInput#1` (DualSense) joueur 2, `045e:02ea XInput#2` joueur 3, le jeu accepte
+  `3 to 3 players, 3 connected` ; les touches de l'invité ne jouent personne (`sinedgiveaways's keys play no one`, une
+  ligne). Les manettes des invités arrivent comme manettes XInput, pas comme 28DE:11FF.
+- **Plantage** (3e fois) : même `tex_bl_copy` (`runtime/tex_deswizzle.c:76`), même appel du jeu (`pc 0x70200015b0`,
+  emplacement 347 de la table des fonctions de l'hôte, `lr nro+0x25474`), juste après l'ouverture d'un décodeur VP9 (une
+  vidéo) au début du match. Les trois plantages sont venus en multijoueur local ; aucun en solo dans les journaux.
+  Prochaine étape proposée : faire écrire au rapport de plantage le nom de la fonction de l'hôte appelée (l'emplacement
+  347), puis chercher pourquoi la texture lit hors de la mémoire.
+
+## Essai de `test-2079c76` (27/12/2026, mainteneur, `logs6.7z`)
+
+- **Vérifié** : l'applet manettes n'écrit plus qu'une ligne (`asked 0 more times since the last line`) ; partie à 2
+  avec une manette : liste d'invitation ouverte, une seule fois ; l'invité (le compte du mainteneur) rejoint, sa
+  DualSense devient le joueur 2 (`appeared while a Remote Play guest is connected`, notice « La manette d'un invité est
+  le joueur 2 ») ; sortie normale par le menu, pas de plantage.
+- **Vérifié, 3 joueurs** (réponse du mainteneur : « j'ai volontairement testé à 3 joueurs, joueur 1 PC hôte, joueurs
+  2 et 3 via Steam ») : un seul invité (une session Steam) avec deux manettes sur son PC, une DualSense et une
+  « Manette Xbox One », devenues les joueurs 2 et 3. Steam fait passer plusieurs manettes par une même session, et
+  chacune prend un joueur. Le journal donne aussi l'identifiant USB et le chemin de chaque manette depuis `9861be0`.
+- Build de test **`test-4c435c8`** (« top », run 52047902817, SHA-256 du zip
+  `d4fc409e82850b51d672184547341ad2ff5b704521a1568c763bbefa174159b5`) : sans clavier pour les invités (vérifié dans
+  `Mtf-together.exe` : « keys play no one », plus de « with the keyboard »), avec l'identifiant USB des manettes.
+
+## Premier invité Steam, et le plantage de MTF Recomp (27/12/2026, mainteneur, `test-c72beb6`, `logs5.7z`)
+
+- **Vérifié** : l'App ID choisi dans F1 est maintenant enregistré (`cfg: settings saved`), Steam démarre
+  (`steam: running as App ID 1118310`), une partie locale à 2 avec une manette ouvre la liste d'invitation, le compte
+  du mainteneur sur un autre PC rejoint (`steam: sinedgiveaways joined`), sa manette arrive (`input: gamepad 2
+  "DualSense Wireless Controller"`) et le jeu accepte 2 joueurs (`hid: controller applet wants 2 to 2 players, 2
+  connected`). Lancé depuis le dossier, pas depuis Steam : la manette de l'invité est quand même arrivée.
+- **Constaté** : la manette d'un invité peut arriver sous son propre type (ici une DualSense) et non comme manette
+  virtuelle Steam 28DE:11FF. Corrigé : toute manette qui apparaît pendant qu'un invité est connecté compte comme la
+  sienne et commence au joueur 2.
+- **Constaté** : le jeu redemande l'applet manettes à chaque image tant qu'il manque des joueurs (2 482 fois dans ce
+  lancement : 2 482 lignes `hid:`, 2 481 `notice:`). Corrigé : une ligne par 10 s pour l'applet (avec le nombre de
+  demandes entre deux), une ligne, une notice et une liste d'invitation par 3 s pour Steam ; `tests/steam` le vérifie
+  (200 demandes d'affilée).
+- **Le « jeu fermé sans raison »** : `FATAL: access violation ... mtf-recomp+0x7bf32` dans `tex_bl_copy`
+  (`runtime/tex_deswizzle.c:76`), avec la même pile invitée que le 1er plantage (`pc 0x70200015b0`, `lr nro+0x25474`,
+  `nro+0x11f9398`). **Bug de MTF Recomp, pas de Steam** : leurs issues #47 et #50 (« closed with code 71 ») ont le même
+  `pc 0x70200015b0`, le même `lr nro+0x25474` et une adresse lue en début de page. À étudier à part.
+- Build de test **`test-2079c76`** (« top », run 52046219832, SHA-256 du zip
+  `463bbd695515886ff0f345595e756a02494d75773829017c0d0244db1dbf4293`) avec ces deux corrections.
+
+## Deuxième essai de `test-f57b63b` (27/12/2026, mainteneur, `logs4.7z`)
+
+- Avec `STEAM_APPID = 1118310` écrit à la main dans `mtf.ini` : **`steam: running as App ID 1118310; Remote Play
+  Together ready`** aux deux lancements. Lancés depuis le dossier, pas depuis Steam (pas de ligne `boot: started by
+  Steam's %command%`), aucun invité.
+- **Réponse à une question ouverte** : le jeu appelle bien l'applet manettes en multijoueur local
+  (`hid: controller applet wants 2 to 2 players, 2 connected`, deux manettes Xbox branchées) : la liste d'invitation
+  s'ouvrira quand il manque une manette.
+- Premier lancement : **plantage** après environ 5 000 images (`FATAL: access violation ... mtf-recomp+0x7bf32,
+  reading address 0x6c81a7000`), dans `tex_bl_copy` (`runtime/tex_deswizzle.c:76`, copie de texture du runtime de MTF
+  Recomp), pendant un chargement avec deux décodeurs VP9. Sans lien avec Steam (aucun code Steam sur ce chemin). Premier
+  plantage relevé dans les journaux du mainteneur ; à étudier à part.
+- L'écran d'accueil : `update: testkey refused` (HTTP 403) à 03:12 et 03:14, `testkey ok` à 03:09 et après : la clé
+  est bonne (le mainteneur). « refused » est écrit pour tout 401/403/404 de GitHub ; ce 403 passager ne dit pas pourquoi.
 
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 

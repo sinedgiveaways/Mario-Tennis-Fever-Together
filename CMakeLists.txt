@@ -112,6 +112,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ro.c
     runtime/romfs.c
     runtime/sha256.c
+    runtime/steam_rpt.c
     runtime/stubs.c
     runtime/svc.c
     runtime/tex_astc.c

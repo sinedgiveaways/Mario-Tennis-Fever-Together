@@ -113,6 +113,8 @@ ROOT_FILES = [
 
 # llvm-mingw's C++ runtime, which the program's C++ files (the menus, ImGui, Vulkan Memory Allocator) need beside it
 CXX_RUNTIME = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
+# Steam Remote Play Together: Valve's library, fetched by tools/steamlib.py (pinned SHA-256), not built here
+STEAM_DLL = ROOT / "build" / "steam" / "steam_api64.dll"
 
 
 def python_pth(text: str) -> str:
@@ -129,6 +131,7 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
     """Package mario-tennis-fever-together-<version>-windows-x64.zip for players, everything in its Mtf-together/:
 
         Mtf-together.exe, its DLLs    the program: the start screen (runtime/ui/launcher), then the game
+        steam_api64.dll               Steam's library for Remote Play Together, when tools/steamlib.py fetched it
         LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
         setup/python, llvm, bin, deps  the tools the start screen's setup runs (bin: ninja and the shader translator)
         setup/src/                     installer/, profiles/, recomp/, runtime/, tools/, CMakeLists.txt, VERSION:
@@ -154,6 +157,8 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
             p = bundle_dir / "llvm" / "x86_64-w64-mingw32" / "bin" / name
             if p.is_file():
                 zf.write(p, top / name)
+        if STEAM_DLL.is_file():   # loaded at run time beside the program (runtime/steam_rpt.c)
+            zf.write(STEAM_DLL, top / STEAM_DLL.name)
         for p in sorted(bundle_dir.rglob("*")):   # setup/python, llvm, bin, deps
             if not p.is_file():
                 continue
