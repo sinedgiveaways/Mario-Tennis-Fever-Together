@@ -20,7 +20,7 @@
 #include "platform/platform.h"
 
 #define RES_UNAVAILABLE 0x2A2u   // the generic failure of a network feature that is not there
-#define SK_ENETDOWN 50           // Horizon's BSD errno
+#define SK_ENETDOWN 100          // nn::socket's errno values are Linux's (ldn.c, HZ_EAGAIN)
 #define EAI_FAIL 4
 
 static void nothing(Cpu *c) { (void)c; }

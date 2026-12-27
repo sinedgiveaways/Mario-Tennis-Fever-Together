@@ -673,22 +673,28 @@ uint32_t ldn_nifm_ip_info(uint32_t *ip, uint32_t *mask, uint32_t *gw, uint32_t *
 }
 
 // ---- nn::socket UDP backend
+// nn::socket's errno values are Linux's, not BSD's: the game turns GetLastError into its Result through a table where
+// 4 (EINTR) and 11 (EAGAIN) mean "try again" and 110 is ETIMEDOUT (nro+0x7e2370). MTF Recomp gave BSD's (35 for
+// EAGAIN), which the game took for a failure: Jeu en local closed its socket and showed an error right after its
+// first empty receive (the maintainer's log, 27/12/2026).
+#define HZ_EAGAIN 11
+#define HZ_ENETDOWN 100
 static int map_wsa_errno(int w) {
 #ifdef _WIN32
     switch (w) {
-    case WSAEWOULDBLOCK: return 35;  // EAGAIN / EWOULDBLOCK on Horizon BSD
-    case WSAEADDRINUSE: return 48;
-    case WSAENETDOWN: return 50;
-    case WSAECONNRESET: return 54;
-    case WSAENOTCONN: return 57;
+    case WSAEWOULDBLOCK: return HZ_EAGAIN;
+    case WSAEADDRINUSE: return 98;
+    case WSAENETDOWN: return HZ_ENETDOWN;
+    case WSAECONNRESET: return 104;
+    case WSAENOTCONN: return 107;
     default: return 22; // EINVAL
     }
 #else
-    if (w == EAGAIN || w == EWOULDBLOCK) return 35;
-    if (w == EADDRINUSE) return 48;
-    if (w == ENETDOWN) return 50;
-    if (w == ECONNRESET) return 54;
-    if (w == ENOTCONN) return 57;
+    if (w == EAGAIN || w == EWOULDBLOCK) return HZ_EAGAIN;
+    if (w == EADDRINUSE) return 98;
+    if (w == ENETDOWN) return HZ_ENETDOWN;
+    if (w == ECONNRESET) return 104;
+    if (w == ENOTCONN) return 107;
     return 22;
 #endif
 }
@@ -702,9 +708,9 @@ int ldn_sock_is_fd(int fd) { return get_sock(fd) != NULL; }
 int ldn_sock_last_errno(void) { return g_last_errno; }
 
 int ldn_sock_socket(int family, int type, int proto) {
-    if (!ldn_enabled()) { g_last_errno = 50; return -1; }
+    if (!ldn_enabled()) { g_last_errno = HZ_ENETDOWN; return -1; }
     wsa_init_once();
-    if (!g_wsa_ok) { g_last_errno = 50; return -1; }
+    if (!g_wsa_ok) { g_last_errno = HZ_ENETDOWN; return -1; }
     int wf = (family == 2 || family == 0) ? AF_INET : family;
     int wt = (type == 2) ? SOCK_DGRAM : (type == 1) ? SOCK_STREAM : type;
     SOCKET s = socket(wf, wt, proto);
@@ -835,7 +841,7 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
     return sent;
 }
 
-// Horizon's MSG_DONTWAIT (BSD's 0x80): a receive that finds nothing returns EAGAIN at once. The host of Jeu en local
+// Horizon's MSG_DONTWAIT (BSD's 0x80): a receive that finds nothing returns EAGAIN (11) at once. The host of Jeu en local
 // polls its game socket this way each frame (RecvFrom with 0x80 at nro+0x7e21fc); the flag was ignored, the receive
 // waited for a packet that no one sends while nobody has joined, and the game stayed on « Veuillez patienter... »
 // (the maintainer's video, 27/12/2026).
@@ -849,7 +855,7 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
     LdnSock *sk = get_sock(fd);
     if (!sk) { g_last_errno = 9; return -1; }
     if ((flags & HZ_MSG_DONTWAIT) && !sock_readable_now(sk->s)) {
-        g_last_errno = 35;   // EAGAIN on Horizon
+        g_last_errno = HZ_EAGAIN;
         return -1;
     }
     struct sockaddr_in sa = {0};

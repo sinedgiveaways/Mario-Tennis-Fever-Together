@@ -245,7 +245,7 @@ static void case_host_after_scan(void) {
 }
 
 // The host of Jeu en local polls its game socket with RecvFrom(..., MSG_DONTWAIT): with nothing received it must come
-// back at once with EAGAIN (35), not wait (27/12/2026: the game stayed on « Veuillez patienter... »). An alarm turns a
+// back at once with EAGAIN (11, nn::socket's errno is Linux's), not wait (27/12/2026: the game stayed on « Veuillez patienter... »). An alarm turns a
 // receive that waits into a failure.
 static void recv_waited(int sig) {
     (void)sig;
@@ -269,7 +269,7 @@ static void case_recv_dontwait(void) {
     alarm(5);
     int64_t got = ldn_sock_recvfrom(fd, buf, sizeof buf, 0x80, from, &fl);
     alarm(0);
-    CHECK(got == -1 && ldn_sock_last_errno() == 35, "RecvFrom -> %lld, errno %d", (long long)got, ldn_sock_last_errno());
+    CHECK(got == -1 && ldn_sock_last_errno() == 11, "RecvFrom -> %lld, errno %d", (long long)got, ldn_sock_last_errno());
     // a packet that is there is still received
     struct sockaddr_in me;
     socklen_t ml = sizeof me;

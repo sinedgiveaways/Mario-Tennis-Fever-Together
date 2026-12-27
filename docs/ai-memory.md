@@ -404,6 +404,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   l'appelle avec `MSG_DONTWAIT` (0x80, `nro+0x7e21fc`) à chaque image ; `ldn_sock_recvfrom` ignorait les drapeaux et
   attendait un paquet que personne n'envoie. **Corrigé à vérifier** : sans paquet, retour immédiat avec EAGAIN (35).
   `tests/ldn` (`recv_dontwait`) échoue sans.
+- **Essai de `test-e0d4971`** (27/12/2026, mainteneur, un PC, journal et vidéo, `logs.7z` sur `mkw-analysis`,
+  supprimé après analyse) : plus d'attente sans fin, mais après le premier `RecvFrom` vide le jeu lit
+  `GetLastError`, ferme son socket, `Finalize`, puis l'erreur `0x2 0x90e 0x19eb 0x3`. **Cause trouvée** : les errno de
+  `nn::socket` sont ceux de Linux ; le jeu traduit `GetLastError` par une table (`nro+0x7e2370`) où 4 et 11 veulent
+  dire « réessayer », 110 ETIMEDOUT. `ldn.c` (MTF Recomp) rendait ceux de BSD (35 pour EAGAIN, 50 ENETDOWN...).
+  **Corrigé à vérifier** : EAGAIN 11, ENETDOWN 100, EADDRINUSE 98, ECONNRESET 104, ENOTCONN 107.
+  `tests/ldn` (`recv_dontwait`) échoue sans.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

@@ -6,7 +6,8 @@ station reaches the host where its packets come from (the host lists itself at 1
 10.114.0.1 reaches that PC and its answer reads as from 10.114.0.1, that a host of another version is not listed, and that GetNetworkInfo before any network answers nn::ldn's
 invalid state (0x40cb), the only Result Jeu en local goes on with. A network created after a scan is on the control port
 (`MTF_LDN_PORT`, which `run.py` sets to a free port). A RecvFrom with Horizon's MSG_DONTWAIT (0x80) that finds
-nothing comes back at once with EAGAIN (35).
+nothing comes back at once with EAGAIN (11: nn::socket uses Linux errno
+values, the ones the game understands).
 Run with `python tests/ldn/run.py` (`CC` to choose the compiler); the CI's Checks run it.
 
 | File | What it is |
