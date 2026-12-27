@@ -217,8 +217,11 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   manette (une seule ligne `font: icon device -1 -> 2`, aucun passage au clavier malgré six ouvertures du menu F1).
 - **Vérifié, Steam** : invité rejoint, DualSense joueur 2, manette Xbox joueur 3. Le premier lancement, Steam pas
   encore démarré, l'a dit dans le journal et à l'écran (`Steam is not running or not signed in`).
-- **Plantage pas encore jugé** : environ 3 minutes de jeu sans plantage, mais pas de match à plusieurs (l'applet a
-  demandé 1 joueur après l'arrivée de l'invité) et pas de ligne `storage ... not all mapped`.
+- **Plantage pas encore jugé** : un match joué jusqu'au bout sans plantage (« j'ai joué un match », le mainteneur ;
+  `prepo: play report kept local` à la fin, environ 1 minute après l'arrivée de l'invité), pas de ligne `storage ...
+  not all mapped`. Mais l'applet n'a jamais demandé 3 joueurs (seulement `2 to 2` avant l'invité, puis `1 to 1`), alors
+  que les trois plantages venaient chacun juste après `3 to 3` ou `2 to 2 players, 2 connected` : nombre de joueurs du
+  match à confirmer.
 
 ## Essai de `test-1548b10` (27/12/2026, mainteneur, `logs8.7z`)
 
