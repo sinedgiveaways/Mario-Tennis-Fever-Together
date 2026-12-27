@@ -354,6 +354,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `x0` gardant l'argument ; si le jeu y lit un Result, il voit un échec. Il rend maintenant 0, et le journal dit le
   premier `GetState` et `SetProtocol` après chaque Initialize, et d'où vient l'erreur (`from ...`). Le code d'erreur
   (0x90e = 2318, 2 ?) reste à comprendre.
+- **Essai de `test-7946c87`** (27/12/2026, mainteneur, un PC, `log1s.7z`) : **le jeu va plus loin**. `GetState() ->
+  0`, `Initialize() -> 0`, `SetProtocol(4)`, `GetState() -> 1`, `AttachStateChangeEvent(...)`, puis l'erreur
+  `ErrorResultVariant 0x2 0x90e 0x8 0x7, from nro+0xca82dc` (le deuxième nombre passe de 2 à 8 : ce n'est plus la même
+  étape qui échoue), puis `Finalize()`. Rien d'autre de `ldn` entre les deux : l'appel qui échoue est ailleurs.
+  **Plantage à la deuxième entrée** dans Jeu en local : `access violation ... writing address 0x103d` dans
+  `nn::os::CreateSystemEvent`, appelé par une fonction hôte (`kern_bind_system_event`) depuis un fil du jeu
+  (`nro+0xca4618`, `nro+0xca5220`), avant tout `ldn: Initialize` ; l'événement passé (0x102a ?) n'est pas une adresse.
+  **Prochain essai sans build** : `TRACE = host` dans `mtf.ini`, une seule entrée dans Jeu en local : le journal donne
+  la première fois que le jeu appelle chaque fonction hôte, avec d'où (`host call ... from ...`).
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
