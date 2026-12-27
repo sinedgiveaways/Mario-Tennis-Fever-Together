@@ -363,6 +363,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`nro+0xca4618`, `nro+0xca5220`), avant tout `ldn: Initialize` ; l'événement passé (0x102a ?) n'est pas une adresse.
   **Prochain essai sans build** : `TRACE = host` dans `mtf.ini`, une seule entrée dans Jeu en local : le journal donne
   la première fois que le jeu appelle chaque fonction hôte, avec d'où (`host call ... from ...`).
+- **Essai `TRACE = host`** (27/12/2026, mainteneur, `test-7946c87`, `leeeogs.7z` déposé sur `mkw-analysis`) : après
+  `AttachStateChangeEvent`, le jeu appelle `GetDisconnectReason` puis `GetNetworkInfo`, et l'erreur suit. **Cause
+  trouvée** : à `nro+0x80e45c` le jeu masque le Result de `GetNetworkInfo` (`& 0x3fffff & ~0x1e00`) et ne continue
+  que pour `0x40cb` (module 203 de `nn::ldn`, description 32, état invalide : pas encore de réseau) ; `ldn.c` de MTF
+  Recomp rendait `0x20a2` (module 162, description 16). **Corrigé à vérifier** : les Results de `ldn.h` passent au
+  module 203, l'état invalide à `0x40cb` ; `tests/ldn` (cas `info_before_network`) échoue sans. Les descriptions de
+  `UNAVAILABLE` (1) et `CONNECTION_FAILED` (22) restent celles de MTF, non vérifiées.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

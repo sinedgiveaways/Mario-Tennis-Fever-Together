@@ -17,11 +17,17 @@ enum {
     LDN_STATE_ERROR = 6,
 };
 
+// nn::ldn's Results are of module 203 (0xCB): Result = description << 9 | module. MTF Recomp's had module 162 (0xA2);
+// the game tells "no network yet" apart from a real failure by the module and description: right after
+// GetNetworkInfo (nro+0x80e45c) it masks the Result with 0x3fffff & ~0x1e00 and goes on only for 0x40cb (description
+// 32, invalid state), else shows the error 0x2 0x90e 0x8 0x7 and leaves Jeu en local (the maintainer's TRACE = host
+// log, 27/12/2026). Invalid state takes the description the game checks (MTF Recomp's was 16); the other two keep
+// MTF Recomp's descriptions under the right module (not checked against the game yet).
 enum {
     LDN_RES_OK = 0,
-    LDN_RES_UNAVAILABLE = 0x2A2u,
-    LDN_RES_INVALID_STATE = 0x20A2u,
-    LDN_RES_CONNECTION_FAILED = 0x2CA2u,
+    LDN_RES_UNAVAILABLE = 0x2CBu,          // description 1
+    LDN_RES_INVALID_STATE = 0x40CBu,       // description 32
+    LDN_RES_CONNECTION_FAILED = 0x2CCBu,   // description 22
 };
 
 #pragma pack(push, 1)

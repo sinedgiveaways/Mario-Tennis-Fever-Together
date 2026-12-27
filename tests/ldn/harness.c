@@ -200,7 +200,24 @@ static void case_other_version(void) {
     failed |= was;
 }
 
+// Jeu en local asks GetNetworkInfo right after Initialize, before any network: the game goes on only when the Result,
+// masked as at nro+0x80e45c, is nn::ldn's invalid state (0x40cb); anything else shows an error (27/12/2026)
+static void case_info_before_network(void) {
+    g_case = "info_before_network";
+    int was = failed;
+    failed = 0;
+    ldn_finalize();
+    CHECK(ldn_initialize() == LDN_RES_OK, "not initialized");
+    LdnNetworkInfo net;
+    uint32_t r = ldn_get_network_info(&net);
+    CHECK(((r & 0x3fffffu) & 0xffffe1ffu) == 0x40cbu, "GetNetworkInfo -> %#x, the game wants invalid state 0x40cb", r);
+    ldn_finalize();
+    if (!failed) printf("ok %s\n", g_case);
+    failed |= was;
+}
+
 int main(void) {
+    case_info_before_network();
     case_two_pcs();
     case_other_version();
     return failed;
