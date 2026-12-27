@@ -29,9 +29,26 @@ static void unavailable(Cpu *c) { ret_x(c, RES_UNAVAILABLE); }
 static void zero(Cpu *c) { ret_x(c, 0); }
 
 // ---- nn::ldn: local wireless (Link Play) via ldn.c when MTF_NET=ldn, or offline when MTF_NET=offline.
-static void ldn_ov_init(Cpu *c) { uint32_t r = ldn_initialize(); rt_log("ldn: Initialize() -> %#x", r); ret_x(c, r); }
+static volatile int32_t ldn_said_state, ldn_said_protocol;
+static void ldn_ov_init(Cpu *c) {
+    uint32_t r = ldn_initialize();
+    plat_xchg32(&ldn_said_state, 0), plat_xchg32(&ldn_said_protocol, 0);
+    rt_log("ldn: Initialize() -> %#x", r);
+    ret_x(c, r);
+}
 static void ldn_ov_fini(Cpu *c) { (void)c; rt_log("ldn: Finalize()"); ldn_finalize(); }
-static void ldn_ov_state(Cpu *c) { ret_x(c, ldn_get_state()); }
+// Jeu en local stopped right after Initialize (27/12/2026, test-d2caab0: Initialize, Finalize, then an error with no
+// other ldn line): the state it read and the protocol it set, each logged once per Initialize, say how far it went.
+static void ldn_ov_state(Cpu *c) {
+    uint32_t st = ldn_get_state();
+    if (!plat_xchg32(&ldn_said_state, 1)) rt_log("ldn: GetState() -> %u (first since Initialize)", st);
+    ret_x(c, st);
+}
+// SetProtocol: a Result or void in the SDK; 0 for either (it was left with whatever x0 held)
+static void ldn_ov_protocol(Cpu *c) {
+    if (!plat_xchg32(&ldn_said_protocol, 1)) rt_log("ldn: SetProtocol(%llu)", (unsigned long long)arg_x(c, 0));
+    ret_x(c, 0);
+}
 static void ldn_ov_attach(Cpu *c) {
     rt_log("ldn: AttachStateChangeEvent(%#llx)", (unsigned long long)arg_x(c, 0));
     kern_bind_system_event(c, arg_x(c, 0), 0);
@@ -74,7 +91,7 @@ HOST_OVERRIDE("_ZN2nn3ldn10InitializeEv", ldn_ov_init);
 HOST_OVERRIDE("_ZN2nn3ldn8FinalizeEv", ldn_ov_fini);
 HOST_OVERRIDE("_ZN2nn3ldn8GetStateEv", ldn_ov_state);
 HOST_OVERRIDE("_ZN2nn3ldn22AttachStateChangeEventEPNS_2os15SystemEventTypeE", ldn_ov_attach);
-HOST_OVERRIDE("_ZN2nn3ldn11SetProtocolENS0_8ProtocolE", nothing);
+HOST_OVERRIDE("_ZN2nn3ldn11SetProtocolENS0_8ProtocolE", ldn_ov_protocol);
 HOST_OVERRIDE("_ZN2nn3ldn11OpenStationEv", ldn_ov_open_station);
 HOST_OVERRIDE("_ZN2nn3ldn12CloseStationEv", ldn_ov_close_station);
 HOST_OVERRIDE("_ZN2nn3ldn15OpenAccessPointEv", ldn_ov_open_ap);
@@ -383,8 +400,11 @@ HOST_OVERRIDE("_ZN2nn4time39AsyncEnsureNetworkClockAvailabilityTask9GetResultEv"
 // nn::ldn's Initialize and Finalize the game showed one (27/12/2026), with no other line to say why.
 static void err_show_variant(Cpu *c) {
     const uint32_t *v = arg_p(c, 0);
-    if (v) rt_log("[RED] err: the game asks to show an error (ErrorResultVariant %#x %#x %#x)", v[0], v[1], v[2]);
-    else rt_log("[RED] err: the game asks to show an error (ErrorResultVariant)");
+    char from[160];
+    ldr_describe(c->x[30], from, sizeof from);
+    if (v) rt_log("[RED] err: the game asks to show an error (ErrorResultVariant %#x %#x %#x %#x, from %s)", v[0], v[1],
+                  v[2], v[3], from);
+    else rt_log("[RED] err: the game asks to show an error (ErrorResultVariant, from %s)", from);
 }
 static void swkbd_show(Cpu *c) {
     (void)c;

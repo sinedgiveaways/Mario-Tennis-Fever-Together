@@ -347,6 +347,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   la phase 3.
 - **À essayer** : 1. un PC, « Jeu en local », créer une partie, envoyer le log ; 2. deux PC au même build, l'un crée,
   l'autre cherche ; le pare-feu de Windows doit autoriser le jeu sur les réseaux privés.
+- **Essai de `test-d2caab0`** (27/12/2026, mainteneur, un PC, `loglas.7z`) : « il se passe rien ». À chaque entrée
+  dans Jeu en local : `ldn: Initialize() -> 0`, aussitôt `ldn: Finalize()`, puis `err: ... (ErrorResultVariant 0x2
+  0x90e 0x2)` (5 fois) ; aucun autre appel `ldn` journalisé (ni Scan, ni CreateNetwork). L'applet d'erreur ne fait que
+  journaliser : rien ne s'affiche, d'où « rien ». **Hypothèse** : `SetProtocol` (Switch 2) était répondu par « rien »,
+  `x0` gardant l'argument ; si le jeu y lit un Result, il voit un échec. Il rend maintenant 0, et le journal dit le
+  premier `GetState` et `SetProtocol` après chaque Initialize, et d'où vient l'erreur (`from ...`). Le code d'erreur
+  (0x90e = 2318, 2 ?) reste à comprendre.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
