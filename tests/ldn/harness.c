@@ -216,8 +216,36 @@ static void case_info_before_network(void) {
     failed |= was;
 }
 
+// Jeu en local scans before it hosts: the control socket opened by OpenStation is on a port of the system's choice,
+// and the network it creates next must still be on the control port the other PCs scan (27/12/2026: « network created
+// on port 65132 »). The port comes from MTF_LDN_PORT, set by run.py to a free one.
+static void case_host_after_scan(void) {
+    g_case = "host_after_scan";
+    int was = failed;
+    failed = 0;
+    uint16_t want = (uint16_t)atoi(getenv("MTF_LDN_PORT"));
+    ldn_finalize();
+    if (g_ctrl_sock != INVALID_SOCKET) closesocket(g_ctrl_sock), g_ctrl_sock = INVALID_SOCKET, g_ctrl_port = 0;
+    CHECK(ldn_initialize() == LDN_RES_OK && ldn_open_station() == LDN_RES_OK, "station not opened");
+    CHECK(g_ctrl_port != want, "the scan's socket is already on the control port %u", want);
+    ldn_close_station();
+    CHECK(ldn_open_access_point() == LDN_RES_OK, "access point not opened");
+    LdnNetworkConfig nc = {0};
+    nc.node_count_max = 4;
+    CHECK(ldn_create_network(&nc, NULL, NULL) == LDN_RES_OK, "network not created");
+    CHECK(g_ctrl_port == want, "the network is on port %u, the other PCs scan %u", g_ctrl_port, want);
+    struct sockaddr_in sa;
+    socklen_t sl = sizeof sa;
+    CHECK(getsockname(g_ctrl_sock, (struct sockaddr *)&sa, &sl) == 0 && ntohs(sa.sin_port) == want,
+          "the socket itself is not on port %u", want);
+    ldn_finalize();
+    if (!failed) printf("ok %s\n", g_case);
+    failed |= was;
+}
+
 int main(void) {
     case_info_before_network();
+    case_host_after_scan();
     case_two_pcs();
     case_other_version();
     return failed;

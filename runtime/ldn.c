@@ -350,10 +350,46 @@ static void ldn_ctrl_thread(void *arg) {
     }
 }
 
+// A host must listen on the control port the other PCs scan (MTF_LDN_PORT, 11452). Jeu en local scans first
+// (OpenStation, Scan, CloseStation twice), which opened the socket on a port of the system's choice, then created its
+// network there (« network created on port 65132 », the maintainer's log, 27/12/2026): no scan from another PC
+// could reach it. Hosting moves the socket to the control port; when that port is taken (a second game on the same
+// PC) the socket stays where it is, as before.
+static int ctrl_bind(SOCKET s, uint16_t port) {
+    struct sockaddr_in sa = {0};
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = INADDR_ANY;
+    sa.sin_port = htons(port);
+    return bind(s, (const struct sockaddr *)&sa, sizeof sa) == 0;
+}
+
+static void ctrl_move_to_host_port(void) {
+    uint16_t want = base_ctrl_port();
+    if (g_ctrl_port == want) return;
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return;
+    BOOL bc = TRUE;
+    setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char *)&bc, sizeof bc);
+    sock_set_nonblock(s, 1);
+    if (!ctrl_bind(s, want)) {
+        closesocket(s);
+        rt_log("ldn: control port %u taken, the game stays on port %u (other PCs will not find it)", want, g_ctrl_port);
+        return;
+    }
+    SOCKET old = g_ctrl_sock;
+    g_ctrl_sock = s;   // the control thread reads it at each receive
+    g_ctrl_port = want;
+    closesocket(old);
+    rt_log("ldn: control UDP socket moved to port %u to host", want);
+}
+
 static void ensure_ctrl_started(int prefer_host_port) {
     wsa_init_once();
     if (!g_wsa_ok) return;
-    if (g_ctrl_sock != INVALID_SOCKET) return;
+    if (g_ctrl_sock != INVALID_SOCKET) {
+        if (prefer_host_port) ctrl_move_to_host_port();
+        return;
+    }
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return;
     BOOL bc = TRUE;

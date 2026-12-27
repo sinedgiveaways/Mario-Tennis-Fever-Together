@@ -386,6 +386,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   **Bug trouvé** : `Scan(max=0)`. `ldn_ov_scan` (de MTF Recomp) prenait le 5e argument (le canal, 0) pour la taille
   de la liste, qui est le 3e (24 à `nro+0x80bbcc`) : aucune recherche ne pouvait lister une partie. **Corrigé à
   vérifier** sur deux PC. Les autres signatures (Connect, CreateNetworkPrivate, SetAdvertiseData) relues : bonnes.
+- **Essai de `test-651814c`** (27/12/2026, mainteneur, `logs.7z` sur `mkw-analysis`, supprimé après analyse ; les
+  deux journaux viennent du même PC, RTX 4080) : `Scan(max=24, channel 0)` corrigé ; le jeu crée la partie et attend.
+  **Vérifié par le mainteneur** : avec 2 joueurs, la question propose manette locale, Steam ou navigateur.
+  **Bug trouvé** : « network created on port 65132 » : le jeu cherche d'abord (`OpenStation` ouvre le socket de
+  contrôle sur un port choisi par le système), puis crée sa partie sur ce même port ; les autres PC cherchent sur
+  11452 et ne l'auraient jamais trouvée. **Corrigé à vérifier** : héberger déplace le socket sur le port de contrôle
+  (`ctrl_move_to_host_port`), ou le laisse et le dit si ce port est pris (deux jeux sur un PC). `tests/ldn`
+  (`host_after_scan`) échoue sans.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

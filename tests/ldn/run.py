@@ -13,6 +13,7 @@ Usage: python tests/ldn/run.py   (CC: a C compiler, default "clang")
 import importlib.util
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -39,7 +40,11 @@ def main() -> int:
         exe = work / "harness"
         subprocess.run([*cc, "-std=gnu17", "-O1", "-g", "-Wall", "-Werror", "-pthread", f"-I{ROOT / 'runtime'}", f"-I{work}",
                         str(HERE / "harness.c"), str(ROOT / "runtime" / "ui_text.c"), "-o", str(exe)], check=True)
-        r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:   # the control port of case_host_after_scan
+            free.bind(("0.0.0.0", 0))
+            port = free.getsockname()[1]
+        env = {**os.environ, "MTF_LDN_PORT": str(port)}
+        r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, env=env)
         print(r.stdout, end="")
         bad = r.returncode != 0 or "FAIL" in r.stdout
     finally:
