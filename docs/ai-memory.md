@@ -219,6 +219,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `input_window_msg` passait au clavier à chaque touche ou clic dans la fenêtre (le menu F1 ouvert à la ligne 626 du
   journal, `font: icon device 2 -> 0` juste après). Les touches de l'invité étaient bien jetées. Corrigé par la
   décision « le clavier ne joue plus du tout » (branche `feat/controllers-only`).
+- Build de test **`test-73412df`** (« top », run 52057481583, SHA-256 du zip
+  `502ec888232d1afe0335a3001525a709fef1d0e668c460cef71fffe3b9f31e4d`) : #11, #12 et le retrait du clavier (#13).
 
 ## Plantage dans `tex_bl_copy` (27/12/2026, Kiro, branche `fix/texture-copy-crash`)
 
