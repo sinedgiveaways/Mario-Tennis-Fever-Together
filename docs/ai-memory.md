@@ -220,6 +220,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`runtime/tex_deswizzle.c:76`), avec la même pile invitée que le 1er plantage (`pc 0x70200015b0`, `lr nro+0x25474`,
   `nro+0x11f9398`). **Bug de MTF Recomp, pas de Steam** : leurs issues #47 et #50 (« closed with code 71 ») ont le même
   `pc 0x70200015b0`, le même `lr nro+0x25474` et une adresse lue en début de page. À étudier à part.
+- Build de test **`test-2079c76`** (« top », run 52046219832, SHA-256 du zip
+  `463bbd695515886ff0f345595e756a02494d75773829017c0d0244db1dbf4293`) avec ces deux corrections.
 
 ## Deuxième essai de `test-f57b63b` (27/12/2026, mainteneur, `logs4.7z`)
 
