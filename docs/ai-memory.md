@@ -32,6 +32,9 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **le Jeu en local sur le port 7777** (« il faut utiliser 7777 comme les autres projets ») : le port
+  de contrôle de `ldn.c` (11452 dans MTF Recomp, les mentions plus bas en parlent), comme la détection des parties LAN
+  d'Orbitals Together. `MTF_LDN_PORT` en choisit un autre.
 - 27/12/2026 : **désactiver le Mode dynamique** (« on peut le garder mais il faut des manettes spécifiques pour y
   jouer et si on va dans ce mode de jeu avec une manette Xbox on ne peut plus revenir en arrière donc il faut le
   désactiver, c'est beaucoup plus simple pour nous ») : une exception voulue par le mainteneur à « corriger, pas
