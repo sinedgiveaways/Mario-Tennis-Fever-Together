@@ -546,6 +546,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_PLAY] = "Play with the connected controllers",
     [UI_NOTICE_MP_AGAIN] = "Choose the mode again to start the match.",
     [UI_NOTICE_MOTION_ONLY] = "Mode dynamique needs the console's motion controllers: it is off here.",
+    [UI_NOTICE_LDN_VERSION] = "Jeu en local: a PC with another version of Mario Tennis Fever Together was found. Update "
+        "both PCs to the same version.",
     [UI_NOTICE_RPT_INVITE_READY] = "Steam's invite list is open: once your friends have joined, choose the mode again (with more "
         "players for them).",
 };
@@ -1126,6 +1128,8 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_PLAY] = "Jouer avec les manettes branchées",
     [UI_NOTICE_MP_AGAIN] = "Choisissez à nouveau le mode pour lancer le match.",
     [UI_NOTICE_MOTION_ONLY] = "Le Mode dynamique demande les manettes à détection de mouvement de la console : il est désactivé ici.",
+    [UI_NOTICE_LDN_VERSION] = "Jeu en local : un PC avec une autre version de Mario Tennis Fever Together a été trouvé. "
+        "Mettez les deux PC à la même version.",
     [UI_NOTICE_RPT_INVITE_READY] = "La liste d'invitation de Steam est ouverte : quand vos amis ont rejoint, choisissez à nouveau le "
         "mode (avec plus de joueurs pour eux).",
 };

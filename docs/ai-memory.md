@@ -326,6 +326,28 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
 
+## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
+
+- **Étude de `runtime/ldn.c`** (MTF Recomp, « clean-room », 838 lignes) : **actif par défaut** (`MTF_NET` vide ;
+  `MTF_NET=offline` le coupe ; les commentaires qui disent `MTF_NET=ldn` sont faux). Un port de contrôle UDP (11452,
+  `MTF_LDN_PORT`) ; la recherche envoie à 255.255.255.255, à 127.0.0.1 et à `MTF_LDN_HOST`, et attend 200 ms ;
+  rejoindre, synchronisation, table des ports ; adresses virtuelles 10.114.0.x (hôte 10.114.0.1). Sockets du jeu en
+  **UDP seulement** (pas de Connect, Listen, Accept : un jeu qui en aurait besoin s'arrêterait sur une erreur nommée).
+  Pas de contrôle du mot de passe du réseau. Écrit pour deux jeux sur un même PC.
+- **Bug trouvé et corrigé** : l'hôte se décrit à 127.0.0.1 ; entre deux PC, la station envoyait les paquets de jeu
+  pour l'hôte à elle-même et prenait ceux de l'hôte pour un inconnu. Elle garde maintenant l'adresse d'où viennent les
+  paquets de l'hôte. `tests/ldn` (nouveau, dans Checks) échoue sans la correction.
+- **Ajouté** : chaque réponse de recherche porte la version du build ; une partie d'une autre version n'est pas listée
+  (ligne `ldn: a game of another version at ...` et un message), le mainteneur voulant « la même version du jeu et
+  du lanceur ». Le journal donne aussi le code de l'erreur que le jeu affiche (`ErrorResultVariant ...`).
+- **Inconnu** : si « Jeu en local » va jusqu'à `CreateNetwork` et `Scan`. Un log du 27/12/2026 (03:14) montre
+  `ldn: Initialize() -> 0`, `ldn: Finalize()`, puis « the game asks to show an error » : le jeu a peut-être refusé
+  quelque chose juste après. À voir avec le code d'erreur.
+- **GameShare** passe par `nn::streamplay` (prêt, sans session ni invité, `ov_net.c`), pas par `nn::ldn` : sujet de
+  la phase 3.
+- **À essayer** : 1. un PC, « Jeu en local », créer une partie, envoyer le log ; 2. deux PC au même build, l'un crée,
+  l'autre cherche ; le pare-feu de Windows doit autoriser le jeu sur les réseaux privés.
+
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
 - **Schéma** : [modes.fr.md](modes.fr.md) (et `modes.md`), d'après la liste du mainteneur, ses vidéos

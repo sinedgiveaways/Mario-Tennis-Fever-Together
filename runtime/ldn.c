@@ -39,6 +39,8 @@ static void sock_set_nonblock(SOCKET s, int nb) {
 #include "host.h"
 #include "ldn.h"
 #include "platform/platform.h"
+#include "ui/menu.h"
+#include "ui_text.h"
 
 #define LDN_MAGIC 0x314E444Cu /* 'LDN1' */
 #define LDN_DEFAULT_PORT 11452
@@ -121,6 +123,16 @@ typedef struct {
 static LdnSock g_socks[LDN_MAX_SOCKS];
 static _Thread_local int g_last_errno;
 
+// The build's version, in each scan answer (the header's port_b): a station lists only the games of its own version,
+// as both PCs need the same game and launcher (the maintainer, 27/12/2026: « 2 pc ayant la même version du jeu et du
+// lanceur »). Never 0, which earlier builds sent.
+static uint16_t version_tag(void) {
+    uint32_t h = 2166136261u;
+    for (const char *p = rt_port_version; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    uint16_t t = (uint16_t)(h ^ h >> 16);
+    return t ? t : 1;
+}
+
 int ldn_enabled(void) {
     const char *v = cfg_value("MTF_NET");
     return !v || !*v || strcmp(v, "offline") != 0;
@@ -197,11 +209,20 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
     case PKT_SCAN_REQ:
         if (g_state == LDN_STATE_ACCESS_POINT_CREATED) {
             send_ctrl_to(from->sin_addr.s_addr, ntohs(from->sin_port), PKT_SCAN_RSP, 0,
-                         g_ctrl_port, 0, &g_net, sizeof g_net);
+                         g_ctrl_port, version_tag(), &g_net, sizeof g_net);
         }
         break;
     case PKT_SCAN_RSP:
-        if (h.payload_len == sizeof(LdnNetworkInfo)) {
+        if (h.payload_len == sizeof(LdnNetworkInfo) && h.port_b != version_tag()) {
+            static uint32_t said_ip;
+            if (said_ip != from->sin_addr.s_addr) {
+                said_ip = from->sin_addr.s_addr;
+                rt_log("ldn: a game of another version at %u.%u.%u.%u, not listed (this one is %s)",
+                       (unsigned)(said_ip & 0xff), (unsigned)(said_ip >> 8 & 0xff), (unsigned)(said_ip >> 16 & 0xff),
+                       (unsigned)(said_ip >> 24 & 0xff), rt_port_version);
+                menu_notice(menu_text(UI_NOTICE_LDN_VERSION), 10);
+            }
+        } else if (h.payload_len == sizeof(LdnNetworkInfo)) {
             LdnNetworkInfo ni;
             memcpy(&ni, pl, sizeof ni);
             int idx = -1;
@@ -266,6 +287,13 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
             memcpy(&g_net, &sp->net, sizeof g_net);
             memcpy(g_peers, sp->peers, sizeof g_peers);
             memcpy(g_ports, sp->ports, sizeof g_ports);
+            // The host lists itself at 127.0.0.1 (peers[0], its own view): a station reaches it where its packets
+            // come from. Without this, between two PCs the station sent the host's packets to itself, and took the
+            // host's for a stranger's (fine with both games on one PC, where MTF Recomp tried it).
+            if (g_state != LDN_STATE_ACCESS_POINT_CREATED) {
+                g_peers[0].real_ip = from->sin_addr.s_addr;
+                g_peers[0].ctrl_port = ntohs(from->sin_port);
+            }
             if (h.type == PKT_JOIN_RSP) {
                 g_my_node = h.node_id;
                 g_state = LDN_STATE_STATION_CONNECTED;

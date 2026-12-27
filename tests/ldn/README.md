@@ -1,0 +1,12 @@
+# tests/ldn
+
+Jeu en local between two PCs (`runtime/ldn.c`, phase 2 of the plan, 27/12/2026). `harness.c` includes `ldn.c`,
+built for Linux, and hands it the control packets of a host on another PC (a socket on 127.0.0.2). It checks that a
+station reaches the host where its packets come from (the host lists itself at 127.0.0.1), that a game packet to
+10.114.0.1 reaches that PC and its answer reads as from 10.114.0.1, and that a host of another version is not listed.
+Run with `python tests/ldn/run.py` (`CC` to choose the compiler); the CI's Checks run it.
+
+| File | What it is |
+|---|---|
+| `harness.c` | `ldn.c` with stubs for the runtime, and the cases |
+| `run.py` | Builds the harness with `ui_text.c` and runs it |

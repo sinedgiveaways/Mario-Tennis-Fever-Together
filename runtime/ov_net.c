@@ -379,7 +379,13 @@ HOST_OVERRIDE("_ZN2nn4time39AsyncEnsureNetworkClockAvailabilityTask9StartTaskEv"
 HOST_OVERRIDE("_ZN2nn4time39AsyncEnsureNetworkClockAvailabilityTask9GetResultEv", unavailable);
 
 // ---- applets: the error applet is logged, the keyboard is cancelled, the profanity filter finds nothing
-static void err_show_variant(Cpu *c) { (void)c; rt_log("[RED] err: the game asks to show an error (ErrorResultVariant)"); }
+// The variant's first words (its kind, then a Result or an error code): which failure the game shows. After
+// nn::ldn's Initialize and Finalize the game showed one (27/12/2026), with no other line to say why.
+static void err_show_variant(Cpu *c) {
+    const uint32_t *v = arg_p(c, 0);
+    if (v) rt_log("[RED] err: the game asks to show an error (ErrorResultVariant %#x %#x %#x)", v[0], v[1], v[2]);
+    else rt_log("[RED] err: the game asks to show an error (ErrorResultVariant)");
+}
 static void swkbd_show(Cpu *c) {
     (void)c;
     rt_log("[RED] swkbd: the game opens the software keyboard; the host cancels it");
