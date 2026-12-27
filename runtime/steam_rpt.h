@@ -1,10 +1,11 @@
 // Steam Remote Play Together (steam_rpt.c): Steam streams the game's window and sound to friends, and each guest's
-// controller or keyboard becomes a player of local multiplayer. Off unless MTF_STEAM_APPID (steam_appid in mtf.ini)
+// controller becomes a player of local multiplayer (their keyboards play no one). Off unless MTF_STEAM_APPID (steam_appid in mtf.ini)
 // names the Steam App ID to run as (auto: the one Steam passes to a game it starts); steam_api64.dll is loaded at run
 // time from the program's folder (steam_flat.h), so nothing changes for a player without it. docs/remote-play.md has
 // the set-up.
 // From MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, runtime/steam/steam_rpt.h, MIT, the maintainer's own
-// code), adapted: MTF_ settings, no typed App ID list, no question when controllers are missing (the invite list opens).
+// code), adapted: MTF_ settings, no typed App ID list, no question when controllers are missing (the invite list opens),
+// no guest keyboards.
 #pragma once
 #include <stddef.h>
 

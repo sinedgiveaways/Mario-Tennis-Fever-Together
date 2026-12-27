@@ -19,19 +19,6 @@ int input_player_connected(int player);
 int input_connected_count(void);
 void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 uint64_t input_idle_ns(void);   // since a button was last held or a stick last pushed
-// Steam Remote Play Together (steam_rpt.c). A guest's controller is a Steam virtual gamepad, which takes the next free
-// player like any controller; the ones listed while no guest is connected are the host's own through Steam Input.
-// input_guest_pads: the players on a guest's gamepad (a Steam virtual one, or any opened while a guest was connected).
-// Remote keyboards: a player 2-4 fed by a guest's keys instead of a gamepad, on player 1's key table.
-// input_remote_attach takes the first player with neither a gamepad, a remote keyboard nor a browser player
-// (stream_host.h), -1 when none is free; input_remote_key holds or releases a key (input_map.h KEY_*);
-// input_remote_detach frees the player. input_key_of_usb: the key id of a USB HID keyboard usage (Steam's scancodes,
-// as SDL's), 0 for a key without one. Any thread.
-int input_guest_pads(void);
-int input_remote_attach(void);
-void input_remote_detach(int player);
-void input_remote_key(int player, int key, int down);
-int input_key_of_usb(int usage);
 enum { INPUT_DEV_KEYBOARD, INPUT_DEV_NINTENDO, INPUT_DEV_XBOX, INPUT_DEV_PLAYSTATION };
 int input_last_device(void);    // last active input device (keyboard or connected gamepad type)
 #include "input_map.h"

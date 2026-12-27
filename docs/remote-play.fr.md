@@ -1,7 +1,7 @@
 # Steam Remote Play Together
 
 Des amis qui ne sont pas dans la pièce jouent en multijoueur local (jusqu'à 4 joueurs) : Steam leur envoie l'image et
-le son du jeu, et leur manette ou leur clavier devient le joueur 2, 3 ou 4. Il leur faut seulement Steam, l'application
+le son du jeu, et leur manette devient le joueur 2, 3 ou 4. Il leur faut seulement Steam, l'application
 Steam Link, ou un navigateur avec un lien d'invité, pas le jeu. ([English version](remote-play.md).)
 
 C'est désactivé par défaut et ne change rien tant que ce n'est pas réglé. Le code vient de MKW Together et d'Orbitals
@@ -41,9 +41,9 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
   `STEAM_INVITE = off` dans `mtf.ini` l'en empêche.
 - La manette d'un invité devient le joueur libre suivant à partir du 2 (un message dit lequel). Steam peut la donner
   comme manette virtuelle Steam ou sous son propre type (une DualSense, 27/12/2026) : toute manette qui apparaît pendant
-  qu'un invité est connecté est prise pour la sienne. Un invité sans manette reçoit un
-  joueur à la première touche qu'il presse après 5 secondes, avec les touches du joueur 1 (ZQSD/WASD, K, J...). Échap,
-  F1, F10 et F11 restent à vous.
+  qu'un invité est connecté est prise pour la sienne.
+- Le clavier et la souris d'un invité ne jouent personne et n'atteignent pas votre fenêtre (choix du mainteneur,
+  27/12/2026) : chaque invité a besoin d'une manette.
 - Votre propre manette passée par Steam Input reste le joueur 1.
 
 ## Ce que dit le journal
@@ -53,7 +53,7 @@ Dans `logs/mtf-together-<date>.log`, dans cet ordre :
 - `boot: started by Steam's %command%: ... left out` : Steam a lancé le programme ;
 - `steam: running as App ID 1118310; Remote Play Together ready` ;
 - `steam: <nom> joined (session ...)` ;
-- `input: gamepad 2 "..." (a Remote Play guest's)`, ou `input: player 2 on a Remote Play guest's keyboard` ;
+- `input: gamepad 2 "..." (a Remote Play guest's)` ou `(appeared while a Remote Play guest is connected: a guest's)` ;
 - quand ça ne peut pas marcher : `steam: Remote Play Together is off: <raison>`, aussi affiché en haut de l'image.
 
 ## Pas encore connu

@@ -2,7 +2,7 @@
 
 Steam Remote Play Together's runtime side, `runtime/steam_rpt.c`, built for the host with a mock of Steam in place of
 `steam_api64.dll`: start-up and each way it can fail, the invite list when the game lacks controllers, guests joining
-and leaving, a guest's keyboard as a player (not in their first 5 s, not for a guest with a controller), the guest link
+and leaving, the guests' keys kept out of the game, the guest link
 (never logged), and Automatic's remembered App ID. Run with `python tests/steam/run.py` (clang 17 or newer, `CC` to
 choose another); the CI's Checks run it.
 

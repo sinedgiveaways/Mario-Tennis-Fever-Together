@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **pas de clavier pour les invités Steam Remote Play Together** (« la fonctionnalité clavier on n'en veut
+  pas ») : chaque invité joue avec une manette. Les touches et la souris des invités sont prises par l'entrée directe
+  de Steam puis jetées, pour qu'ils ne puissent pas jouer le joueur 1 ni ouvrir le menu.
+
 - 26/12/2026 : on **reprend uniquement ce qui nous intéresse** de MTF Recomp, sans fork complet (voir AGENTS.md).
 - 26/12/2026 : ordre du travail : briques connues, puis étude du jeu entre plusieurs PC (plan ci-dessus).
 - 26/12/2026 : dépôt privé ; une mémoire partagée pour toutes les IA, dans ce fichier.
@@ -171,7 +175,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   anglais et en français.
 - **Joueurs** : la manette d'un invité (manette virtuelle Steam 28DE:11FF) prend le joueur libre suivant à partir du 2 ;
   une manette virtuelle vue sans invité pendant 2 s est celle de l'hôte (laissée de côté à côté d'une manette directe) ;
-  le clavier d'un invité sans manette devient un joueur à sa première touche après 5 s (touches du joueur 1).
+  le clavier d'un invité sans manette devenait un joueur à sa première touche après 5 s : **retiré le 27/12/2026**
+  (décision du mainteneur, voir « Décisions du mainteneur »).
 - **Zip** : `tools/steamlib.py` récupère `steam_api64.dll` (Steamworks SDK 1.65, SHA-256 fixés, comme MKW et Orbitals),
   `make_release.py` le met à côté de `Mtf-together.exe`, `test-build.yml` le lance.
 - **Vérifié ici** : le runtime compile (llvm-mingw, 0 erreur, 0 avertissement `-Wall`) et se lie (seuls manquent les

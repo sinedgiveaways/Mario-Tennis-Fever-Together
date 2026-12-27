@@ -479,8 +479,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_LAUNCH_SOURCE_LAST] = "the copy of the last setup",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
     [UI_MENU_RPT_INTRO] = "Friends play local multiplayer from their own PC: Steam streams the picture and the sound to "
-        "them, and their controller or keyboard becomes player 2 to 4. They need only Steam, the Steam "
-        "Link app, or a browser with a guest link. The game must be started from Steam "
+        "them, and their controller becomes player 2 to 4 (a keyboard plays no one). They need only Steam, the "
+        "Steam Link app, or a browser with a guest link. The game must be started from Steam "
         "(docs/remote-play.md).",
     [UI_MENU_RPT_APPID] = "Steam App ID:",
     [UI_MENU_RPT_APPID_OFF] = "Off",
@@ -499,15 +499,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_NOTICE_RPT_JOINED] = "%s joined through Steam Remote Play Together",
     [UI_NOTICE_RPT_LEFT] = "%s left",
     [UI_NOTICE_RPT_PAD] = "A guest's controller is player %d",
-    [UI_NOTICE_RPT_KEYBOARD] = "%s plays player %d with the keyboard",
-    [UI_NOTICE_RPT_FULL] = "%s: no free player for the keyboard",
     [UI_NOTICE_RPT_NO_OVERLAY] = "The Steam overlay did not open: start the game from Steam, or send a guest link (F1 > "
         "Multiplayer)",
     [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together is off: %s",
     [UI_NOTICE_RPT_INVITE] = "%d players, %d with a controller: Steam's invite list is open. Once your friends have joined and "
         "pressed a button, choose the mode again.",
-    [UI_NOTICE_RPT_WAIT] = "%d players, %d with a controller: your guests press a button on their controller (or a key), "
-        "then choose the mode again.",
+    [UI_NOTICE_RPT_WAIT] = "%d players, %d with a controller: your guests press a button on their controller, then "
+        "choose the mode again.",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -1017,7 +1015,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
     [UI_MENU_RPT_INTRO] = "Des amis jouent en multijoueur local depuis leur PC : Steam leur envoie l'image et le son, et "
-        "leur manette ou leur clavier devient le joueur 2 à 4. Il leur faut seulement Steam, "
+        "leur manette devient le joueur 2 à 4 (un clavier ne joue pas). Il leur faut seulement Steam, "
         "l'application Steam Link, ou un navigateur avec un lien d'invité. Le jeu doit être lancé depuis "
         "Steam (docs/remote-play.md).",
     [UI_MENU_RPT_APPID] = "App ID Steam :",
@@ -1037,15 +1035,13 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_NOTICE_RPT_JOINED] = "%s a rejoint par Steam Remote Play Together",
     [UI_NOTICE_RPT_LEFT] = "%s est parti",
     [UI_NOTICE_RPT_PAD] = "La manette d'un invité est le joueur %d",
-    [UI_NOTICE_RPT_KEYBOARD] = "%s joue le joueur %d au clavier",
-    [UI_NOTICE_RPT_FULL] = "%s : aucun joueur libre pour le clavier",
     [UI_NOTICE_RPT_NO_OVERLAY] = "L'overlay Steam ne s'est pas ouvert : lancez le jeu depuis Steam, ou envoyez un lien d'invité "
         "(F1 > Multijoueur)",
     [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together est désactivé : %s",
     [UI_NOTICE_RPT_INVITE] = "%d joueurs, %d avec une manette : la liste d'invitation de Steam est ouverte. Quand vos amis ont "
         "rejoint et appuyé sur un bouton, choisissez à nouveau le mode.",
-    [UI_NOTICE_RPT_WAIT] = "%d joueurs, %d avec une manette : vos invités appuient sur un bouton de leur manette (ou une "
-        "touche), puis choisissez à nouveau le mode.",
+    [UI_NOTICE_RPT_WAIT] = "%d joueurs, %d avec une manette : vos invités appuient sur un bouton de leur manette, puis "
+        "choisissez à nouveau le mode.",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

@@ -1,19 +1,19 @@
 // Steam Remote Play Together (steam_rpt.h). With MTF_STEAM_APPID set (a number, or auto: the game Steam started), the
 // game process starts Steam's API as that App ID before the game boots; Steam then streams the window and the sound to
-// the guests itself, and this file turns the guests into players:
-//   - a guest's controller is a Steam virtual gamepad on the host, which input.c gives to the next free player once SDL
-//     lists it (SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD, set here);
-//   - a guest's keyboard comes through Remote Play's direct input (SDK 1.62+): at the guest's first key with a binding
-//     it becomes a player of its own (input_remote_*, input.h), on the host's key table, when some guest has no
-//     controller (more guests than guest gamepads and keyboard players) and not in the guest's first 5 s.
-// The steam thread runs Steam's callbacks (manual dispatch: nothing of Steam's runs on a game thread), reads the
+// the guests itself. A guest's controller reaches the host as a gamepad, which input.c gives to the next free player
+// from 2 once SDL lists it (SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD, set here). A guest's keyboard plays no one
+// (the maintainer, 27/12/2026: « la fonctionnalité clavier on n'en veut pas »): Remote Play's direct input (SDK 1.62+)
+// takes the guests' keys and mice away from the host's window, and their events are dropped, so a guest cannot play
+// player 1 or open the menu with them.
+// The steam thread runs Steam's callbacks (manual dispatch: nothing of Steam's runs on a game thread), drains the
 // guests' keys every 8 ms and carries out the menu's buttons (invite through the overlay, a guest link).
 //
 // From MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, runtime/steam/steam_rpt.c, MIT, the maintainer's own
 // code), adapted to this runtime: MTF_ settings and mtf.ini, the program's folder, no typed App ID list, no question
-// when controllers are missing (the invite list opens), no signal handlers to give back (Windows only). Written there
+// when controllers are missing (the invite list opens), no guest keyboards, no signal handlers to give back (Windows
+// only). Written there
 // from the public Steamworks SDK 1.65 headers (steam_flat.h). The idea of running under a chosen App ID and of mapping
-// guests' virtual gamepads and Remote Play keyboards to players comes from Eglantine's Remote Play Together extension
+// guests' virtual gamepads to players comes from Eglantine's Remote Play Together extension
 // (github.com/damienjacinto/eglantine-remote-play-together); that code is GPL-3.0 and none of it is copied here.
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +21,6 @@
 
 #include "cfg.h"
 #include "host.h"
-#include "input.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "steam_flat.h"
@@ -30,9 +29,6 @@
 #include "ui_text.h"
 
 enum { TICK_NS = 8000000, SYNC_NS = 1000000000, MAX_GUESTS = 8, EVENTS = 32 };
-// A guest's keys in their first 5 s give no player: their controller, if they have one, reaches SDL several seconds
-// after the session starts (MKW Together's users' logs), and a keyboard player taken first would give them two players.
-#define KEY_WAIT_NS 5000000000ull
 enum { LINK_NONE, LINK_WAITING, LINK_READY, LINK_REFUSED };
 
 static SteamApi api;
@@ -50,10 +46,7 @@ static char link_url[1024];
 // The steam thread's own.
 typedef struct {
     SteamSession id;
-    int player;       // the player of the guest's keyboard, -1 before the first key
-    int full;         // a key found no free player (said once)
-    int held;         // a key came while every guest had a controller (logged once)
-    uint64_t joined_ns;
+    int keys_logged;   // a key of theirs was dropped (said once)
     char name[64];
 } Guest;
 static Guest guests[MAX_GUESTS];
@@ -196,10 +189,9 @@ static int guest_index(SteamSession id) {
     return -1;
 }
 
-static void notice(UiTextId fmt, const char *name, int player) {
+static void notice(UiTextId fmt, const char *name) {
     char text[200];
-    if (fmt == UI_NOTICE_RPT_KEYBOARD) snprintf(text, sizeof text, menu_text(fmt), name, player + 1);
-    else snprintf(text, sizeof text, menu_text(fmt), name);
+    snprintf(text, sizeof text, menu_text(fmt), name);
     menu_notice(text, 5);
 }
 
@@ -207,23 +199,22 @@ static void add_guest(SteamSession id) {
     if (!id || guest_index(id) >= 0) return;
     if (n_guests == MAX_GUESTS) { rt_log("steam: guest session %u ignored: %d guests already", id, MAX_GUESTS); return; }
     Guest *g = &guests[n_guests++];
-    *g = (Guest){.id = id, .player = -1, .joined_ns = plat_now_ns()};
+    *g = (Guest){.id = id};
     const char *persona = friends ? api.persona_name(friends, api.session_steam_id(rp, id)) : NULL;
     const char *client = api.session_client_name(rp, id);
     snprintf(g->name, sizeof g->name, "%s", persona && *persona ? persona : client && *client ? client : "Guest");
     if (direct_input) api.mouse_visible(rp, id, false);   // the guest plays with a controller or keys, not a cursor
     plat_xchg32(&g_guests, n_guests);
     rt_log("steam: %s joined (session %u, %s; %d guests)", g->name, id, client ? client : "unknown device", n_guests);
-    notice(UI_NOTICE_RPT_JOINED, g->name, 0);
+    notice(UI_NOTICE_RPT_JOINED, g->name);
 }
 
 static void remove_guest(int i) {
     Guest g = guests[i];
     guests[i] = guests[--n_guests];
-    if (g.player >= 0) input_remote_detach(g.player);
     plat_xchg32(&g_guests, n_guests);
     rt_log("steam: %s left (session %u; %d guests)", g.name, g.id, n_guests);
-    notice(UI_NOTICE_RPT_LEFT, g.name, 0);
+    notice(UI_NOTICE_RPT_LEFT, g.name);
 }
 
 // Steam's list of sessions over ours, once a second: a callback missed (sessions from before the start) changes nothing.
@@ -265,43 +256,17 @@ static void callbacks(void) {
     }
 }
 
-static int keyboard_players(void) {
-    int n = 0;
-    for (int i = 0; i < n_guests; i++) n += guests[i].player >= 0;
-    return n;
-}
-
-// The guests' keys (direct input). A key without a key id (Esc, F1, F10, F11: the host's menu and window) is dropped.
-static void read_keys(void) {
+// The guests' keys and mouse (direct input): dropped, so that they reach neither a player nor the host's window.
+static void drop_keys(void) {
     SteamRemoteInput ev[EVENTS];
     uint32_t n;
     do {
         n = api.get_input(rp, ev, EVENTS);
         for (uint32_t i = 0; i < n && i < EVENTS; i++) {
-            int down = ev[i].type == STEAM_RP_KEY_DOWN;
-            if (!down && ev[i].type != STEAM_RP_KEY_UP) continue;
-            int gi = guest_index(ev[i].session), key = input_key_of_usb(ev[i].key.scancode);
-            if (gi < 0 || !key) continue;
-            Guest *g = &guests[gi];
-            // A keyboard is a player only for a guest without a controller. Steam does not say whose a controller is,
-            // so: while guest controllers and keyboard players together are as many as the guests, every guest plays
-            // already and keys play no one
-            int attach = down && g->player < 0 && !g->full;
-            if (attach && plat_now_ns() - g->joined_ns < KEY_WAIT_NS) attach = 0;   // too early: a later key decides
-            else if (attach && input_guest_pads() + keyboard_players() >= n_guests) {
-                if (!g->held) rt_log("steam: %s's keys give no player: every guest plays already", g->name);
-                g->held = 1, attach = 0;
-            }
-            if (attach) {
-                g->player = input_remote_attach();
-                if (g->player >= 0) notice(UI_NOTICE_RPT_KEYBOARD, g->name, g->player);
-                else {
-                    g->full = 1;
-                    rt_log("steam: %s's keyboard found no free player", g->name);
-                    notice(UI_NOTICE_RPT_FULL, g->name, 0);
-                }
-            }
-            if (g->player >= 0) input_remote_key(g->player, key, down);
+            int gi = guest_index(ev[i].session);
+            if (gi < 0 || guests[gi].keys_logged || (ev[i].type != STEAM_RP_KEY_DOWN)) continue;
+            guests[gi].keys_logged = 1;
+            rt_log("steam: %s's keys play no one (a guest plays with a controller)", guests[gi].name);
         }
     } while (n == EVENTS);
 }
@@ -326,7 +291,7 @@ static void steam_main(void *arg) {
         plat_wait_ns(TICK_NS);
         requests();
         callbacks();
-        if (direct_input) read_keys();
+        if (direct_input) drop_keys();
         uint64_t now = plat_now_ns();
         if (now >= next_sync) {
             next_sync = now + SYNC_NS;
@@ -438,5 +403,5 @@ void steam_rpt_start(void) {
     plat_xchg32(&g_state, STEAM_RPT_READY);
     if (!plat_thread_spawn(steam_main, NULL, "steam", 0)) rt_fatal("steam: cannot start the steam thread");
     rt_log("steam: running as App ID %s; Remote Play Together ready (guest keyboards %s)", app,
-           direct_input ? "as players of their own" : "merged with the host's");
+           direct_input ? "kept out of the game" : "merged with the host's");
 }

@@ -1,7 +1,7 @@
 # Steam Remote Play Together
 
 Friends who are not in the room play local multiplayer (up to 4 players): Steam streams the game's picture and sound
-to them, and their controller or keyboard becomes player 2, 3 or 4. They need only Steam, the Steam Link app, or a
+to them, and their controller becomes player 2, 3 or 4. They need only Steam, the Steam Link app, or a
 browser with a guest link, not the game. ([Version française](remote-play.fr.md).)
 
 It is off by default and changes nothing until it is set up. The code comes from MKW Together and Orbitals Together,
@@ -40,8 +40,9 @@ where friends have played this way (Orbitals Together, 27/11/2026).
   `mtf.ini` stops that.
 - A guest's controller becomes the next free player from 2 (a notice says which). Steam may hand it over as a Steam
   virtual gamepad or as its own kind (a DualSense, 27/12/2026): any controller that appears while a guest is connected
-  is taken as a guest's. A guest without a controller gets a player
-  at the first key they press after 5 seconds, with player 1's keys (WASD, K, J...). Esc, F1, F10 and F11 stay yours.
+  is taken as a guest's.
+- A guest's keyboard and mouse play no one and do not reach your window (the maintainer's choice, 27/12/2026): every
+  guest needs a controller.
 - Your own controller through Steam Input stays player 1.
 
 ## What the log says
@@ -51,7 +52,7 @@ In `logs/mtf-together-<date>.log`, in this order:
 - `boot: started by Steam's %command%: ... left out`: Steam started the program;
 - `steam: running as App ID 1118310; Remote Play Together ready`;
 - `steam: <name> joined (session ...)`;
-- `input: gamepad 2 "..." (a Remote Play guest's)`, or `input: player 2 on a Remote Play guest's keyboard`;
+- `input: gamepad 2 "..." (a Remote Play guest's)` or `(appeared while a Remote Play guest is connected: a guest's)`;
 - when it cannot work: `steam: Remote Play Together is off: <why>`, also shown at the top of the picture.
 
 ## Not known yet

@@ -1,6 +1,6 @@
 // Test harness for runtime/steam_rpt.c (tests/steam/run.py): steam_rpt.c and ui_text.c built for the host (Linux), with
 // a mock of Steam's flat API in place of steam_api64.dll and stubs for the runtime functions they call (platform,
-// settings, input, menu). Each case runs in its own process, since steam_rpt_start runs once per process.
+// settings, menu). Each case runs in its own process, since steam_rpt_start runs once per process.
 // Usage: harness <case> <folder of the "program">; prints "ok <case>" or "FAIL <case>: ..." and exits 0 or 1.
 #define _GNU_SOURCE
 #include <pthread.h>
@@ -13,7 +13,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "input.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "steam_flat.h"
@@ -37,8 +36,6 @@ static int failed;
 static pthread_mutex_t rec_lock = PTHREAD_MUTEX_INITIALIZER;
 static char logbuf[1 << 16], notices[1 << 14];
 static size_t log_n, notice_n;
-static int attach_calls, detach_player = -1, key_player = -1, key_id, key_down, next_attach = 1;
-static atomic_int guest_pads;
 
 static void append(char *buf, size_t cap, size_t *n, const char *text) {
     pthread_mutex_lock(&rec_lock);
@@ -62,12 +59,11 @@ static int has(const char *buf, const char *text) {
     return r;
 }
 
-// ---- the clock: real time plus a skip the cases add (the 5 s a guest's keys wait)
-static atomic_ullong skip_ns;
+// ---- the clock
 uint64_t plat_now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec + skip_ns;
+    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
 }
 void plat_wait_ns(uint64_t ns) {
     struct timespec t = {(time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull)};
@@ -132,19 +128,9 @@ void menu_notice(const char *text, int seconds) {
     append(notices, sizeof notices, &notice_n, text);
 }
 
-// input.h: the guests' keyboards, and how many players a guest's gamepad has
-int input_guest_pads(void) { return guest_pads; }
-int input_remote_attach(void) {
-    attach_calls++;
-    return next_attach;
-}
-void input_remote_detach(int player) { detach_player = player; }
-void input_remote_key(int player, int key, int down) { key_player = player, key_id = key, key_down = down; }
-int input_key_of_usb(int usage) { return usage >= 4 && usage <= 29 ? KEY_A + (usage - 4) : 0; }   // letters only
-
 // ---- the mock of Steam's flat API
 static int lib_present = 1, lib_old, init_result = STEAM_INIT_OK, show_ui_ok = 1, send_invite_ok = 1;
-static atomic_int show_ui_calls, send_invite_calls;
+static atomic_int show_ui_calls, send_invite_calls, direct_on_calls;
 static SteamId last_invite_friend = 1;
 static pthread_mutex_t mock_lock = PTHREAD_MUTEX_INITIALIZER;
 static SteamSession sessions[8];
@@ -219,7 +205,7 @@ static bool STEAM_CALL m_send_invite(void *rp, SteamId f) {
     pthread_mutex_unlock(&mock_lock);
     return true;
 }
-static bool STEAM_CALL m_direct_on(void *rp) { (void)rp; return true; }
+static bool STEAM_CALL m_direct_on(void *rp) { (void)rp; direct_on_calls++; return true; }
 static void STEAM_CALL m_direct_off(void *rp) { (void)rp; }
 static uint32_t STEAM_CALL m_get_input(void *rp, SteamRemoteInput *ev, uint32_t max) {
     (void)rp;
@@ -280,6 +266,12 @@ static void session_gone_silently(SteamSession s) {   // no callback: the once-a
         if (sessions[i] == s) sessions[i] = sessions[--n_sessions];
     pthread_mutex_unlock(&mock_lock);
 }
+static int queued_keys(void) {
+    pthread_mutex_lock(&mock_lock);
+    int n = inq_n;
+    pthread_mutex_unlock(&mock_lock);
+    return n;
+}
 static void key(SteamSession s, int usage, int down) {
     pthread_mutex_lock(&mock_lock);
     inq[inq_n++] = (SteamRemoteInput){.session = s, .type = down ? STEAM_RP_KEY_DOWN : STEAM_RP_KEY_UP,
@@ -305,7 +297,7 @@ static void case_session(void) {
     CHECK(!strcmp(getenv("SteamAppId"), "1118310") && !strcmp(getenv("SteamGameId"), "1118310"), "SteamAppId not set");
     const char *hint = getenv("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD");
     CHECK(hint && !strcmp(hint, "1"), "SDL is not told to list Steam's virtual gamepads");
-    CHECK(has(logbuf, "steam: running as App ID 1118310; Remote Play Together ready (guest keyboards as players of their own)"),
+    CHECK(has(logbuf, "steam: running as App ID 1118310; Remote Play Together ready (guest keyboards kept out of the game)"),
           "no ready line");
 
     // the game lacks a controller, no guest yet: the invite list, once for a burst of requests
@@ -339,32 +331,19 @@ static void case_session(void) {
     plat_wait_ns(100000000);
     CHECK(show_ui_calls == shown, "the overlay opened over a guest already in");
 
-    // the guest's keys: nothing in the first 5 s, then a player of their own
-    key(7, 4, 1);
-    plat_wait_ns(100000000);
-    CHECK(attach_calls == 0, "a key in the first 5 s gave a player");
-    skip_ns += 6000000000ull;
-    key(7, 4, 1);
-    WAIT_FOR(key_player == 1);
-    CHECK(attach_calls == 1 && key_player == 1 && key_id == KEY_A && key_down == 1, "attach %d, key %d/%d/%d",
-          attach_calls, key_player, key_id, key_down);
-    CHECK(has(notices, "Alice plays player 2 with the keyboard"), "no keyboard notice");
-    key(7, 4, 0);
-    WAIT_FOR(key_down == 0);
-    CHECK(key_down == 0, "key not released");
-    key(7, 41, 1);   // Esc: the host's
-    plat_wait_ns(100000000);
-    CHECK(key_id == KEY_A, "a key without an id reached the player");
-
-    // a second guest with a controller: their keys give no player
+    // the guests' keys play no one (the maintainer, 27/12/2026): direct input takes them away from the host's window,
+    // and they are dropped, said once per guest
+    CHECK(direct_on_calls == 1, "direct input asked for %d times", (int)direct_on_calls);
+    for (int i = 0; i < 20; i++) key(7, 4 + i % 3, i % 2 == 0);
+    WAIT_FOR(queued_keys() == 0);
+    CHECK(queued_keys() == 0, "%d keys left in Steam's queue", queued_keys());
+    CHECK(count(logbuf, "steam: Alice's keys play no one (a guest plays with a controller)") == 1, "%d lines for Alice's keys",
+          count(logbuf, "Alice's keys play no one"));
     session_join(8);
     WAIT_FOR(steam_rpt_guests() == 2);
-    guest_pads = 1;
-    skip_ns += 6000000000ull;
     key(8, 5, 1);
-    WAIT_FOR(has(logbuf, "keys give no player"));
-    CHECK(attach_calls == 1, "a guest with a controller got a keyboard player too");
-    CHECK(has(logbuf, "steam: Bob's keys give no player: every guest plays already"), "no log line for it");
+    WAIT_FOR(has(logbuf, "Bob's keys play no one"));
+    CHECK(has(logbuf, "Bob's keys play no one"), "no line for Bob's keys");
 
     // a guest link, for anyone (friend 0), never logged
     steam_rpt_request_link();
@@ -389,10 +368,11 @@ static void case_session(void) {
     CHECK(steam_rpt_invite_failed() == 1, "no overlay not seen");
     CHECK(has(notices, "The Steam overlay did not open"), "no notice for it");
 
-    // Alice leaves without a callback: the sync frees her keyboard's player
+    // Alice leaves without a callback: the once-a-second sync sees it
     session_gone_silently(7);
-    WAIT_FOR(detach_player == 1);
-    CHECK(detach_player == 1 && steam_rpt_guests() == 1, "detach %d, guests %d", detach_player, steam_rpt_guests());
+    WAIT_FOR(steam_rpt_guests() == 1);
+    CHECK(steam_rpt_guests() == 1, "guests %d", steam_rpt_guests());
+    WAIT_FOR(has(notices, "Alice left"));
     CHECK(has(notices, "Alice left"), "no leave notice");
 }
 

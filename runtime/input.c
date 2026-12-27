@@ -1,6 +1,6 @@
 // Host input: one SDL3 gamepad (buttons, sticks, gyro and accelerometer, rumble) and the keyboard, merged into the
-// controller ov_hid.c reports as player 1; gamepads 2-4 are players 2-4, and so are Steam Remote Play Together guests
-// (their controllers and keyboards, steam_rpt.c).
+// controller ov_hid.c reports as player 1; gamepads 2-4 are players 2-4, Steam Remote Play Together guests' among them
+// (steam_rpt.c).
 //
 // The SDL sensor setup, the SDL-to-Switch motion axes and the 4 ms sensor feed are adapted; the button layout rule and
 // the default keys are this port's.
@@ -49,12 +49,8 @@ static uint64_t pad_buttons_arr[INPUT_MAX_PADS];
 static int32_t pad_axes_arr[INPUT_MAX_PADS][4];
 
 // ---- Steam Remote Play Together's guests (steam_rpt.c), under lock. Adapted from MKW Together
-// (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT, the maintainer's own code).
-// pad_guest: the gamepad of that slot is a guest's (input_guest_pads). remote_on / remote_keys: players fed by a guest's
-// keyboard (input_remote_*), whose slot stays without a gamepad.
-static uint8_t pad_guest[INPUT_MAX_PADS];
-static uint8_t remote_on[INPUT_MAX_PLAYERS];
-static uint8_t remote_keys[INPUT_MAX_PLAYERS][KEY_COUNT];
+// (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT, the maintainer's own code), without the
+// guests' keyboards (the maintainer, 27/12/2026).
 // A guest's controller reaches the host as a Steam virtual gamepad, which SDL lists once steam_rpt_start allowed them.
 // Steam does not say whose a virtual gamepad is, but the ones there while no guest is connected are the host's own
 // controllers through Steam Input (host_virtual): beside a direct controller (the same one seen twice) they are left out,
@@ -199,7 +195,6 @@ static void open_pad(void) {
             pads[i] = NULL;
             pad_ids[i] = 0;
             pad_names[i][0] = 0;
-            pad_guest[i] = 0;
             if (i == 0) {
                 sensors_on = 0;
                 sensor_pad = 0;
@@ -228,14 +223,13 @@ static void open_pad(void) {
             // player 1 is the host's, also while the host plays on the keyboard: a guest's controller starts at 2
             int slot = -1;
             for (int i = guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
-                if (!pads[i] && !(i < INPUT_MAX_PLAYERS && remote_on[i])) { slot = i; break; }
+                if (!pads[i]) { slot = i; break; }
             }
             if (slot < 0) continue;
             SDL_Gamepad *gp = SDL_OpenGamepad(ids[j]);
             if (gp) {
                 pads[slot] = gp;
                 pad_ids[slot] = ids[j];
-                pad_guest[slot] = (uint8_t)guest;
                 const char *nm = SDL_GetGamepadName(gp);
                 snprintf(pad_names[slot], sizeof pad_names[slot], "%s", nm && *nm ? nm : "Controller");
                 int dt = pad_type_of(gp);
@@ -778,7 +772,6 @@ static int auto_pad_connected(int player) {
 int input_player_connected(int player) {
     if (player < 0 || player >= INPUT_MAX_PLAYERS) return 0;
     if (stream_host_remote_connected(player)) return 1;
-    if (__atomic_load_n(&remote_on[player], __ATOMIC_RELAXED)) return 1;   // a Remote Play guest's keyboard
     static int mp_logged;
     int mp_on = cfg_bool("MTF_MULTIPLAYER_INPUT");
     if (!mp_logged) {
@@ -810,38 +803,10 @@ int input_connected_count(void) {
     return count > 0 ? count : 1;
 }
 
-// A Remote Play guest's keyboard (input_remote_*): player 1's key table, without the mouse. 1 when player has one.
-static int remote_read(int player, uint64_t *buttons, int32_t a[4]) {
-    if (player <= 0 || player >= INPUT_MAX_PLAYERS) return 0;
-    uint8_t down[KEY_COUNT];
-    plat_mutex_lock(&lock);
-    int on = remote_on[player];
-    if (on) memcpy(down, remote_keys[player], sizeof down);
-    plat_mutex_unlock(&lock);
-    if (!on) return 0;
-    const InputMap *m = input_map_for_player(0);
-    *buttons = input_map_buttons_for(m, down);
-    int32_t ls[2] = {0}, rs[2] = {0};
-    input_map_stick_for(m, down, 0, ls);
-    input_map_stick_for(m, down, 1, rs);
-    a[0] = ls[0], a[1] = ls[1], a[2] = rs[0], a[3] = rs[1];
-    return 1;
-}
-
 void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     if (stream_host_remote_poll(player, buttons, lx, ly, rx, ry)) {
         if (menu_is_open()) { *buttons = 0; *lx = *ly = *rx = *ry = 0; }
         return;
-    }
-    {
-        uint64_t b = 0;
-        int32_t a[4] = {0};
-        if (remote_read(player, &b, a)) {
-            if (menu_is_open()) b = 0, memset(a, 0, sizeof a);
-            *buttons = b;
-            *lx = a[0], *ly = a[1], *rx = a[2], *ry = a[3];
-            return;
-        }
     }
     if (!cfg_bool("MTF_MULTIPLAYER_INPUT")) {
         if (player == 0) { input_poll(buttons, lx, ly, rx, ry); return; }
@@ -1060,74 +1025,3 @@ int input_capture(int reset, int *id_out) {
     return input_capture_for(0, reset, id_out);
 }
 
-// ---- Steam Remote Play Together's guests (steam_rpt.c)
-int input_guest_pads(void) {
-    int n = 0;
-    plat_mutex_lock(&lock);
-    for (int i = 1; i < INPUT_MAX_PADS; i++) n += pads[i] && pad_guest[i] && SDL_GamepadConnected(pads[i]);
-    plat_mutex_unlock(&lock);
-    return n;
-}
-
-int input_remote_attach(void) {
-    plat_mutex_lock(&lock);
-    int p = 1;
-    while (p < INPUT_MAX_PLAYERS && ((p < INPUT_MAX_PADS && pads[p]) || remote_on[p] || stream_host_remote_connected(p)))
-        p++;
-    if (p < INPUT_MAX_PLAYERS) {
-        memset(remote_keys[p], 0, sizeof remote_keys[p]);
-        __atomic_store_n(&remote_on[p], 1, __ATOMIC_RELAXED);
-    }
-    plat_mutex_unlock(&lock);
-    if (p == INPUT_MAX_PLAYERS) return -1;
-    rt_log("input: player %d on a Remote Play guest's keyboard", p + 1);
-    return p;
-}
-
-void input_remote_detach(int player) {
-    if (player <= 0 || player >= INPUT_MAX_PLAYERS) return;
-    plat_mutex_lock(&lock);
-    int was = remote_on[player];
-    __atomic_store_n(&remote_on[player], 0, __ATOMIC_RELAXED);
-    memset(remote_keys[player], 0, sizeof remote_keys[player]);
-    plat_mutex_unlock(&lock);
-    if (was) rt_log("input: player %d's guest keyboard gone", player + 1);
-}
-
-void input_remote_key(int player, int key, int down) {
-    if (player <= 0 || player >= INPUT_MAX_PLAYERS || key <= KEY_NONE || key >= KEY_COUNT) return;
-    if (key >= KEY_MOUSE_L && key <= KEY_MOUSE_X2) return;   // keys only: a guest's mouse drives nothing here
-    plat_mutex_lock(&lock);
-    if (remote_on[player]) remote_keys[player][key] = down != 0;
-    plat_mutex_unlock(&lock);
-}
-
-// USB HID keyboard usages are SDL3's scancodes. Esc, F1, F8, F10 and F11 have no key id (input_map.h): they stay the
-// host's.
-int input_key_of_usb(int usage) {
-    if (usage >= SDL_SCANCODE_A && usage <= SDL_SCANCODE_Z) return KEY_A + (usage - SDL_SCANCODE_A);
-    if (usage >= SDL_SCANCODE_1 && usage <= SDL_SCANCODE_9) return KEY_1 + (usage - SDL_SCANCODE_1);
-    if (usage >= SDL_SCANCODE_KP_1 && usage <= SDL_SCANCODE_KP_9) return KEY_NUM1 + (usage - SDL_SCANCODE_KP_1);
-    static const struct { uint16_t sc; uint8_t key; } map[] = {
-        {SDL_SCANCODE_0, KEY_0}, {SDL_SCANCODE_RETURN, KEY_ENTER}, {SDL_SCANCODE_BACKSPACE, KEY_BACKSPACE},
-        {SDL_SCANCODE_TAB, KEY_TAB}, {SDL_SCANCODE_SPACE, KEY_SPACE}, {SDL_SCANCODE_MINUS, KEY_MINUS},
-        {SDL_SCANCODE_EQUALS, KEY_EQUALS}, {SDL_SCANCODE_LEFTBRACKET, KEY_LBRACKET},
-        {SDL_SCANCODE_RIGHTBRACKET, KEY_RBRACKET}, {SDL_SCANCODE_BACKSLASH, KEY_BACKSLASH},
-        {SDL_SCANCODE_SEMICOLON, KEY_SEMICOLON}, {SDL_SCANCODE_APOSTROPHE, KEY_APOSTROPHE},
-        {SDL_SCANCODE_GRAVE, KEY_GRAVE}, {SDL_SCANCODE_COMMA, KEY_COMMA}, {SDL_SCANCODE_PERIOD, KEY_PERIOD},
-        {SDL_SCANCODE_SLASH, KEY_SLASH}, {SDL_SCANCODE_CAPSLOCK, KEY_CAPSLOCK},
-        {SDL_SCANCODE_F2, KEY_F2}, {SDL_SCANCODE_F3, KEY_F3}, {SDL_SCANCODE_F4, KEY_F4}, {SDL_SCANCODE_F5, KEY_F5},
-        {SDL_SCANCODE_F6, KEY_F6}, {SDL_SCANCODE_F7, KEY_F7}, {SDL_SCANCODE_F9, KEY_F9}, {SDL_SCANCODE_F12, KEY_F12},
-        {SDL_SCANCODE_INSERT, KEY_INSERT}, {SDL_SCANCODE_HOME, KEY_HOME}, {SDL_SCANCODE_PAGEUP, KEY_PAGEUP},
-        {SDL_SCANCODE_DELETE, KEY_DELETE}, {SDL_SCANCODE_END, KEY_END}, {SDL_SCANCODE_PAGEDOWN, KEY_PAGEDOWN},
-        {SDL_SCANCODE_RIGHT, KEY_RIGHT}, {SDL_SCANCODE_LEFT, KEY_LEFT}, {SDL_SCANCODE_DOWN, KEY_DOWN},
-        {SDL_SCANCODE_UP, KEY_UP}, {SDL_SCANCODE_KP_DIVIDE, KEY_NUM_DIV}, {SDL_SCANCODE_KP_MULTIPLY, KEY_NUM_MUL},
-        {SDL_SCANCODE_KP_MINUS, KEY_NUM_SUB}, {SDL_SCANCODE_KP_PLUS, KEY_NUM_ADD}, {SDL_SCANCODE_KP_0, KEY_NUM0},
-        {SDL_SCANCODE_KP_PERIOD, KEY_NUM_DECIMAL}, {SDL_SCANCODE_KP_ENTER, KEY_ENTER},
-        {SDL_SCANCODE_LCTRL, KEY_LCTRL}, {SDL_SCANCODE_LSHIFT, KEY_LSHIFT}, {SDL_SCANCODE_LALT, KEY_LALT},
-        {SDL_SCANCODE_RCTRL, KEY_RCTRL}, {SDL_SCANCODE_RSHIFT, KEY_RSHIFT},
-    };
-    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
-        if (map[i].sc == usage) return map[i].key;
-    return 0;
-}
