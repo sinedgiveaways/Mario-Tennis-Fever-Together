@@ -264,6 +264,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `runtime/input_order.c` (la règle, testée par `tests/input`, 11 cas dont celui du mainteneur ; 7 échouent avec
   l'ancien ordre) ; `input.c` garde une table des manettes ouvertes et refait les joueurs à chaque arrivée et départ
   (`arrange`, une ligne `input: players: ...` dans le journal).
+- Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
+  `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
   message (le lien s'y affiche). `log_redact.c` remplace un lien par `<link>` dans la ligne `notice:` ; testé par
   `tests/stream`. Le lien de ce journal ne marche plus (le tunnel s'arrête avec le jeu).
