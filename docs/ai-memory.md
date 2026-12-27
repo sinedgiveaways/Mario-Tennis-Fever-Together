@@ -217,6 +217,9 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   2 et 3 via Steam ») : un seul invité (une session Steam) avec deux manettes sur son PC, une DualSense et une
   « Manette Xbox One », devenues les joueurs 2 et 3. Steam fait passer plusieurs manettes par une même session, et
   chacune prend un joueur. Le journal donne aussi l'identifiant USB et le chemin de chaque manette depuis `9861be0`.
+- Build de test **`test-4c435c8`** (« top », run 52047902817, SHA-256 du zip
+  `d4fc409e82850b51d672184547341ad2ff5b704521a1568c763bbefa174159b5`) : sans clavier pour les invités (vérifié dans
+  `Mtf-together.exe` : « keys play no one », plus de « with the keyboard »), avec l'identifiant USB des manettes.
 
 ## Premier invité Steam, et le plantage de MTF Recomp (27/12/2026, mainteneur, `test-c72beb6`, `logs5.7z`)
 
