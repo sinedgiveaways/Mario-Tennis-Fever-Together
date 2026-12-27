@@ -15,6 +15,7 @@ Player 1 is your first controller, then your friends in the order they came, the
 When a mode asks for players, a question offers local players, Steam or a browser. **Free play** and **Special games**
 do not ask: they take the controllers already there. For those two, invite your friends first, from F1 > Multiplayer
 (Invite friends, or Start and copy the link), then enter the mode.
+Every mode and how friends join it: [docs/modes.md](docs/modes.md).
 
 ## The repository
 
