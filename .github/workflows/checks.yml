@@ -1,4 +1,5 @@
-# On every pull request and push to main: nothing of the game in git, every folder documented, the Python compiles.
+# On every pull request and push to main: nothing of the game in git, every folder documented, the Python compiles,
+# the tests that need no game run.
 name: Checks
 
 on:
@@ -18,3 +19,5 @@ jobs:
       - run: python tools/docs/check.py
       - run: python tools/common/sync.py --check
       - run: python -m compileall -q recomp installer tools tests
+      - name: Steam Remote Play Together against a mock of Steam (tests/steam)
+        run: CC=clang python tests/steam/run.py

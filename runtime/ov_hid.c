@@ -9,6 +9,7 @@
 
 #include "host.h"
 #include "input.h"
+#include "steam_rpt.h"
 #include "ov.h"
 #include "platform/platform.h"
 
@@ -87,7 +88,9 @@ static void ok(Cpu *c) { ret_x(c, RES_OK); }
 static void joy_single_out(Cpu *c) { ret_x(c, 0); }
 
 // ControllerSupportArg starts { int8 min, max }; ControllerSupportResultInfo is { int count; uint32 selected id }.
-// With fewer players than the minimum the console's applet waits, and closing it reads as canceled.
+// With fewer players than the minimum the console's applet waits, and closing it reads as canceled. With Steam Remote
+// Play Together ready (steam_rpt.h), the invite list opens instead of the console's wait: the game does not wait
+// inside the applet, since the picture (and with it the overlay and the guests' stream) would freeze meanwhile.
 static void controller_support(Cpu *c) {
     int32_t *info = arg_p(c, 0);
     const int8_t *arg = arg_p(c, 1);
@@ -95,6 +98,7 @@ static void controller_support(Cpu *c) {
     int canceled = arg && arg[0] > count;
     if (arg) rt_log("hid: controller applet wants %d to %d players, %d connected%s", arg[0], arg[1], count,
                     canceled ? ": too few, closed as canceled" : "");
+    if (canceled) steam_rpt_multiplayer(arg[0], count);
     if (info) {
         info[0] = count;
         info[1] = (int32_t)connected_id();

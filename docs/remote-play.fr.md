@@ -1,0 +1,64 @@
+# Steam Remote Play Together
+
+Des amis qui ne sont pas dans la pièce jouent en multijoueur local (jusqu'à 4 joueurs) : Steam leur envoie l'image et
+le son du jeu, et leur manette ou leur clavier devient le joueur 2, 3 ou 4. Il leur faut seulement Steam, l'application
+Steam Link, ou un navigateur avec un lien d'invité, pas le jeu. ([English version](remote-play.md).)
+
+C'est désactivé par défaut et ne change rien tant que ce n'est pas réglé. Le code vient de MKW Together et d'Orbitals
+Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
+
+## Ce qu'il faut
+
+- Steam installé, lancé et connecté sur le PC qui fait tourner le jeu.
+- Un jeu Steam de votre compte qui prend en charge Remote Play Together : Steam fait passer Mario Tennis Fever Together
+  pour ce jeu, et vos amis voient son nom. RetroArch (App ID `1118310`) est gratuit et marche.
+- `steam_api64.dll` à côté de `Mtf-together.exe` : il est dans le zip. Sans lui, F1 > Multijoueur indique
+  `Steam's library is missing`.
+
+## Réglage
+
+1. **L'App ID.** Dans le jeu, F1 > Multijoueur > Steam Remote Play Together > **App ID Steam** : RetroArch (1118310).
+   Ou dans `mtf.ini` : `STEAM_APPID = 1118310`. **Automatique** prend l'App ID du jeu Steam qui a lancé le programme
+   (étape 2) et le retient pour un lancement depuis le dossier. L'App ID s'applique au prochain lancement du jeu.
+2. **Lancer le jeu depuis Steam**, comme ce jeu-là (nécessaire pour la liste d'invitation et les manettes de vos amis :
+   Steam ne les donne qu'à un jeu qu'il a lancé) :
+   - installez RetroArch dans Steam ;
+   - clic droit dessus > Propriétés > Général > Options de lancement, et entrez le chemin de `Mtf-together.exe` entre
+     guillemets suivi de `%command%`, par exemple `"C:\Jeux\Mtf-together\Mtf-together.exe" %command%` ;
+   - appuyez sur Jouer sur RetroArch. L'écran d'accueil s'ouvre ; appuyez sur Jouer. Videz les options de lancement
+     pour retrouver RetroArch.
+
+   Un raccourci « Jeu non-Steam » ne marche pas : Steam fait alors passer le programme pour ce raccourci, qui n'a pas
+   Remote Play Together.
+
+## Jouer
+
+- F1 > Multijoueur > Steam Remote Play Together : **Inviter des amis** ouvre la liste d'invitation de Steam ; **Copier
+  un lien d'invité** copie un lien que n'importe qui peut ouvrir (navigateur ou Steam Link, sans compte Steam). Toute
+  personne qui a le lien peut rejoindre : ne l'envoyez qu'à vos amis. Le lien n'est jamais écrit dans le journal.
+- Quand le jeu demande plus de joueurs qu'il n'y a de manettes, la liste d'invitation de Steam s'ouvre toute seule, et
+  un message dit quoi faire : quand vos amis ont rejoint et appuyé sur un bouton, choisissez à nouveau le mode.
+  `STEAM_INVITE = off` dans `mtf.ini` l'en empêche.
+- La manette d'un invité devient le joueur libre suivant (un message dit lequel). Un invité sans manette reçoit un
+  joueur à la première touche qu'il presse après 5 secondes, avec les touches du joueur 1 (ZQSD/WASD, K, J...). Échap,
+  F1, F10 et F11 restent à vous.
+- Votre propre manette passée par Steam Input reste le joueur 1.
+
+## Ce que dit le journal
+
+Dans `logs/mtf-together-<date>.log`, dans cet ordre :
+
+- `boot: started by Steam's %command%: ... left out` : Steam a lancé le programme ;
+- `steam: running as App ID 1118310; Remote Play Together ready` ;
+- `steam: <nom> joined (session ...)` ;
+- `input: gamepad 2 "..." (a Remote Play guest's)`, ou `input: player 2 on a Remote Play guest's keyboard` ;
+- quand ça ne peut pas marcher : `steam: Remote Play Together is off: <raison>`, aussi affiché en haut de l'image.
+
+## Pas encore connu
+
+- Testé contre une imitation de Steam (`tests/steam/`), pas encore avec un vrai Steam et des amis.
+- Si Mario Tennis Fever demande des manettes par l'écran de manettes de la console (`nn::hid::ShowControllerSupport`,
+  la ligne `hid: controller applet wants ...` du journal) : sinon la liste d'invitation ne s'ouvre pas toute seule, et
+  F1 > Multijoueur > Inviter des amis fait la même chose.
+- L'écran d'accueil relance le jeu dans un nouveau processus : l'overlay de Steam doit l'y suivre (c'était le cas dans
+  MKW Together, qui fait pareil).

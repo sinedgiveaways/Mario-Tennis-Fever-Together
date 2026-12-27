@@ -477,6 +477,37 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_ON] = "Download NVIDIA DLSS (RTX graphics cards)",
     [UI_LAUNCH_DLSS_HELP] = "For DLAA and the DLSS modes of the Graphics tab. Ticking it accepts NVIDIA's license for that file (github.com/NVIDIA/DLSS, LICENSE.txt). The setup downloads it only on a PC with an NVIDIA RTX card; it applies at the next setup.",
     [UI_LAUNCH_SOURCE_LAST] = "the copy of the last setup",
+    [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
+    [UI_MENU_RPT_INTRO] = "Friends play local multiplayer from their own PC: Steam streams the picture and the sound to "
+        "them, and their controller or keyboard becomes player 2 to 4. They need only Steam, the Steam "
+        "Link app, or a browser with a guest link. The game must be started from Steam "
+        "(docs/remote-play.md).",
+    [UI_MENU_RPT_APPID] = "Steam App ID:",
+    [UI_MENU_RPT_APPID_OFF] = "Off",
+    [UI_MENU_RPT_APPID_AUTO] = "Automatic (the Steam game that started it)",
+    [UI_MENU_RPT_APPID_RETROARCH] = "RetroArch (1118310, free)",
+    [UI_MENU_RPT_APPID_OTHER] = "App ID %s (mtf.ini)",
+    [UI_MENU_RPT_RESTART] = "The App ID takes effect at the next start of the game.",
+    [UI_MENU_RPT_STATE_OFF] = "Off. Choose an App ID, then start the game from Steam.",
+    [UI_MENU_RPT_STATE_FAILED] = "Not available: %s",
+    [UI_MENU_RPT_STATE_READY] = "Ready, as App ID %s. Guests connected: %d",
+    [UI_MENU_RPT_INVITE] = "Invite friends",
+    [UI_MENU_RPT_LINK] = "Copy guest link",
+    [UI_MENU_RPT_LINK_WAIT] = "Asking Steam for a link...",
+    [UI_MENU_RPT_LINK_COPIED] = "Guest link copied. Whoever has it can join: send it to your friends only.",
+    [UI_MENU_RPT_LINK_REFUSED] = "Steam gave no guest link: does this App ID support Remote Play Together?",
+    [UI_NOTICE_RPT_JOINED] = "%s joined through Steam Remote Play Together",
+    [UI_NOTICE_RPT_LEFT] = "%s left",
+    [UI_NOTICE_RPT_PAD] = "A guest's controller is player %d",
+    [UI_NOTICE_RPT_KEYBOARD] = "%s plays player %d with the keyboard",
+    [UI_NOTICE_RPT_FULL] = "%s: no free player for the keyboard",
+    [UI_NOTICE_RPT_NO_OVERLAY] = "The Steam overlay did not open: start the game from Steam, or send a guest link (F1 > "
+        "Multiplayer)",
+    [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together is off: %s",
+    [UI_NOTICE_RPT_INVITE] = "%d players, %d with a controller: Steam's invite list is open. Once your friends have joined and "
+        "pressed a button, choose the mode again.",
+    [UI_NOTICE_RPT_WAIT] = "%d players, %d with a controller: your guests press a button on their controller (or a key), "
+        "then choose the mode again.",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -984,6 +1015,37 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_ON] = "Télécharger NVIDIA DLSS (cartes RTX)",
     [UI_LAUNCH_DLSS_HELP] = "Pour le DLAA et les modes DLSS de l'onglet Graphismes. En cochant, vous acceptez la licence de NVIDIA pour ce fichier (github.com/NVIDIA/DLSS, LICENSE.txt). La préparation ne le télécharge que sur un PC avec une carte NVIDIA RTX ; cela s'applique à la prochaine préparation.",
     [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
+    [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
+    [UI_MENU_RPT_INTRO] = "Des amis jouent en multijoueur local depuis leur PC : Steam leur envoie l'image et le son, et "
+        "leur manette ou leur clavier devient le joueur 2 à 4. Il leur faut seulement Steam, "
+        "l'application Steam Link, ou un navigateur avec un lien d'invité. Le jeu doit être lancé depuis "
+        "Steam (docs/remote-play.md).",
+    [UI_MENU_RPT_APPID] = "App ID Steam :",
+    [UI_MENU_RPT_APPID_OFF] = "Désactivé",
+    [UI_MENU_RPT_APPID_AUTO] = "Automatique (le jeu Steam qui l'a lancé)",
+    [UI_MENU_RPT_APPID_RETROARCH] = "RetroArch (1118310, gratuit)",
+    [UI_MENU_RPT_APPID_OTHER] = "App ID %s (mtf.ini)",
+    [UI_MENU_RPT_RESTART] = "L'App ID s'applique au prochain lancement du jeu.",
+    [UI_MENU_RPT_STATE_OFF] = "Désactivé. Choisissez un App ID, puis lancez le jeu depuis Steam.",
+    [UI_MENU_RPT_STATE_FAILED] = "Indisponible : %s",
+    [UI_MENU_RPT_STATE_READY] = "Prêt, en tant qu'App ID %s. Invités connectés : %d",
+    [UI_MENU_RPT_INVITE] = "Inviter des amis",
+    [UI_MENU_RPT_LINK] = "Copier un lien d'invité",
+    [UI_MENU_RPT_LINK_WAIT] = "Demande d'un lien à Steam...",
+    [UI_MENU_RPT_LINK_COPIED] = "Lien d'invité copié. Toute personne qui l'a peut rejoindre : ne l'envoyez qu'à vos amis.",
+    [UI_MENU_RPT_LINK_REFUSED] = "Steam n'a pas donné de lien : cet App ID prend-il en charge Remote Play Together ?",
+    [UI_NOTICE_RPT_JOINED] = "%s a rejoint par Steam Remote Play Together",
+    [UI_NOTICE_RPT_LEFT] = "%s est parti",
+    [UI_NOTICE_RPT_PAD] = "La manette d'un invité est le joueur %d",
+    [UI_NOTICE_RPT_KEYBOARD] = "%s joue le joueur %d au clavier",
+    [UI_NOTICE_RPT_FULL] = "%s : aucun joueur libre pour le clavier",
+    [UI_NOTICE_RPT_NO_OVERLAY] = "L'overlay Steam ne s'est pas ouvert : lancez le jeu depuis Steam, ou envoyez un lien d'invité "
+        "(F1 > Multijoueur)",
+    [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together est désactivé : %s",
+    [UI_NOTICE_RPT_INVITE] = "%d joueurs, %d avec une manette : la liste d'invitation de Steam est ouverte. Quand vos amis ont "
+        "rejoint et appuyé sur un bouton, choisissez à nouveau le mode.",
+    [UI_NOTICE_RPT_WAIT] = "%d joueurs, %d avec une manette : vos invités appuient sur un bouton de leur manette (ou une "
+        "touche), puis choisissez à nouveau le mode.",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

@@ -156,6 +156,35 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
+
+- **Statut : corrigé à vérifier** (pas encore essayé avec un vrai Steam). Point 4 de la reprise, demandé par le
+  mainteneur (« c'est bon », puis la suite du plan). Guide : [remote-play.fr.md](remote-play.fr.md).
+- **Repris de MKW Together** (`6d11f17`, MIT, code du mainteneur ; le même qu'Orbitals Together, où un ami a joué ainsi
+  le 27/11/2026) : `runtime/steam_flat.h` (inchangé), `steam_rpt.c/.h` (adaptés : réglages `MTF_STEAM_APPID` et
+  `MTF_STEAM_INVITE`, pas de liste d'App ID tapés, pas de question quand des manettes manquent : la liste d'invitation
+  s'ouvre directement), les manettes et claviers des invités dans `input.c`, `steam_command_arg` dans `main.c`.
+- **Branché** : `steam_rpt_start()` avant `rt_boot()` (processus du jeu seulement, pas l'écran d'accueil) ; l'écran
+  d'accueil et le jeu ignorent l'argument que Steam ajoute avec `%command%` ; `ov_hid.c` (applet manettes) ouvre la
+  liste d'invitation quand il manque des joueurs ; F1 > Multijoueur : App ID (Désactivé, Automatique, RetroArch
+  1118310), Inviter des amis, Copier un lien d'invité ; `menu_notice` (une ligne en haut de l'image) ; textes en
+  anglais et en français.
+- **Joueurs** : la manette d'un invité (manette virtuelle Steam 28DE:11FF) prend le joueur libre suivant à partir du 2 ;
+  une manette virtuelle vue sans invité pendant 2 s est celle de l'hôte (laissée de côté à côté d'une manette directe) ;
+  le clavier d'un invité sans manette devient un joueur à sa première touche après 5 s (touches du joueur 1).
+- **Zip** : `tools/steamlib.py` récupère `steam_api64.dll` (Steamworks SDK 1.65, SHA-256 fixés, comme MKW et Orbitals),
+  `make_release.py` le met à côté de `Mtf-together.exe`, `test-build.yml` le lance.
+- **Vérifié ici** : le runtime compile (llvm-mingw, 0 erreur, 0 avertissement `-Wall`) et se lie (seuls manquent les
+  symboles de `loader.c`, `memory.c` et du code généré, attendu sans le jeu) ; les 20 symboles liés sont exportés par la
+  DLL de Valve ; `tests/steam/run.py` (nouveau, lancé par Checks) : 9 cas contre une imitation de Steam, tous passent,
+  et le test échoue bien si l'attente de 5 s du clavier est retirée.
+- **Pas connu** : si Mario Tennis Fever appelle `nn::hid::ShowControllerSupport` (aucune ligne `hid: controller applet`
+  dans les journaux de `mtf-analysis`, aucun multijoueur local essayé) ; si l'overlay de Steam suit la relance du jeu
+  par l'écran d'accueil (oui dans MKW Together). **Prochain essai** : RetroArch dans Steam avec
+  `"<dossier>\Mtf-together.exe" %command%`, App ID RetroArch dans F1 > Multijoueur, relancer depuis Steam, inviter un
+  ami (ou son propre compte sur un autre PC), puis le journal : `steam: running as App ID 1118310`, `steam: ... joined`,
+  `input: gamepad 2 ... (a Remote Play guest's)`.
+
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 
 - **Vérifié** (le mainteneur : « c'est bon ») : le build de la PR #10 marche chez lui (mise à jour sans souci de

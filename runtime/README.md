@@ -99,6 +99,9 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `simd_fp.h` | FP helpers for one precision; included twice by simd.h (F = s/float, d/double) |
 | `spirv_nan_guard.c` | NaN kept out of the colour targets (gfx_spirv.c gfx_spirv_final, DKB_NAN_GUARD) |
 | `spirv_nan_guard.h` | A copy of fragment module w (n words) whose stores to float colour outputs replace each NaN component with marker[component] (spirv_nan_guard.c) |
+| `steam_flat.h` | The part of Steam's flat C API steam_rpt.c calls, declared from the Steamworks SDK 1.65 headers so the build needs no SDK; `steam_api64.dll` is loaded at run time from the program's folder |
+| `steam_rpt.c` | Steam Remote Play Together (steam_rpt.h): starts Steam's API as the App ID before the game boots (main.c), then the `steam` thread: guests joining and leaving, their keyboards as players, the menu's invite list and guest link; opens the invite list when the controller applet lacks players (ov_hid.c). From MKW Together |
+| `steam_rpt.h` | Steam Remote Play Together (steam_rpt.c): off unless `steam_appid` is set in mtf.ini; set-up in docs/remote-play.md |
 | `stream_host.c` | Clean-room browser streaming host: embedded HTTP + WebSocket (RFC 6455) + libvpx VP8 + Opus + cloudflared tunnel |
 | `stream_host.h` | Clean-room browser streaming host (HTTP + WebSocket + WebCodecs VP8/Opus + TryCloudflare) and remote gamepad/keyboard input receiver for P2-P4 |
 | `stream_hwenc.cpp` | Hardware H.264 / AV1 video encoder via Windows Media Foundation (IMFTransform) |
