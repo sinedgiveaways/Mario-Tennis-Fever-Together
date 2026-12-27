@@ -482,7 +482,14 @@ uint32_t ldn_create_network(const LdnNetworkConfig *nc, const LdnSecurityConfig 
     if (!ldn_enabled()) return LDN_RES_UNAVAILABLE;
     plat_mutex_lock(&g_lock);
     ensure_ctrl_started(1);
+    // the game sets its advertise data first (SetAdvertiseData, then CreateNetwork: the maintainer's logs, 27/12/2026)
+    // and reads it back in each NetworkInfo; clearing the network cleared it too
+    uint16_t adv_n = g_net.ldn.advertise_data_size;
+    uint8_t adv[sizeof g_net.ldn.advertise_data];
+    memcpy(adv, g_net.ldn.advertise_data, sizeof adv);
     memset(&g_net, 0, sizeof g_net);
+    g_net.ldn.advertise_data_size = adv_n;
+    memcpy(g_net.ldn.advertise_data, adv, sizeof adv);
     memset(g_peers, 0, sizeof g_peers);
     memset(g_ports, 0, sizeof g_ports);
     if (nc) {
@@ -650,7 +657,9 @@ uint32_t ldn_get_ipv4_address(uint32_t *addr_out, uint32_t *mask_out) {
 uint32_t ldn_get_security_parameter(uint8_t out[32]) {
     if (!out) return LDN_RES_UNAVAILABLE;
     plat_mutex_lock(&g_lock);
-    memcpy(out, g_net.ldn.security_param, 32);
+    // SecurityParameter: 16 bytes of data, then the session id (MTF Recomp copied 32 bytes from the 16 of the data)
+    memcpy(out, g_net.ldn.security_param, 16);
+    memcpy(out + 16, g_net.network_id.session_id, 16);
     plat_mutex_unlock(&g_lock);
     return LDN_RES_OK;
 }

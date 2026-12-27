@@ -424,6 +424,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   12 lignes de `GetState` et `GetNetworkInfo` étaient prises avant `CreateNetwork` : on ne sait pas ce qu'il lit
   après. **Ajouté** : `GetState` noté à chaque changement, `GetNetworkInfo` à chaque changement de Result ou de
   nombre de joueurs, et les compteurs repartent à zéro à `CreateNetwork`.
+- **Essai de `test-63748cd`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mtf-analysis`, supprimé après analyse)
+  : après `CreateNetwork`, `GetState` -> 3 et `GetNetworkInfo` -> 0 (1 joueur sur 4) à chaque image, puis la partie
+  est fermée (`0x6 0x3`). **Cause trouvée** : la structure `NetworkInfo` de `ldn.h` (MTF Recomp) n'avait pas la
+  disposition que le jeu lit : il lit le nombre de joueurs max à 0x66 (`nro+0x80cc04`, `nro+0x80d2f8`) et la taille
+  des données d'annonce à 0x26a (`nro+0x812540`) ; MTF mettait les compteurs au début (0x50). De plus `CreateNetwork`
+  effaçait les données d'annonce posées juste avant par `SetAdvertiseData`, et `GetSecurityParameter` copiait 32
+  octets d'un champ de 16. **Corrigé à vérifier** : disposition réordonnée (vérifiée par `_Static_assert` sur ces
+  deux offsets), données d'annonce gardées, paramètre de sécurité = 16 octets + id de session. `tests/ldn`
+  (`info_as_the_game_reads_it`) échoue sans.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

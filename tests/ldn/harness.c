@@ -288,7 +288,35 @@ static void case_recv_dontwait(void) {
     failed |= was;
 }
 
+// The game sets its advertise data, then creates its network, and reads both back in the NetworkInfo at the offsets
+// its code uses: the node count max at 0x66, the advertise size at 0x26a and its data after it (27/12/2026: it closed
+// the game it had just created).
+static void case_info_as_the_game_reads_it(void) {
+    g_case = "info_as_the_game_reads_it";
+    int was = failed;
+    failed = 0;
+    CHECK(ldn_initialize() == LDN_RES_OK && ldn_open_access_point() == LDN_RES_OK, "access point not opened");
+    static const uint8_t adv[5] = {1, 2, 3, 4, 5};
+    CHECK(ldn_set_advertise_data(adv, sizeof adv) == LDN_RES_OK, "advertise data refused");
+    LdnNetworkConfig nc = {0};
+    nc.node_count_max = 4;
+    CHECK(ldn_create_network(&nc, NULL, NULL) == LDN_RES_OK, "network not created");
+    uint8_t raw[0x480];
+    CHECK(ldn_get_network_info((LdnNetworkInfo *)raw) == LDN_RES_OK, "no network info");
+    CHECK(raw[0x66] == 4 && raw[0x67] == 1, "node count max %u and count %u at 0x66/0x67", raw[0x66], raw[0x67]);
+    uint16_t n;
+    memcpy(&n, raw + 0x26a, 2);
+    CHECK(n == sizeof adv && !memcmp(raw + 0x26c, adv, sizeof adv), "advertise data of %u bytes at 0x26a", n);
+    uint8_t sec[32];
+    CHECK(ldn_get_security_parameter(sec) == LDN_RES_OK && !memcmp(sec + 16, raw + 16, 16),
+          "the security parameter does not end with the session id");
+    ldn_finalize();
+    if (!failed) printf("ok %s\n", g_case);
+    failed |= was;
+}
+
 int main(void) {
+    case_info_as_the_game_reads_it();
     case_recv_dontwait();
     case_info_before_network();
     case_host_after_scan();

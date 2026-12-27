@@ -57,19 +57,23 @@ typedef struct {
     uint8_t reserved2[16];
 } LdnNodeInfo;
 
+// The game's own reads place it (offsets in NetworkInfo, which starts this part at 0x50): the node count max at 0x66
+// (nro+0x80cc04, nro+0x80d2f8), the advertise data's size at 0x26a (nro+0x812540). MTF Recomp's order put the counts
+// first: the game read the wrong bytes and closed the game it had just created (27/12/2026).
 typedef struct {
-    uint8_t node_count_max;
-    uint8_t node_count;
-    uint8_t reserved1[2];
-    uint8_t security_param[16];
-    uint16_t security_mode;
-    uint8_t accept_policy;
-    uint8_t reserved2[3];
-    uint8_t node_latest_update[8];
-    LdnNodeInfo nodes[8];
-    uint16_t advertise_data_size;
-    uint8_t advertise_data[384];
-    uint8_t reserved3[140];
+    uint8_t security_param[16];    // 0x00
+    uint16_t security_mode;        // 0x10
+    uint8_t accept_policy;         // 0x12
+    uint8_t unknown1;              // 0x13
+    uint8_t reserved1[2];          // 0x14
+    uint8_t node_count_max;        // 0x16
+    uint8_t node_count;            // 0x17
+    LdnNodeInfo nodes[8];          // 0x18
+    uint8_t reserved2[2];          // 0x218
+    uint16_t advertise_data_size;  // 0x21a
+    uint8_t advertise_data[384];   // 0x21c
+    uint8_t reserved3[140];        // 0x39c
+    uint64_t authentication_id;    // 0x428
 } LdnSpecificNetworkInfo;
 
 typedef struct {
@@ -111,6 +115,8 @@ typedef struct {
 
 _Static_assert(sizeof(LdnNodeInfo) == 0x40, "LdnNodeInfo size");
 _Static_assert(sizeof(LdnNetworkInfo) == 0x480, "LdnNetworkInfo size");
+_Static_assert(__builtin_offsetof(LdnNetworkInfo, ldn.node_count_max) == 0x66, "node count max where the game reads it");
+_Static_assert(__builtin_offsetof(LdnNetworkInfo, ldn.advertise_data_size) == 0x26a, "advertise size where the game reads it");
 
 int ldn_enabled(void);
 
