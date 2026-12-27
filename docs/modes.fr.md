@@ -44,5 +44,6 @@ flowchart TD
   joueurs en trop attendent alors qu'une manette les rejoigne. Une invitation automatique à cet endroit est à l'étude.
 - **Ordre des joueurs** : joueur 1 = la première manette de l'hôte, puis les amis dans l'ordre d'arrivée (Steam,
   navigateur), puis les autres manettes de l'hôte ([README](../README.md#playing-with-friends)).
-- **Phase 3** : Match classé et Jeu en ligne passent par les services en ligne de Nintendo, qu'[AGENTS.md](../AGENTS.md)
-  exclut ; ce que la phase 3 leur apporte reste à décider avec le mainteneur.
+- **Phase 3** : Match classé et Jeu en ligne passeraient par notre système (les PC des joueurs, les parties publiques
+  sur Nostr), jamais par les serveurs de Nintendo ([AGENTS.md](../AGENTS.md)). Un classement demanderait un serveur à
+  nous, que les règles excluent.

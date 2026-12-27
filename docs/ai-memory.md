@@ -38,9 +38,10 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   désactiver » d'AGENTS.md. Comment, sans rien mettre du jeu dans git : à trouver (« Les modes du jeu » ci-dessous).
 - 27/12/2026 : **le schéma des modes** ([modes.fr.md](modes.fr.md)) convient « pour l'instant » ; à refaire comme celui
   de MKW Together quand tout sera fini.
-- 27/12/2026 : **la règle de la phase 3** : le mainteneur veut changer « pas de services en ligne de Nintendo »
-  (« on peut la changer vu que c'est notre projet ») pour Match classé et Jeu en ligne. Nouvelle formulation à
-  valider avec lui ; AGENTS.md pas encore modifié.
+- 27/12/2026 : **la règle de la phase 3 changée** (« on peut la changer vu que c'est notre projet », puis « ok très
+  bien » sur la formulation) : Match classé et Jeu en ligne peuvent passer par notre système (les PC des joueurs, les
+  parties publiques sur Nostr) ; jamais les serveurs de Nintendo, ni compte, certificats ou clés d'une console ; pas de
+  serveur du projet (donc pas de vrai classement). Écrit dans AGENTS.md (« Never Nintendo's servers »).
 - 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
   dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
   Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.

@@ -51,9 +51,10 @@ Vulkan.
 - **No keys, no decryption.** Setup reads only an already decrypted dump (folders, `.nup`). Formats that need console
   keys (NSP, XCI, NCA, NSZ, XCZ) are not accepted, nor code that asks for keys or a tool that decrypts with them.
   No instructions on how to dump or obtain the game.
-- **No Nintendo online services.** Nothing that talks to or stands in for Nintendo's online services (NPLN,
-  matchmaking, friends, leaderboards), redirects their hostnames or swaps the game's TLS roots. No game server or
-  relay run by this project.
+- **Never Nintendo's servers.** Nothing talks to Nintendo's online services (NPLN, matchmaking, friends,
+  leaderboards) or uses a console's account, certificates or keys. The game's online modes (Match classé, Jeu en
+  ligne) may go through our own play instead: the players' PCs and public games on Nostr, as below (the maintainer,
+  27/12/2026: « on peut la changer vu que c'est notre projet »). No game server or relay run by this project.
 - **Playing with friends over the internet is ours**, as in MKW Together and Orbitals Together: the players' PCs reach
   each other directly, set up by codes they exchange or by public games listed on Nostr's public relays (the shared
   `internet/lan_lobby.cjs`), with a public STUN server only to learn each PC's address; also Steam Remote Play

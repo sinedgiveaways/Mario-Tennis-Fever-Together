@@ -44,5 +44,5 @@ flowchart TD
   the extra players' panels then wait for a controller to join. An automatic invitation there is being studied.
 - **Order of the players**: player 1 is the host's first controller, then friends in the order they came (Steam,
   browser), then the host's other controllers ([README](../README.md#playing-with-friends)).
-- **Phase 3**: Match classé and Jeu en ligne use Nintendo's online services, which [AGENTS.md](../AGENTS.md) rules out;
-  what phase 3 brings to them is still to be decided with the maintainer.
+- **Phase 3**: Match classé and Jeu en ligne would go through our own play (the players' PCs, public games on Nostr),
+  never Nintendo's servers ([AGENTS.md](../AGENTS.md)). A ranking would need a server of ours, which the rules rule out.
