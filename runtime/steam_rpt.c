@@ -158,10 +158,12 @@ static void choice_done(int index, void *ctx) {
     (void)ctx;
     int need = plat_cas32(&choice_need, 0, 0), have = plat_cas32(&choice_have, 0, 0);
     int choice = index >= 0 && index < 3 ? plat_cas32(&choice_kind[index], 0, 0) : -1;
-    plat_xchg32(&held_s, now_s());   // the game asks again at once: no new question for ANSWER_HOLD_S
-    if (choice >= 0) plat_xchg32(&answered_s, now_s());
-    char text[320];
     int ready = have >= need;   // every player had a controller: Play, or friends for a mode with more players
+    plat_xchg32(&held_s, now_s());   // the game asks again at once: no new question for ANSWER_HOLD_S
+    // a closed question with every controller is Play: the game asked again at once and the question came straight
+    // back (the maintainer's log of 27/12/2026)
+    if (choice >= 0 || ready) plat_xchg32(&answered_s, now_s());
+    char text[320];
     if (ready && choice == CHOICE_LOCAL) {
         rt_log("steam: local multiplayer: play with the connected controllers chosen");
         menu_notice(menu_text(UI_NOTICE_MP_AGAIN), 8);

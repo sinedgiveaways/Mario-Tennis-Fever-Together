@@ -264,6 +264,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `runtime/input_order.c` (la règle, testée par `tests/input`, 11 cas dont celui du mainteneur ; 7 échouent avec
   l'ancien ordre) ; `input.c` garde une table des manettes ouvertes et refait les joueurs à chaque arrivée et départ
   (`arrange`, une ligne `input: players: ...` dans le journal).
+- **Essai de `test-314f8f3`** (27/12/2026, mainteneur, `logs.7z`) : **vérifié**. 2 manettes locales, question avec 2
+  manettes, réponse navigateur : l'ami est le joueur 2, la Manette Xbox One passe joueur 3 ; puis un invité Steam : sa
+  DualSense joueur 3, la Manette Xbox One joueur 4 (`input: players: 1 Xbox Series X Controller, 2 a browser, 3
+  DualSense Wireless Controller, 4 Manette Xbox One`). Le lien est écrit `<link>` dans le journal. Navigateur par
+  Internet : aller-retour 60-100 ms avec des pointes à 300 ms, débit qui baisse puis remonte de lui-même (2,4 à 4,5
+  Mb/s), 30 images/s, aucune image perdue. Pas de plantage en 5 minutes 30.
+- **Corrigé ensuite** : la question avec toutes les manettes, fermée (le menu fermé par F1 ou Moins+Plus), revenait
+  aussitôt, le jeu redemandant tout de suite. Fermée, elle vaut maintenant « Jouer » : la demande suivante lance le
+  match (`tests/steam`).
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
@@ -551,7 +560,8 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
   donc une archive récente contient souvent les précédentes. Gardés le 27/12/2026 : `logo.7z` (pas un journal),
   `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
-  dernier essai). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
+  dernier essai). Supprimés ensuite : `lo3gs.7z` et `logs.7z` (essais du navigateur, analysés ; ils
+  contenaient le lien du navigateur, mort depuis). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 

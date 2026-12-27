@@ -380,6 +380,10 @@ static void case_session(void) {
     CHECK(show_ui_calls == 2 && has(notices, "with more players for them"), "Steam with every controller: %d overlays",
           (int)show_ui_calls);
     CHECK(steam_rpt_multiplayer(2, 2) == 0, "after Steam the game does not start");
+    // closed with B or Esc with every controller: the next request starts the game, the question does not come back
+    CHECK(steam_rpt_multiplayer(2, 2) == 2, "the match after does not ask");
+    answer(-1);
+    CHECK(steam_rpt_multiplayer(2, 2) == 0 && !q_up, "the question came back after B with every controller");
     setenv("MTF_STEAM_INVITE", "auto", 1);
     CHECK(steam_rpt_multiplayer(2, 2) == 0, "auto with every controller asks");
     unsetenv("MTF_STEAM_INVITE");
