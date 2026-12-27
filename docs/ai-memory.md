@@ -335,11 +335,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   branchées (2), les joueurs en trop affichent « Rejoindre » et « Synchroniser une manette ». **Aucun signal nn::hid**
   : le jeu ne lit que les joueurs 1 et 2, rien ne change dans les styles ni les npads. Le mainteneur pense à une
   invitation automatique à cet endroit. Ajouté : le journal note aussi les npads dont le jeu demande le style
-  (`hid: the game asks the style of players ...`), peut-être le signal. **Pas encore essayé** :
-  « Synchroniser une manette » ouvre peut-être l'applet manettes, donc la question.
-- **Mode dynamique** : il demande les manettes à détection de mouvement ; avec une manette Xbox, on ne peut plus en
-  sortir (le mainteneur). Pas encore de log de ce mode ; le build actuel note déjà les styles, les npads et l'applet
-  qu'il demande.
+  (`hid: the game asks the style of players ...`), peut-être le signal.
+- **« Synchroniser une manette » ouvre l'applet manettes** (log `174741`, `test-f368b1c`, `logs.7z`) : un appel par
+  appui, du nombre de joueurs choisi (`wants 3 to 3`, `wants 4 to 4 players, 2 connected`), donc la question. Le
+  mainteneur : « ça fonctionne parfois ». **Cause trouvée** : après une question fermée, plus de question pendant 15 s
+  (`ANSWER_HOLD_S`, prévu pour le Tournoi qui redemande à chaque image) ; un appui dans ces 15 s ne donnait rien (`wants
+  3 to 3 players, 2 connected: too few, closed as canceled` juste après une question). **Corrigé à vérifier** : une
+  demande qui arrive après 1 s sans demande est celle du joueur, posée tout de suite ; seules les répétitions du jeu
+  (moins de 1 s d'écart) attendent les 15 s. `tests/steam` échoue sans la correction.
+- **Mode dynamique** (même log, entré 4 fois) : à l'entrée le jeu passe en Joy-Con seuls (`styles 0x18`, prise
+  verticale `hold type 0`) et demande l'applet pour 1 joueur (`wants 1 to 1`) ; à la sortie `styles 0x1f`, `hold type
+  1`, `wants 0 to 4`. Avec une manette Xbox, seule la croix directionnelle agit dans ce mode (le mainteneur : « une fois
+  dans ce mode-là c'est la croix directionnelle qui est prise en compte ») : c'est elle qui permet d'en sortir.
 
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
