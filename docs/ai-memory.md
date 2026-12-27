@@ -162,7 +162,7 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 
 ## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
 
-- **Statut : corrigé à vérifier** (pas encore essayé avec un vrai Steam). Point 4 de la reprise, demandé par le
+- **Statut : vérifié** avec un vrai Steam le 27/12/2026 (voir « Essai de `test-4c435c8` »). Point 4 de la reprise, demandé par le
   mainteneur (« c'est bon », puis la suite du plan). Guide : [remote-play.fr.md](remote-play.fr.md).
 - **Repris de MKW Together** (`6d11f17`, MIT, code du mainteneur ; le même qu'Orbitals Together, où un ami a joué ainsi
   le 27/11/2026) : `runtime/steam_flat.h` (inchangé), `steam_rpt.c/.h` (adaptés : réglages `MTF_STEAM_APPID` et
@@ -206,6 +206,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `7071270ed3352f6e82f2e26d31f989939c15f73a0db6df089c8b8cfa6530c2a5`) avec cette correction.
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
+
+## Essai de `test-4c435c8` : Steam Remote Play Together vérifié (27/12/2026, mainteneur, `logs7.7z`)
+
+- **Vérifié** : partie à 3 (joueur 1 l'hôte, 2 et 3 un invité Steam avec deux manettes) : liste d'invitation ouverte
+  une fois, invité rejoint, `054c:0ce6 XInput#1` (DualSense) joueur 2, `045e:02ea XInput#2` joueur 3, le jeu accepte
+  `3 to 3 players, 3 connected` ; les touches de l'invité ne jouent personne (`sinedgiveaways's keys play no one`, une
+  ligne). Les manettes des invités arrivent comme manettes XInput, pas comme 28DE:11FF.
+- **Plantage** (3e fois) : même `tex_bl_copy` (`runtime/tex_deswizzle.c:76`), même appel du jeu (`pc 0x70200015b0`,
+  emplacement 347 de la table des fonctions de l'hôte, `lr nro+0x25474`), juste après l'ouverture d'un décodeur VP9 (une
+  vidéo) au début du match. Les trois plantages sont venus en multijoueur local ; aucun en solo dans les journaux.
+  Prochaine étape proposée : faire écrire au rapport de plantage le nom de la fonction de l'hôte appelée (l'emplacement
+  347), puis chercher pourquoi la texture lit hors de la mémoire.
 
 ## Essai de `test-2079c76` (27/12/2026, mainteneur, `logs6.7z`)
 
