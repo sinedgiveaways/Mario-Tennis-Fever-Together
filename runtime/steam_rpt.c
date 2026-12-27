@@ -188,7 +188,16 @@ static void choice_done(int index, void *ctx) {
     }
 }
 
+// The game asks again at once after a canceled applet, every frame while it waits for players (Tournoi): those repeats
+// are held for ANSWER_HOLD_S. A request after REPEAT_NS without any is the player's own (Free play's « Synchroniser une
+// manette » asks once per press, and was held for 15 s after a closed question: the maintainer's « ça fonctionne
+// parfois », 27/12/2026): it is asked at once.
+#define REPEAT_NS 1000000000ull
+static volatile uint64_t last_request_ns;
+
 int steam_rpt_multiplayer(int need, int have) {
+    uint64_t t = plat_now_ns(), prev = __atomic_exchange_n(&last_request_ns, t, __ATOMIC_RELAXED);
+    int repeat = prev && t - prev < REPEAT_NS;
     if (need < 2) return 0;
     const char *mode = cfg_get("MTF_STEAM_INVITE");
     int ask = !mode || !*mode || !strcmp(mode, "ask");
@@ -234,7 +243,7 @@ int steam_rpt_multiplayer(int need, int have) {
         return 1;
     }
     int32_t was = plat_cas32(&held_s, 0, 0);
-    if (was && now_s() - was < ANSWER_HOLD_S) return 1;   // closed a moment ago: its notice says what to do
+    if (was && repeat && now_s() - was < ANSWER_HOLD_S) return 1;   // closed a moment ago: its notice says what to do
     // auto (steam_invite = auto, and Steam ready): the invite list at once, as before the question (one per 3 s)
     if (mode && !strcmp(mode, "auto") && steam) {
         static volatile int32_t last_s;

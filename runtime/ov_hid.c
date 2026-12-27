@@ -12,6 +12,8 @@
 #include "steam_rpt.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "ui/menu.h"
+#include "ui_text.h"
 
 enum { NPAD_NO1 = 0, NPAD_HANDHELD = 0x20 };
 enum { STYLE_FULLKEY = 1u << 0, STYLE_HANDHELD = 1u << 1, STYLE_JOYDUAL = 1u << 2, STYLE_JOYLEFT = 1u << 3,
@@ -127,24 +129,31 @@ static void set_hold(Cpu *c) {
     int64_t v = (int64_t)arg_x(c, 0);
     if (v != last) last = v, rt_log("hid: the game sets the Joy-Con hold type %lld", (long long)v);
 }
-// The npads whose state the game reads, logged when the set changes (over 2 s windows)
-static volatile uint32_t read_mask, read_logged = 0xffffffffu;
-static volatile uint64_t read_t0;
-static void note_read(uint32_t id) {
-    if (id < 32) __atomic_fetch_or(&read_mask, 1u << id, __ATOMIC_RELAXED);
-    uint64_t now = kern_now_ns(), t0 = __atomic_load_n(&read_t0, __ATOMIC_RELAXED);
-    if (now - t0 < 2000000000ull || !__atomic_compare_exchange_n(&read_t0, &t0, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+// The npads whose state the game reads, and those whose style it asks, each logged when the set changes (over 2 s
+// windows). In Free play the player count at the bottom of the character select (LB, RB) goes above the controllers
+// connected without any other nn::hid call (27/12/2026, test-f368b1c): the style asks may show it.
+typedef struct { volatile uint32_t mask, logged; volatile uint64_t t0; const char *what; } NpadSet;
+static NpadSet reads = {0, 0xffffffffu, 0, "reads the controllers"}, styles_asked = {0, 0xffffffffu, 0, "asks the style of"};
+static void note_set(NpadSet *w, uint32_t id) {
+    if (id < 32) __atomic_fetch_or(&w->mask, 1u << id, __ATOMIC_RELAXED);
+    uint64_t now = kern_now_ns(), t0 = __atomic_load_n(&w->t0, __ATOMIC_RELAXED);
+    if (now - t0 < 2000000000ull || !__atomic_compare_exchange_n(&w->t0, &t0, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
         return;
-    uint32_t m = __atomic_exchange_n(&read_mask, 0, __ATOMIC_RELAXED);
-    if (m == __atomic_exchange_n(&read_logged, m, __ATOMIC_RELAXED)) return;
+    uint32_t m = __atomic_exchange_n(&w->mask, 0, __ATOMIC_RELAXED);
+    if (m == __atomic_exchange_n(&w->logged, m, __ATOMIC_RELAXED)) return;
     char list[96] = "";
     size_t len = 0;
     for (int i = 0; i < 32; i++)
         if (m & 1u << i) len += (size_t)snprintf(list + len, sizeof list - len, " %d", i < 8 ? i + 1 : i);
-    rt_log("hid: the game reads the controllers of players%s", m ? list : " (none)");
+    rt_log("hid: the game %s players%s", w->what, m ? list : " (none)");
 }
+static void note_read(uint32_t id) { note_set(&reads, id); }
 static void get_styles(Cpu *c) { ret_x(c, __atomic_load_n(&styles_supported, __ATOMIC_RELAXED)); }
-static void get_style(Cpu *c) { ret_x(c, style_of(id_arg(c, 0))); }
+static void get_style(Cpu *c) {
+    uint32_t id = id_arg(c, 0);
+    note_set(&styles_asked, id);
+    ret_x(c, style_of(id));
+}
 static void nothing(Cpu *c) { (void)c; }
 static void ok(Cpu *c) { ret_x(c, RES_OK); }
 
@@ -155,9 +164,31 @@ static void joy_single_out(Cpu *c) { ret_x(c, 0); }
 // With fewer players than the minimum the console's applet waits, and closing it reads as canceled. With Steam Remote
 // Play Together ready (steam_rpt.h), the invite list opens instead of the console's wait: the game does not wait
 // inside the applet, since the picture (and with it the overlay and the guests' stream) would freeze meanwhile.
+// Mode dynamique (the maintainer, 27/12/2026, choice A: « il faut le désactiver »): on entry it supports single Joy-Cons
+// only (styles 0x18, held upright, for their motion) and asks the applet for 1 player; with a PC controller only the
+// d-pad answers there and the mode cannot be played. That applet closes as canceled, with a notice, to keep the game
+// out of the mode.
+static int motion_only(void) {
+    uint32_t s = __atomic_load_n(&styles_supported, __ATOMIC_RELAXED);
+    return s != 0xffffffffu && !(s & (STYLE_FULLKEY | STYLE_HANDHELD | STYLE_JOYDUAL));
+}
+
 static void controller_support(Cpu *c) {
     int32_t *info = arg_p(c, 0);
     const int8_t *arg = arg_p(c, 1);
+    if (motion_only()) {
+        static uint64_t said_ns;
+        uint64_t t = kern_now_ns();
+        if (!said_ns || t - said_ns >= 5000000000ull) {
+            said_ns = t;
+            rt_log("hid: controller applet with single Joy-Cons only (styles %#x, Mode dynamique): closed as canceled",
+                   __atomic_load_n(&styles_supported, __ATOMIC_RELAXED));
+            menu_notice(menu_text(UI_NOTICE_MOTION_ONLY), 8);
+        }
+        if (info) info[0] = 0, info[1] = 0;
+        ret_x(c, RES_CTRL_CANCELED);
+        return;
+    }
     int count = input_connected_count();
     // the question (steam_rpt.h): local players, Steam or a browser; 2: asked with a controller for every player, the
     // game goes back too and starts at the next request once it is answered

@@ -32,6 +32,18 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **désactiver le Mode dynamique** (« on peut le garder mais il faut des manettes spécifiques pour y
+  jouer et si on va dans ce mode de jeu avec une manette Xbox on ne peut plus revenir en arrière donc il faut le
+  désactiver, c'est beaucoup plus simple pour nous ») : une exception voulue par le mainteneur à « corriger, pas
+  désactiver » d'AGENTS.md. Choix A : l'applet manettes refusé à l'entrée du mode (« Les modes du jeu » ci-dessous).
+- 27/12/2026 : **le schéma des modes** ([modes.fr.md](modes.fr.md)) convient « pour l'instant » ; à refaire comme celui
+  de MKW Together quand tout sera fini.
+- 27/12/2026 : **la règle de la phase 3 changée** (« on peut la changer vu que c'est notre projet », puis « ok très
+  bien » sur la formulation) : Match classé et Jeu en ligne peuvent passer par notre système (les PC des joueurs, les
+  parties publiques sur Nostr) ; jamais les serveurs de Nintendo, ni compte, certificats ou clés d'une console ; pas de
+  serveur du projet (donc pas de vrai classement). Écrit dans AGENTS.md (« Never Nintendo's servers »).
+- 27/12/2026 : **Jeu libre et Jeux spéciaux : RB puis Start donne la question** (le mainteneur ; remplace l'entrée
+  suivante pour ces deux modes, voir « Les modes du jeu »). Inviter d'abord par F1 reste possible.
 - 27/12/2026 : **Jeu libre et Jeux spéciaux sans question** (option 1 du mainteneur, « mais il faudra le préciser
   dans le readme ») : ces modes ne passent pas par l'applet manettes ; on invite les amis avant d'y entrer (F1 >
   Multiplayer). Écrit dans `README.md` et les deux guides. Pas de raccourci ni de F1 sur l'onglet Multiplayer.
@@ -314,6 +326,46 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
 
+## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
+
+- **Schéma** : [modes.fr.md](modes.fr.md) (et `modes.md`), d'après la liste du mainteneur, ses vidéos
+  (`Enregistrements.d.ecran.7z`, `Enregistrements.d.ecrane.7z`) et ses logs (`lossssgs.7z`, build `test-f368b1c`).
+- **Vérifié** : Tournoi double et Tours des épreuves en coop ouvrent l'applet manettes, la question s'affiche seule
+  (log `165043` : deux fois, annulées). Jeu libre et Jeux spéciaux : aucun appel à l'applet.
+- **Jeu libre et Jeux spéciaux** (vidéo du 27/12/2026 17:20, log `171938`) : en bas de l'écran des personnages,
+  « Nombre de joueurs » se règle avec LB et RB (1 à 2 en simple, jusqu'à 4 en double). Au-dessus des manettes
+  branchées (2), les joueurs en trop affichent « Rejoindre » et « Synchroniser une manette ». **Aucun signal nn::hid**
+  : le jeu ne lit que les joueurs 1 et 2, rien ne change dans les styles ni les npads. Le mainteneur pense à une
+  invitation automatique à cet endroit. Ajouté : le journal note aussi les npads dont le jeu demande le style
+  (`hid: the game asks the style of players ...`), peut-être le signal.
+- **« Synchroniser une manette » ouvre l'applet manettes** (log `174741`, `test-f368b1c`, `logs.7z`) : un appel par
+  appui, du nombre de joueurs choisi (`wants 3 to 3`, `wants 4 to 4 players, 2 connected`), donc la question. Le
+  geste (le mainteneur) : RB monte le nombre de joueurs (le 2e apparaît avec sa manette locale), puis Start donne
+  l'invitation Steam ou navigateur. Écrit dans `README.md`, les deux guides et `modes`. Le mainteneur : « ça
+  fonctionne parfois ». **Cause trouvée** : après une question fermée, plus de question pendant 15 s
+  (`ANSWER_HOLD_S`, prévu pour le Tournoi qui redemande à chaque image) ; un appui dans ces 15 s ne donnait rien (`wants
+  3 to 3 players, 2 connected: too few, closed as canceled` juste après une question). **Corrigé à vérifier** : une
+  demande qui arrive après 1 s sans demande est celle du joueur, posée tout de suite ; seules les répétitions du jeu
+  (moins de 1 s d'écart) attendent les 15 s. `tests/steam` échoue sans la correction.
+- **Mode dynamique** (même log, entré 4 fois) : à l'entrée le jeu passe en Joy-Con seuls (`styles 0x18`, prise
+  verticale `hold type 0`) et demande l'applet pour 1 joueur (`wants 1 to 1`) ; à la sortie `styles 0x1f`, `hold type
+  1`, `wants 0 to 4`. Avec une manette Xbox, seule la croix directionnelle agit dans ce mode (le mainteneur : « une fois
+  dans ce mode-là c'est la croix directionnelle qui est prise en compte ») : c'est elle qui permet d'en sortir.
+- **Mode dynamique désactivé** (choix A du mainteneur, 27/12/2026, plutôt que B : présenter la manette comme un
+  Joy-Con) : quand le jeu n'accepte que des Joy-Con seuls (aucun des styles 0x7), l'applet manettes se ferme comme
+  annulé, avec un message (`UI_NOTICE_MOTION_ONLY`) et la ligne `hid: controller applet with single Joy-Cons only`.
+  **Vérifié** avec `test-3919965` (ci-dessous) : le jeu revient au menu principal.
+- **Essai de `test-3919965`** (27/12/2026, mainteneur, vidéo et log `180939`) : **vérifié**. En Jeu libre, Start
+  donne la question à chaque appui, même juste après une question fermée : 2 joueurs (« jouer maintenant, ou inviter
+  des amis ? », Steam choisi, la liste d'invitation s'ouvre), puis 3 et 4 joueurs (« comment les autres joueurs
+  rejoignent-ils ? »). **Mode dynamique** : le jeu affiche d'abord son propre avertissement (Joy-Con tenus
+  verticalement, Continuer ? Non / Oui) ; sur Oui, l'applet est refusé, notre message s'affiche et le jeu revient au
+  menu principal (`styles 0x1f`, `hold type 1`). La ligne `asks the style of players` reste `1 2 3 4` quel que soit le
+  nombre de joueurs : pas un signal, mais inutile maintenant que Start suffit.
+- **Vidéo et log `175516`** (`prie.7z`, encore `test-f368b1c`) : Start sur le panneau J2 vide (Simple, 2 manettes
+  branchées) donne la question « jouer maintenant, ou inviter des amis ? » ; en Double à 3 joueurs, Start sur J3
+  ne donnait rien (`wants 3 to 3 ... too few` dans les 15 s) : le cas que la correction ci-dessus règle.
+
 ## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
 
 - **Vérifié, clavier** : `input: gamepads only, the keyboard plays no one` ; les icônes du jeu restent celles de la
@@ -594,7 +646,9 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
   dernier essai). Supprimés ensuite : `lo3gs.7z` et `logs.7z` (essais du navigateur, analysés ; ils
   contenaient le lien du navigateur, mort depuis). Puis `logsre.7z`, `lo6654gs.7z` et `logs54.7z` (l'ordre des joueurs et les modes
-  sans applet, question réglée le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
+  sans applet, question réglée le 27/12/2026). Puis `Enregistrements.d.ecran.7z`, `Enregistrements.d.ecrane.7z`,
+  `Enregistrements.d.ecranaaa.7z`, `lossssgs.7z`, `logs.7z` et `prie.7z` (les modes, Start en Jeu libre et le Mode
+  dynamique, vérifiés le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 

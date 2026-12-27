@@ -22,8 +22,8 @@ Le code vient de MKW Together, où des amis ont déjà joué ainsi (24 et 25/12/
 
 **Arrêter** met fin au lien : vos amis sont déconnectés.
 
-- **Jeu libre et Jeux spéciaux** ne posent pas la question : ils prennent les manettes déjà là. Démarrez le lien et
-  laissez vos amis rejoindre avant d'y entrer.
+- **Jeu libre et Jeux spéciaux** : sur l'écran des personnages, montez le nombre de joueurs avec RB, puis appuyez
+  sur Start (Menu sur une manette Xbox) pour la question ; ou démarrez le lien avant d'y entrer.
 - **L'ordre des joueurs** : le joueur 1 est votre première manette ; puis vos amis, dans l'ordre où ils arrivent
   (Steam ou navigateur) ; puis vos autres manettes. Avec deux manettes à vous, un ami par Steam et un ami dans un
   navigateur : votre première manette, l'ami Steam, l'ami du navigateur, votre deuxième manette. Au-delà de quatre

@@ -359,6 +359,14 @@ static void case_session(void) {
     steam_rpt_multiplayer(2, 1);
     answer(-1);
     CHECK(has(logbuf, "closed without an answer") && browser_starts == 1 && show_ui_calls == 1, "a cancel did something");
+    // Free play's « Synchroniser une manette » (27/12/2026): one request per press, so a request after a pause is the
+    // player's, asked at once although a question closed 2 s before
+    skip_ns += 2000000000ull;
+    int pressed = q_asked;
+    CHECK(steam_rpt_multiplayer(3, 2) == 1 && q_asked == pressed + 1, "a press 2 s after a closed question not asked");
+    answer(-1);
+    for (int i = 0; i < 200; i++) steam_rpt_multiplayer(3, 2);
+    CHECK(q_asked == pressed + 1, "the game's repeats right after the close asked again");
 
     // a controller for every player (the maintainer, 27/12/2026: the same question with 2 controllers): asked too, the
     // game goes back (2); Play, then the next request starts the game (0), and the match after asks again
