@@ -211,6 +211,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Essai de `test-73412df` (27/12/2026, mainteneur, `logs9.7z`)
+
+- **Vérifié, clavier** : `input: gamepads only, the keyboard plays no one` ; les icônes du jeu restent celles de la
+  manette (une seule ligne `font: icon device -1 -> 2`, aucun passage au clavier malgré six ouvertures du menu F1).
+- **Vérifié, Steam** : invité rejoint, DualSense joueur 2, manette Xbox joueur 3. Le premier lancement, Steam pas
+  encore démarré, l'a dit dans le journal et à l'écran (`Steam is not running or not signed in`).
+- **Plantage pas encore jugé** : environ 3 minutes de jeu sans plantage, mais pas de match à plusieurs (l'applet a
+  demandé 1 joueur après l'arrivée de l'invité) et pas de ligne `storage ... not all mapped`.
+
 ## Essai de `test-1548b10` (27/12/2026, mainteneur, `logs8.7z`)
 
 - Partie à 3 (hôte + un invité Steam avec deux manettes) d'environ 6 minutes : **pas de plantage**, mais pas non plus de
@@ -469,6 +478,11 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   (`gh release download` échoue dans certains environnements).
 - Supprimer : `gh api -X DELETE repos/sinedgiveaways/mtf-analysis/releases/assets/<id>`.
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
+- **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
+  archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
+  donc une archive récente contient souvent les précédentes. Gardés le 27/12/2026 : `logo.7z` (pas un journal),
+  `logs5.7z` (les plantages de 03:12 et 03:36, absents des archives suivantes) et `logs9.7z` (le plantage de 04:48 et le
+  dernier essai). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
 ## Transmettre une découverte
 
