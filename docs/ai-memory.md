@@ -418,6 +418,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   compris, l'échec est ailleurs. `TRACE = host` ne nomme que le premier appel : **ajouté** un journal des 12 premiers
   appels après chaque Initialize de `GetState`, `GetNetworkInfo`, `GetIpv4Address`, `GetSecurityParameter`,
   `RecvFrom`, `SendTo` et `GetLastError`, avec leurs résultats.
+- **Essai de `test-11ed49b`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mtf-analysis`, supprimé après analyse)
+  : après `CreateNetwork`, le jeu interroge son socket à chaque image (`RecvFrom` -> -1, errno 11, compris) et
+  `GetIpv4Address` (10.114.0.1/16), sans jamais rien envoyer, puis ferme la partie avec `0x2 0x90e 0x6 0x3`. Les
+  12 lignes de `GetState` et `GetNetworkInfo` étaient prises avant `CreateNetwork` : on ne sait pas ce qu'il lit
+  après. **Ajouté** : `GetState` noté à chaque changement, `GetNetworkInfo` à chaque changement de Result ou de
+  nombre de joueurs, et les compteurs repartent à zéro à `CreateNetwork`.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

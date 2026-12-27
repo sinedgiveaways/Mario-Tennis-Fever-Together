@@ -44,7 +44,8 @@ static void ldn_ov_fini(Cpu *c) { (void)c; rt_log("ldn: Finalize()"); ldn_finali
 // other ldn line): the state it read and the protocol it set, each logged once per Initialize, say how far it went.
 static void ldn_ov_state(Cpu *c) {
     uint32_t st = ldn_get_state();
-    if (plat_xadd32(&ldn_said_state, 1) < 12) rt_log("ldn: GetState() -> %u", st);
+    static volatile int32_t last = -1;
+    if (plat_xchg32(&last, (int32_t)st) != (int32_t)st) rt_log("ldn: GetState() -> %u", st);
     ret_x(c, st);
 }
 // SetProtocol: a Result or void in the SDK; 0 for either (it was left with whatever x0 held)
@@ -78,7 +79,12 @@ static void ldn_ov_scan(Cpu *c) {
     rt_log("ldn: Scan(max=%d, channel %d) -> %#x (found=%d)", max, channel, r, cnt ? *cnt : -1);
     ret_x(c, r);
 }
+static void say_again(void) {   // a new game: its calls are logged from the start again
+    plat_xchg32(&said_info, 0), plat_xchg32(&said_ip, 0), plat_xchg32(&said_sec, 0), plat_xchg32(&said_recv, 0);
+    plat_xchg32(&said_err, 0), plat_xchg32(&said_send, 0), plat_xchg32(&said_poll, 0);
+}
 static void ldn_ov_create(Cpu *c) {
+    say_again();
     uint32_t r = ldn_create_network(arg_p(c, 0), arg_p(c, 1), arg_p(c, 2));
     rt_log("ldn: CreateNetwork() -> %#x", r);
     ret_x(c, r);
@@ -98,8 +104,13 @@ static void ldn_ov_connect(Cpu *c) {
 #define SAY_MAX 12
 static int say(volatile int32_t *n) { return plat_xadd32(n, 1) < SAY_MAX; }
 static void ldn_ov_get_net_info(Cpu *c) {
-    uint32_t r = ldn_get_network_info(arg_p(c, 0));
-    if (say(&said_info)) rt_log("ldn: GetNetworkInfo() -> %#x (state %u)", r, ldn_get_state());
+    LdnNetworkInfo *out = arg_p(c, 0);
+    uint32_t r = ldn_get_network_info(out);
+    static volatile int32_t last = -1;   // logged when the Result or the node count changes, and the first 12 times
+    int32_t key = (int32_t)(r ^ (!r && out ? (uint32_t)out->ldn.node_count << 24 : 0));
+    if (plat_xchg32(&last, key) != key || say(&said_info))
+        rt_log("ldn: GetNetworkInfo() -> %#x (state %u, nodes %d of %d)", r, ldn_get_state(), !r && out ? out->ldn.node_count : -1,
+               !r && out ? out->ldn.node_count_max : -1);
     ret_x(c, r);
 }
 static void ldn_ov_ip(Cpu *c) {
