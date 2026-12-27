@@ -5,4 +5,5 @@
 | `diff/` | Differential tests of the recompiler against Unicorn |
 | `stream/` | The browser stream's parts that run without Windows (`runtime/stream/`) and what its code must never do (`python tests/stream/run.py`) |
 | `input/` | Which player each gamepad is (`runtime/input_order.c`): the host's first, then the friends, then the host's others (`python tests/input/run.py`) |
+| `ldn/` | Jeu en local between two PCs (`runtime/ldn.c`): the host reached where its packets come from, and only games of the same version listed (`python tests/ldn/run.py`) |
 | `steam/` | Steam Remote Play Together's runtime side (`runtime/steam_rpt.c`) against a mock of Steam (`python tests/steam/run.py`) |

@@ -35,7 +35,7 @@ flowchart TD
 | Jeux spéciaux, Simple | 1 to 2 | RB for more players, then Start: the question | Works (Jeu libre verified) |
 | Jeux spéciaux, Double | 2 to 4 | RB for more players, then Start: the question | Works (Jeu libre verified) |
 | Mode dynamique | – | – | Disabled, verified: it needs the console's motion controllers (with a PC controller only the d-pad answers there); a notice says so |
-| Jeu en local | 2 PCs | Phase 2: a LAN between two PCs with the same game and launcher versions | Not built |
+| Jeu en local | 2 PCs | Phase 2: a LAN between two PCs with the same game and launcher versions; the start screen offers to allow the game in Windows' firewall | Works (verified 27/12/2026, a match between two PCs) |
 | Match classé, Jeu en ligne, GameShare | – | Phase 3: the LAN over the internet, public games with or without a password | Not built |
 
 ## Notes

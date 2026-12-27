@@ -39,9 +39,11 @@ static void sock_set_nonblock(SOCKET s, int nb) {
 #include "host.h"
 #include "ldn.h"
 #include "platform/platform.h"
+#include "ui/menu.h"
+#include "ui_text.h"
 
 #define LDN_MAGIC 0x314E444Cu /* 'LDN1' */
-#define LDN_DEFAULT_PORT 11452
+#define LDN_DEFAULT_PORT 7777   // the port of the LAN games of Orbitals Together (the maintainer, 27/12/2026)
 #define LDN_SUBNET_BASE 0x0A720000u /* 10.114.0.0 */
 #define LDN_SUBNET_MASK 0xFFFF0000u /* 255.255.0.0 */
 #define LDN_MAX_NODES 8
@@ -102,6 +104,7 @@ static uint16_t g_host_port;  // host byte order
 static LdnNetworkInfo g_net;
 static PeerEndpoint g_peers[LDN_MAX_NODES];
 static PortMapping g_ports[LDN_MAX_NODES][LDN_MAX_PORTS];
+static volatile int32_t g_said_send, g_said_recv;   // the first game packet each way is logged (ldn_sock_sendto)
 
 static struct {
     LdnNetworkInfo net;
@@ -120,6 +123,16 @@ typedef struct {
 
 static LdnSock g_socks[LDN_MAX_SOCKS];
 static _Thread_local int g_last_errno;
+
+// The build's version, in each scan answer (the header's port_b): a station lists only the games of its own version,
+// as both PCs need the same game and launcher (the maintainer, 27/12/2026: « 2 pc ayant la même version du jeu et du
+// lanceur »). Never 0, which earlier builds sent.
+static uint16_t version_tag(void) {
+    uint32_t h = 2166136261u;
+    for (const char *p = rt_port_version; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    uint16_t t = (uint16_t)(h ^ h >> 16);
+    return t ? t : 1;
+}
 
 int ldn_enabled(void) {
     const char *v = cfg_value("MTF_NET");
@@ -197,11 +210,20 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
     case PKT_SCAN_REQ:
         if (g_state == LDN_STATE_ACCESS_POINT_CREATED) {
             send_ctrl_to(from->sin_addr.s_addr, ntohs(from->sin_port), PKT_SCAN_RSP, 0,
-                         g_ctrl_port, 0, &g_net, sizeof g_net);
+                         g_ctrl_port, version_tag(), &g_net, sizeof g_net);
         }
         break;
     case PKT_SCAN_RSP:
-        if (h.payload_len == sizeof(LdnNetworkInfo)) {
+        if (h.payload_len == sizeof(LdnNetworkInfo) && h.port_b != version_tag()) {
+            static uint32_t said_ip;
+            if (said_ip != from->sin_addr.s_addr) {
+                said_ip = from->sin_addr.s_addr;
+                rt_log("ldn: a game of another version at %u.%u.%u.%u, not listed (this one is %s)",
+                       (unsigned)(said_ip & 0xff), (unsigned)(said_ip >> 8 & 0xff), (unsigned)(said_ip >> 16 & 0xff),
+                       (unsigned)(said_ip >> 24 & 0xff), rt_port_version);
+                menu_notice(menu_text(UI_NOTICE_LDN_VERSION), 10);
+            }
+        } else if (h.payload_len == sizeof(LdnNetworkInfo)) {
             LdnNetworkInfo ni;
             memcpy(&ni, pl, sizeof ni);
             int idx = -1;
@@ -266,6 +288,13 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
             memcpy(&g_net, &sp->net, sizeof g_net);
             memcpy(g_peers, sp->peers, sizeof g_peers);
             memcpy(g_ports, sp->ports, sizeof g_ports);
+            // The host lists itself at 127.0.0.1 (peers[0], its own view): a station reaches it where its packets
+            // come from. Without this, between two PCs the station sent the host's packets to itself, and took the
+            // host's for a stranger's (fine with both games on one PC, where MTF Recomp tried it).
+            if (g_state != LDN_STATE_ACCESS_POINT_CREATED) {
+                g_peers[0].real_ip = from->sin_addr.s_addr;
+                g_peers[0].ctrl_port = ntohs(from->sin_port);
+            }
             if (h.type == PKT_JOIN_RSP) {
                 g_my_node = h.node_id;
                 g_state = LDN_STATE_STATION_CONNECTED;
@@ -322,10 +351,46 @@ static void ldn_ctrl_thread(void *arg) {
     }
 }
 
+// A host must listen on the control port the other PCs scan (MTF_LDN_PORT, 7777). Jeu en local scans first
+// (OpenStation, Scan, CloseStation twice), which opened the socket on a port of the system's choice, then created its
+// network there (« network created on port 65132 », the maintainer's log, 27/12/2026): no scan from another PC
+// could reach it. Hosting moves the socket to the control port; when that port is taken (a second game on the same
+// PC) the socket stays where it is, as before.
+static int ctrl_bind(SOCKET s, uint16_t port) {
+    struct sockaddr_in sa = {0};
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = INADDR_ANY;
+    sa.sin_port = htons(port);
+    return bind(s, (const struct sockaddr *)&sa, sizeof sa) == 0;
+}
+
+static void ctrl_move_to_host_port(void) {
+    uint16_t want = base_ctrl_port();
+    if (g_ctrl_port == want) return;
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return;
+    BOOL bc = TRUE;
+    setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char *)&bc, sizeof bc);
+    sock_set_nonblock(s, 1);
+    if (!ctrl_bind(s, want)) {
+        closesocket(s);
+        rt_log("ldn: control port %u taken, the game stays on port %u (other PCs will not find it)", want, g_ctrl_port);
+        return;
+    }
+    SOCKET old = g_ctrl_sock;
+    g_ctrl_sock = s;   // the control thread reads it at each receive
+    g_ctrl_port = want;
+    closesocket(old);
+    rt_log("ldn: control UDP socket moved to port %u to host", want);
+}
+
 static void ensure_ctrl_started(int prefer_host_port) {
     wsa_init_once();
     if (!g_wsa_ok) return;
-    if (g_ctrl_sock != INVALID_SOCKET) return;
+    if (g_ctrl_sock != INVALID_SOCKET) {
+        if (prefer_host_port) ctrl_move_to_host_port();
+        return;
+    }
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return;
     BOOL bc = TRUE;
@@ -360,6 +425,8 @@ uint32_t ldn_initialize(void) {
     wsa_init_once();
     g_state = LDN_STATE_INITIALIZED;
     g_my_node = -1;
+    __atomic_store_n(&g_said_send, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_said_recv, 0, __ATOMIC_RELAXED);
     plat_mutex_unlock(&g_lock);
     signal_state_event();
     rt_log("ldn: initialized (Link Play HLE active)");
@@ -418,7 +485,14 @@ uint32_t ldn_create_network(const LdnNetworkConfig *nc, const LdnSecurityConfig 
     if (!ldn_enabled()) return LDN_RES_UNAVAILABLE;
     plat_mutex_lock(&g_lock);
     ensure_ctrl_started(1);
+    // the game sets its advertise data first (SetAdvertiseData, then CreateNetwork: the maintainer's logs, 27/12/2026)
+    // and reads it back in each NetworkInfo; clearing the network cleared it too
+    uint16_t adv_n = g_net.ldn.advertise_data_size;
+    uint8_t adv[sizeof g_net.ldn.advertise_data];
+    memcpy(adv, g_net.ldn.advertise_data, sizeof adv);
     memset(&g_net, 0, sizeof g_net);
+    g_net.ldn.advertise_data_size = adv_n;
+    memcpy(g_net.ldn.advertise_data, adv, sizeof adv);
     memset(g_peers, 0, sizeof g_peers);
     memset(g_ports, 0, sizeof g_ports);
     if (nc) {
@@ -586,7 +660,9 @@ uint32_t ldn_get_ipv4_address(uint32_t *addr_out, uint32_t *mask_out) {
 uint32_t ldn_get_security_parameter(uint8_t out[32]) {
     if (!out) return LDN_RES_UNAVAILABLE;
     plat_mutex_lock(&g_lock);
-    memcpy(out, g_net.ldn.security_param, 32);
+    // SecurityParameter: 16 bytes of data, then the session id (MTF Recomp copied 32 bytes from the 16 of the data)
+    memcpy(out, g_net.ldn.security_param, 16);
+    memcpy(out + 16, g_net.network_id.session_id, 16);
     plat_mutex_unlock(&g_lock);
     return LDN_RES_OK;
 }
@@ -609,22 +685,28 @@ uint32_t ldn_nifm_ip_info(uint32_t *ip, uint32_t *mask, uint32_t *gw, uint32_t *
 }
 
 // ---- nn::socket UDP backend
+// nn::socket's errno values are Linux's, not BSD's: the game turns GetLastError into its Result through a table where
+// 4 (EINTR) and 11 (EAGAIN) mean "try again" and 110 is ETIMEDOUT (nro+0x7e2370). MTF Recomp gave BSD's (35 for
+// EAGAIN), which the game took for a failure: Jeu en local closed its socket and showed an error right after its
+// first empty receive (the maintainer's log, 27/12/2026).
+#define HZ_EAGAIN 11
+#define HZ_ENETDOWN 100
 static int map_wsa_errno(int w) {
 #ifdef _WIN32
     switch (w) {
-    case WSAEWOULDBLOCK: return 35;  // EAGAIN / EWOULDBLOCK on Horizon BSD
-    case WSAEADDRINUSE: return 48;
-    case WSAENETDOWN: return 50;
-    case WSAECONNRESET: return 54;
-    case WSAENOTCONN: return 57;
+    case WSAEWOULDBLOCK: return HZ_EAGAIN;
+    case WSAEADDRINUSE: return 98;
+    case WSAENETDOWN: return HZ_ENETDOWN;
+    case WSAECONNRESET: return 104;
+    case WSAENOTCONN: return 107;
     default: return 22; // EINVAL
     }
 #else
-    if (w == EAGAIN || w == EWOULDBLOCK) return 35;
-    if (w == EADDRINUSE) return 48;
-    if (w == ENETDOWN) return 50;
-    if (w == ECONNRESET) return 54;
-    if (w == ENOTCONN) return 57;
+    if (w == EAGAIN || w == EWOULDBLOCK) return HZ_EAGAIN;
+    if (w == EADDRINUSE) return 98;
+    if (w == ENETDOWN) return HZ_ENETDOWN;
+    if (w == ECONNRESET) return 104;
+    if (w == ENOTCONN) return 107;
     return 22;
 #endif
 }
@@ -638,9 +720,9 @@ int ldn_sock_is_fd(int fd) { return get_sock(fd) != NULL; }
 int ldn_sock_last_errno(void) { return g_last_errno; }
 
 int ldn_sock_socket(int family, int type, int proto) {
-    if (!ldn_enabled()) { g_last_errno = 50; return -1; }
+    if (!ldn_enabled()) { g_last_errno = HZ_ENETDOWN; return -1; }
     wsa_init_once();
-    if (!g_wsa_ok) { g_last_errno = 50; return -1; }
+    if (!g_wsa_ok) { g_last_errno = HZ_ENETDOWN; return -1; }
     int wf = (family == 2 || family == 0) ? AF_INET : family;
     int wt = (type == 2) ? SOCK_DGRAM : (type == 1) ? SOCK_STREAM : type;
     SOCKET s = socket(wf, wt, proto);
@@ -679,6 +761,7 @@ int ldn_sock_bind(int fd, const void *addr, uint32_t addrlen) {
     plat_mutex_lock(&g_lock);
     sk->game_port = game_port ? game_port : real_port;
     sk->real_port = real_port;
+    rt_log("ldn: game socket %d bound: game port %u, real port %u (node %d)", fd, sk->game_port, real_port, g_my_node);
     if (g_my_node >= 0 && g_my_node < LDN_MAX_NODES) {
         for (int i = 0; i < LDN_MAX_PORTS; i++) {
             if (!g_ports[g_my_node][i].game_port || g_ports[g_my_node][i].game_port == sk->game_port) {
@@ -719,6 +802,16 @@ static uint16_t lookup_real_port_locked(int node, uint16_t game_port) {
     return game_port;
 }
 
+// Between two PCs the station got none of the host's game packets until the firewall let them in (the maintainer's
+// logs, 27/12/2026): the first game packet sent and received after each Initialize say where it went and came from.
+static void say_send(int node, uint32_t ip_net, uint16_t port, uint16_t game_port, int64_t r) {
+    if (__atomic_fetch_add(&g_said_send, 1, __ATOMIC_RELAXED) >= 1) return;
+    char ip[INET_ADDRSTRLEN] = "?";
+    struct in_addr a = {.s_addr = ip_net};
+    inet_ntop(AF_INET, &a, ip, sizeof ip);
+    rt_log("ldn: game packet to node %d (game port %u) sent to %s:%u -> %lld", node, game_port, ip, port, (long long)r);
+}
+
 int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const void *addr, uint32_t addrlen) {
     (void)flags;
     (void)addrlen;
@@ -739,7 +832,8 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_family = AF_INET;
                 sa.sin_addr.s_addr = g_peers[n].real_ip;
                 sa.sin_port = htons(lookup_real_port_locked(n, dst_port));
-                sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                int r = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                say_send(n, sa.sin_addr.s_addr, ntohs(sa.sin_port), dst_port, r);
             }
             plat_mutex_unlock(&g_lock);
             return (int64_t)len;
@@ -757,9 +851,11 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_addr.s_addr = rip;
                 sa.sin_port = htons(rport);
                 int sent = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                say_send(node, rip, rport, dst_port, sent);
                 if (sent < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
                 return sent;
             }
+            say_send(node, 0, 0, dst_port, -2);   // no such peer: sent to the virtual address as it is, below
         }
     }
     struct sockaddr_in sa = {0};
@@ -771,14 +867,32 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
     return sent;
 }
 
+// Horizon's MSG_DONTWAIT (BSD's 0x80): a receive that finds nothing returns EAGAIN (11) at once. The host of Jeu en local
+// polls its game socket this way each frame (RecvFrom with 0x80 at nro+0x7e21fc); the flag was ignored, the receive
+// waited for a packet that no one sends while nobody has joined, and the game stayed on « Veuillez patienter... »
+// (the maintainer's video, 27/12/2026).
+#define HZ_MSG_DONTWAIT 0x80
+static int sock_readable_now(SOCKET s) {
+    WSAPOLLFD pfd = {.fd = s, .events = POLLIN, .revents = 0};
+    return WSAPoll(&pfd, 1, 0) > 0 && (pfd.revents & (POLLIN | POLLERR | POLLHUP));
+}
+
 int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr, uint32_t *addrlen) {
-    (void)flags;
     LdnSock *sk = get_sock(fd);
     if (!sk) { g_last_errno = 9; return -1; }
+    if ((flags & HZ_MSG_DONTWAIT) && !sock_readable_now(sk->s)) {
+        g_last_errno = HZ_EAGAIN;
+        return -1;
+    }
     struct sockaddr_in sa = {0};
     socklen_t slen = sizeof sa;
     int got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);
     if (got < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
+    if (__atomic_fetch_add(&g_said_recv, 1, __ATOMIC_RELAXED) < 1) {
+        char ip[INET_ADDRSTRLEN] = "?";
+        inet_ntop(AF_INET, &sa.sin_addr, ip, sizeof ip);
+        rt_log("ldn: game packet of %d bytes received from %s:%u", got, ip, ntohs(sa.sin_port));
+    }
     if (addr && addrlen && *addrlen >= 16) {
         uint32_t src_ip = sa.sin_addr.s_addr;
         uint16_t src_port = ntohs(sa.sin_port);

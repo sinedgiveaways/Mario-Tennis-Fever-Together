@@ -32,6 +32,15 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **le lanceur ajoute la règle du pare-feu** (option 2 : « Laisser le lanceur ajouter la règle du
+  pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. **Vérifié par le mainteneur
+  avec `test-e0a4aa9`** (« ok c'est bon »). Confirmé : un match
+  joué entre deux PC, le pare-feu du PC 2 changé entre les deux tentatives.
+- 27/12/2026 : **la PR #17 (« Vibe », `vibe/lan-loopback-451aea`) attend** : l'autre IA du mainteneur va y ajouter des
+  choses ; ne pas la fermer ni en reprendre les parties avant.
+- 27/12/2026 : **le Jeu en local sur le port 7777** (« il faut utiliser 7777 comme les autres projets ») : le port
+  de contrôle de `ldn.c` (11452 dans MTF Recomp, les mentions plus bas en parlent), comme la détection des parties LAN
+  d'Orbitals Together. `MTF_LDN_PORT` en choisit un autre.
 - 27/12/2026 : **désactiver le Mode dynamique** (« on peut le garder mais il faut des manettes spécifiques pour y
   jouer et si on va dans ce mode de jeu avec une manette Xbox on ne peut plus revenir en arrière donc il faut le
   désactiver, c'est beaucoup plus simple pour nous ») : une exception voulue par le mainteneur à « corriger, pas
@@ -325,6 +334,133 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
+
+- **Étude de `runtime/ldn.c`** (MTF Recomp, « clean-room », 838 lignes) : **actif par défaut** (`MTF_NET` vide ;
+  `MTF_NET=offline` le coupe ; les commentaires qui disent `MTF_NET=ldn` sont faux). Un port de contrôle UDP (11452,
+  `MTF_LDN_PORT`) ; la recherche envoie à 255.255.255.255, à 127.0.0.1 et à `MTF_LDN_HOST`, et attend 200 ms ;
+  rejoindre, synchronisation, table des ports ; adresses virtuelles 10.114.0.x (hôte 10.114.0.1). Sockets du jeu en
+  **UDP seulement** (pas de Connect, Listen, Accept : un jeu qui en aurait besoin s'arrêterait sur une erreur nommée).
+  Pas de contrôle du mot de passe du réseau. Écrit pour deux jeux sur un même PC.
+- **Bug trouvé et corrigé** : l'hôte se décrit à 127.0.0.1 ; entre deux PC, la station envoyait les paquets de jeu
+  pour l'hôte à elle-même et prenait ceux de l'hôte pour un inconnu. Elle garde maintenant l'adresse d'où viennent les
+  paquets de l'hôte. `tests/ldn` (nouveau, dans Checks) échoue sans la correction.
+- **Ajouté** : chaque réponse de recherche porte la version du build ; une partie d'une autre version n'est pas listée
+  (ligne `ldn: a game of another version at ...` et un message), le mainteneur voulant « la même version du jeu et
+  du lanceur ». Le journal donne aussi le code de l'erreur que le jeu affiche (`ErrorResultVariant ...`).
+- **Inconnu** : si « Jeu en local » va jusqu'à `CreateNetwork` et `Scan`. Un log du 27/12/2026 (03:14) montre
+  `ldn: Initialize() -> 0`, `ldn: Finalize()`, puis « the game asks to show an error » : le jeu a peut-être refusé
+  quelque chose juste après. À voir avec le code d'erreur.
+- **GameShare** passe par `nn::streamplay` (prêt, sans session ni invité, `ov_net.c`), pas par `nn::ldn` : sujet de
+  la phase 3.
+- **À essayer** : 1. un PC, « Jeu en local », créer une partie, envoyer le log ; 2. deux PC au même build, l'un crée,
+  l'autre cherche ; le pare-feu de Windows doit autoriser le jeu sur les réseaux privés.
+- **Essai de `test-d2caab0`** (27/12/2026, mainteneur, un PC, `loglas.7z`) : « il se passe rien ». À chaque entrée
+  dans Jeu en local : `ldn: Initialize() -> 0`, aussitôt `ldn: Finalize()`, puis `err: ... (ErrorResultVariant 0x2
+  0x90e 0x2)` (5 fois) ; aucun autre appel `ldn` journalisé (ni Scan, ni CreateNetwork). L'applet d'erreur ne fait que
+  journaliser : rien ne s'affiche, d'où « rien ». **Hypothèse** : `SetProtocol` (Switch 2) était répondu par « rien »,
+  `x0` gardant l'argument ; si le jeu y lit un Result, il voit un échec. Il rend maintenant 0, et le journal dit le
+  premier `GetState` et `SetProtocol` après chaque Initialize, et d'où vient l'erreur (`from ...`). Le code d'erreur
+  (0x90e = 2318, 2 ?) reste à comprendre.
+- **Essai de `test-7946c87`** (27/12/2026, mainteneur, un PC, `log1s.7z`) : **le jeu va plus loin**. `GetState() ->
+  0`, `Initialize() -> 0`, `SetProtocol(4)`, `GetState() -> 1`, `AttachStateChangeEvent(...)`, puis l'erreur
+  `ErrorResultVariant 0x2 0x90e 0x8 0x7, from nro+0xca82dc` (le deuxième nombre passe de 2 à 8 : ce n'est plus la même
+  étape qui échoue), puis `Finalize()`. Rien d'autre de `ldn` entre les deux : l'appel qui échoue est ailleurs.
+  **Plantage à la deuxième entrée** dans Jeu en local : `access violation ... writing address 0x103d` dans
+  `nn::os::CreateSystemEvent`, appelé par une fonction hôte (`kern_bind_system_event`) depuis un fil du jeu
+  (`nro+0xca4618`, `nro+0xca5220`), avant tout `ldn: Initialize` ; l'événement passé (0x102a ?) n'est pas une adresse.
+  **Prochain essai sans build** : `TRACE = host` dans `mtf.ini`, une seule entrée dans Jeu en local : le journal donne
+  la première fois que le jeu appelle chaque fonction hôte, avec d'où (`host call ... from ...`).
+- **Essai `TRACE = host`** (27/12/2026, mainteneur, `test-7946c87`, `leeeogs.7z` déposé sur `mkw-analysis`) : après
+  `AttachStateChangeEvent`, le jeu appelle `GetDisconnectReason` puis `GetNetworkInfo`, et l'erreur suit. **Cause
+  trouvée** : à `nro+0x80e45c` le jeu masque le Result de `GetNetworkInfo` (`& 0x3fffff & ~0x1e00`) et ne continue
+  que pour `0x40cb` (module 203 de `nn::ldn`, description 32, état invalide : pas encore de réseau) ; `ldn.c` de MTF
+  Recomp rendait `0x20a2` (module 162, description 16). **Corrigé à vérifier** : les Results de `ldn.h` passent au
+  module 203, l'état invalide à `0x40cb` ; `tests/ldn` (cas `info_before_network`) échoue sans. Les descriptions de
+  `UNAVAILABLE` (1) et `CONNECTION_FAILED` (22) restent celles de MTF, non vérifiées.
+- **Essai de `test-cc18287`** (27/12/2026, mainteneur, `log23s.7z` sur `mkw-analysis`, supprimé après analyse) :
+  plus d'erreur, le jeu va jusqu'à **`OpenStation`**, puis plante (`writing address 0x103e` dans
+  `nn::os::CreateSystemEvent`), deux fois. **Cause trouvée** (pile de l'hôte nommée avec `Mtf-together.exe` du build) :
+  `ldn_ov_attach` relisait `arg_x(c, 0)` **après** `kern_bind_system_event`, qui appelle le SDK sur ce `Cpu` et laisse
+  dans `x0` le handle de l'événement ; `ldn.c` gardait donc le handle (0x102b) comme adresse de l'événement, et le
+  premier changement d'état le liait à l'adresse 0x102b. Même cause pour le plantage à la deuxième entrée (0x102a,
+  signalé par `Initialize`). **Corrigé à vérifier** : l'argument est lu une fois. Pas de test (il faudrait faire
+  tourner le SDK du jeu) ; à retenir : **ne jamais relire `arg_x`/`arg_p` après un `rt_call` ou un
+  `kern_bind_system_event` sur le même `Cpu`**.
+- **Essai de `test-500cfd9`** (27/12/2026, mainteneur, un PC, `log200s.7z` sur `mkw-analysis`, supprimé après
+  analyse) : **plus de plantage**. Le jeu cherche (`OpenStation`, `Scan`, `CloseStation`, deux fois), puis crée une
+  partie (`OpenAccessPoint`, `SetAdvertiseData`, `CreateNetwork` -> 0, « max 4 nodes, user 'Local' »),
+  `GetIpv4Address`, ouvre un socket UDP, `Bind`, `GetSecurityParameter`, `RecvFrom` : il attend des joueurs.
+  **Bug trouvé** : `Scan(max=0)`. `ldn_ov_scan` (de MTF Recomp) prenait le 5e argument (le canal, 0) pour la taille
+  de la liste, qui est le 3e (24 à `nro+0x80bbcc`) : aucune recherche ne pouvait lister une partie. **Corrigé à
+  vérifier** sur deux PC. Les autres signatures (Connect, CreateNetworkPrivate, SetAdvertiseData) relues : bonnes.
+- **Essai de `test-651814c`** (27/12/2026, mainteneur, `logs.7z` sur `mkw-analysis`, supprimé après analyse ; les
+  deux journaux viennent du même PC, RTX 4080) : `Scan(max=24, channel 0)` corrigé ; le jeu crée la partie et attend.
+  **Vérifié par le mainteneur** : avec 2 joueurs, la question propose manette locale, Steam ou navigateur.
+  **Bug trouvé** : « network created on port 65132 » : le jeu cherche d'abord (`OpenStation` ouvre le socket de
+  contrôle sur un port choisi par le système), puis crée sa partie sur ce même port ; les autres PC cherchent sur
+  11452 et ne l'auraient jamais trouvée. **Corrigé à vérifier** : héberger déplace le socket sur le port de contrôle
+  (`ctrl_move_to_host_port`), ou le laisse et le dit si ce port est pris (deux jeux sur un PC). `tests/ldn`
+  (`host_after_scan`) échoue sans.
+- **Essai de `test-44314e9`** (27/12/2026, mainteneur, un PC (RTX 4080), deux journaux et une vidéo,
+  `logzzzzzs.7z` sur `mkw-analysis`, supprimé après analyse) : « control UDP socket moved to port 7777 to host »,
+  « network created on port 7777 » : **vérifié**. Vidéo : Jeu en local > 2 joueurs > Créer un salon, puis « Veuillez
+  patienter... » sans fin. Le journal finit sur `RecvFrom` du socket de jeu de l'hôte. **Cause trouvée** : le jeu
+  l'appelle avec `MSG_DONTWAIT` (0x80, `nro+0x7e21fc`) à chaque image ; `ldn_sock_recvfrom` ignorait les drapeaux et
+  attendait un paquet que personne n'envoie. **Corrigé à vérifier** : sans paquet, retour immédiat avec EAGAIN (35).
+  `tests/ldn` (`recv_dontwait`) échoue sans.
+- **Essai de `test-e0d4971`** (27/12/2026, mainteneur, un PC, journal et vidéo, `logs.7z` sur `mkw-analysis`,
+  supprimé après analyse) : plus d'attente sans fin, mais après le premier `RecvFrom` vide le jeu lit
+  `GetLastError`, ferme son socket, `Finalize`, puis l'erreur `0x2 0x90e 0x19eb 0x3`. **Cause trouvée** : les errno de
+  `nn::socket` sont ceux de Linux ; le jeu traduit `GetLastError` par une table (`nro+0x7e2370`) où 4 et 11 veulent
+  dire « réessayer », 110 ETIMEDOUT. `ldn.c` (MTF Recomp) rendait ceux de BSD (35 pour EAGAIN, 50 ENETDOWN...).
+  **Corrigé à vérifier** : EAGAIN 11, ENETDOWN 100, EADDRINUSE 98, ECONNRESET 104, ENOTCONN 107.
+  `tests/ldn` (`recv_dontwait`) échoue sans.
+- **Essai de `test-ef98c5c`** (27/12/2026, mainteneur, un PC, `log3s.7z` sur `mkw-analysis`, supprimé après
+  analyse) : le jeu ferme maintenant sa partie proprement (`Close`, `DestroyNetwork`, `CloseAccessPoint`,
+  `Finalize`), avec une autre erreur, `0x2 0x90e 0x6 0x3`. Dans le code du jeu, un `RecvFrom` vide (0 ou -1 avec
+  EAGAIN/EINTR) donne le Result `0x2c09`, celui de « rien reçu », utilisé à beaucoup d'endroits : le 11 est donc
+  compris, l'échec est ailleurs. `TRACE = host` ne nomme que le premier appel : **ajouté** un journal des 12 premiers
+  appels après chaque Initialize de `GetState`, `GetNetworkInfo`, `GetIpv4Address`, `GetSecurityParameter`,
+  `RecvFrom`, `SendTo` et `GetLastError`, avec leurs résultats.
+- **Essai de `test-11ed49b`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mtf-analysis`, supprimé après analyse)
+  : après `CreateNetwork`, le jeu interroge son socket à chaque image (`RecvFrom` -> -1, errno 11, compris) et
+  `GetIpv4Address` (10.114.0.1/16), sans jamais rien envoyer, puis ferme la partie avec `0x2 0x90e 0x6 0x3`. Les
+  12 lignes de `GetState` et `GetNetworkInfo` étaient prises avant `CreateNetwork` : on ne sait pas ce qu'il lit
+  après. **Ajouté** : `GetState` noté à chaque changement, `GetNetworkInfo` à chaque changement de Result ou de
+  nombre de joueurs, et les compteurs repartent à zéro à `CreateNetwork`.
+- **Essai de `test-63748cd`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mtf-analysis`, supprimé après analyse)
+  : après `CreateNetwork`, `GetState` -> 3 et `GetNetworkInfo` -> 0 (1 joueur sur 4) à chaque image, puis la partie
+  est fermée (`0x6 0x3`). **Cause trouvée** : la structure `NetworkInfo` de `ldn.h` (MTF Recomp) n'avait pas la
+  disposition que le jeu lit : il lit le nombre de joueurs max à 0x66 (`nro+0x80cc04`, `nro+0x80d2f8`) et la taille
+  des données d'annonce à 0x26a (`nro+0x812540`) ; MTF mettait les compteurs au début (0x50). De plus `CreateNetwork`
+  effaçait les données d'annonce posées juste avant par `SetAdvertiseData`, et `GetSecurityParameter` copiait 32
+  octets d'un champ de 16. **Corrigé à vérifier** : disposition réordonnée (vérifiée par `_Static_assert` sur ces
+  deux offsets), données d'annonce gardées, paramètre de sécurité = 16 octets + id de session. `tests/ldn`
+  (`info_as_the_game_reads_it`) échoue sans.
+- **Premier essai sur deux PC, `test-4f94b9a`** (27/12/2026, mainteneur ; PC 1 RTX 4080 hôte, PC 2 RTX 2060 SUPER
+  à 192.168.1.170 ; `logspc1.7z` sur `mkw-analysis`, `logspc2.7z` sur `mtf-analysis`, supprimés après analyse) :
+  **le salon reste ouvert, le PC 2 le trouve (`found=1`) et le rejoint** (`Connect() -> 0`, « node 1 (Local) joined
+  from 192.168.1.170:62966 », 2 joueurs sur 4 des deux côtés). Ensuite l'hôte envoie au PC 2 (`SendTo` de 109 octets,
+  12 fois au moins) mais le PC 2 ne reçoit rien (`RecvFrom` -> EAGAIN sans fin), puis se déconnecte avec
+  `0x2 0x90e 0x215 0x7`. **Hypothèse** : le pare-feu de Windows du PC 2 rejette les paquets de jeu de l'hôte (non
+  sollicités : le PC 2 n'a rien envoyé à ce port avant), ou un port mal traduit. **Ajouté** : le journal note le
+  port de chaque socket de jeu lié, et les 16 premiers paquets de jeu envoyés (nœud, adresse et port réels) et
+  reçus (d'où).
+- **Deuxième essai sur deux PC, `test-8d75042`** (27/12/2026, mainteneur ; PC 1 192.168.1.192 hôte, PC 2
+  192.168.1.170 ; `pc1.7z` sur `mkw-analysis`, `pc2.7z` sur `mtf-analysis`, supprimés après analyse) : les deux
+  sockets de jeu sur le port 12345 des deux côtés. **1re tentative** : l'hôte envoie à 192.168.1.170:12345, le PC 2
+  ne reçoit rien et abandonne (`0x2 0x90e 0x215 0x7`). **2e tentative** (PC 2 relancé, après le réglage du pare-feu
+  demandé) : **les paquets de jeu passent dans les deux sens** et la partie dure ~6 min sans erreur, jusqu'à ce que
+  les joueurs quittent (`Disconnect`, `DestroyNetwork`, sans erreur) ; un ami par navigateur a rejoint le PC 2 en
+  même temps (720p30, aucune image perdue). **Jeu en local entre deux PC : fonctionne (vérifié)**, une fois le
+  pare-feu de Windows ouvert à `Mtf-together.exe`. Reste à dire aux joueurs d'autoriser le pare-feu (Privé et
+  Public), ou à l'ajouter au lanceur.
+- **Journal allégé avant la fusion** (27/12/2026, choix 1 du mainteneur : fusionner la PR #16 avant la #17) : restent
+  les changements de `GetState`/`GetNetworkInfo`, les sockets liés, les arrivées et départs, et le premier paquet de
+  jeu de chaque sens après chaque Initialize ; les lignes de chaque `RecvFrom`, `SendTo`, `GetLastError`,
+  `GetIpv4Address` et `GetSecurityParameter` sont retirées. `TRACE = host` n'est plus utile pour ce mode.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

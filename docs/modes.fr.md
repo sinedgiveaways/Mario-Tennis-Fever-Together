@@ -35,7 +35,7 @@ flowchart TD
 | Jeux spéciaux, Simple | 1 à 2 | RB pour plus de joueurs, puis Start : la question | Marche (vérifié en Jeu libre) |
 | Jeux spéciaux, Double | 2 à 4 | RB pour plus de joueurs, puis Start : la question | Marche (vérifié en Jeu libre) |
 | Mode dynamique | – | – | Désactivé, vérifié : il demande les manettes à détection de mouvement de la console (avec une manette PC seule la croix y répond) ; un message le dit |
-| Jeu en local | 2 PC | Phase 2 : un LAN entre deux PC ayant les mêmes versions du jeu et du lanceur | Pas fait |
+| Jeu en local | 2 PC | Phase 2 : un LAN entre deux PC ayant les mêmes versions du jeu et du lanceur ; le lanceur propose d'autoriser le jeu dans le pare-feu de Windows | Fonctionne (vérifié le 27/12/2026, un match à deux PC) |
 | Match classé, Jeu en ligne, GameShare | – | Phase 3 : le LAN par Internet, parties publiques avec ou sans mot de passe | Pas fait |
 
 ## Remarques

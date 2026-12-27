@@ -24,6 +24,7 @@
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "imgui.h"
 #include "ui/launcher/launcher.h"
+#include "ui/launcher/launcher_firewall.h"
 #include "ui/launcher/launcher_look.h"
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/launcher_update.h"
@@ -257,6 +258,26 @@ static void update_row(float bw) {
     }
 }
 
+// The firewall rule of Jeu en local, while it is missing: what it is for and the button that asks Windows for it.
+static void firewall_row(float bw) {
+    int st = firewall_state();
+    if (st == FW_OK || st == FW_UNKNOWN) return;
+    char line[300];
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + bw);
+    if (st == FW_ASKING) {
+        ImGui::TextColored(col4(LOOK_HEADING), "%s", menu_text(UI_LAUNCH_FW_ASKING));
+    } else {
+        ImGui::TextColored(col4(LOOK_WARN), "%s", menu_text(UI_LAUNCH_FW_MISSING));
+        if (st == FW_REFUSED) ImGui::TextColored(col4(LOOK_BAD), "%s", menu_text(UI_LAUNCH_FW_REFUSED));
+        if (st == FW_FAILED) {
+            snprintf(line, sizeof line, menu_text(UI_LAUNCH_FW_FAILED), firewall_error());
+            ImGui::TextColored(col4(LOOK_BAD), "%s", line);
+        }
+        if (ImGui::Button(menu_text(UI_LAUNCH_FW_ALLOW))) firewall_allow_start();
+    }
+    ImGui::PopTextWrapPos();
+}
+
 // A new check, unless one or a download is under way (one child process at a time: launcher_update.cpp keeps one).
 static void check_again(void) {
     int ph = update_state().phase;
@@ -332,6 +353,7 @@ static void page_main(float w, float h) {
         L.focus_main = 0;
     }
     update_row(cw);
+    firewall_row(cw);
     if (play_button(menu_text(UI_LAUNCH_PLAY), ImVec2(cw, play_h), ok)) L.result = LAUNCHER_PLAY;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     ImGui::Dummy(ImVec2(0, gap));
@@ -612,6 +634,7 @@ extern "C" int launcher_run(void) {
     ImGui_ImplSDLRenderer3_Init(L.ren);
     L.logo = logo_texture(L.ren);
     L.tools = setup_available(L.exe_dir);
+    if (!L.shot_at) firewall_check();
     L.key_note = UI_TEXT_COUNT;
     L.page = L.shot_at ? L.shot_page : launcher_game_ready(L.exe_dir) ? PAGE_MAIN : PAGE_FILES;
     int updated = !L.shot_at && update_just_installed(L.exe_dir, L.updated, sizeof L.updated);

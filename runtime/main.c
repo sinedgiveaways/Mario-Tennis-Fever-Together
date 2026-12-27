@@ -21,6 +21,7 @@
 #include "ov.h"
 #include "ui_text.h"
 #include "ui/launcher/launcher.h"
+#include "ui/launcher/launcher_firewall.h"
 #include "platform/platform.h"
 #include "sha256.h"
 #include "steam_rpt.h"
@@ -567,6 +568,8 @@ static int run_launcher(void) {
 }
 
 int main(int argc, char **argv) {
+    // the start screen's elevated process for the firewall rule (ui/launcher/launcher_firewall.cpp)
+    if (argc == 2 && !strcmp(argv[1], "--add-firewall-rule")) return firewall_add_rule_main();
     if (want_launcher(argc, argv)) return run_launcher();
     game_host_load();
     mem_init();   // first: claim the guest address space before anything else can land there; reads mtf.ini

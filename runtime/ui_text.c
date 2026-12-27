@@ -477,6 +477,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_ON] = "Download NVIDIA DLSS (RTX graphics cards)",
     [UI_LAUNCH_DLSS_HELP] = "For DLAA and the DLSS modes of the Graphics tab. Ticking it accepts NVIDIA's license for that file (github.com/NVIDIA/DLSS, LICENSE.txt). The setup downloads it only on a PC with an NVIDIA RTX card; it applies at the next setup.",
     [UI_LAUNCH_SOURCE_LAST] = "the copy of the last setup",
+    [UI_LAUNCH_FW_MISSING] = "Windows' firewall may block Jeu en local: a friend on another PC would find your game but get none of its packets.",
+    [UI_LAUNCH_FW_ALLOW] = "Allow in the firewall",
+    [UI_LAUNCH_FW_ASKING] = "Windows asks for your permission...",
+    [UI_LAUNCH_FW_REFUSED] = "Not allowed: Windows' permission was refused.",
+    [UI_LAUNCH_FW_FAILED] = "The firewall rule could not be added (code %d).",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
     [UI_MENU_RPT_INTRO] = "Friends play local multiplayer from their own PC: Steam streams the picture and the sound to "
         "them, and their controller becomes player 2 to 4 (a keyboard plays no one). They need only Steam, the "
@@ -546,6 +551,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_PLAY] = "Play with the connected controllers",
     [UI_NOTICE_MP_AGAIN] = "Choose the mode again to start the match.",
     [UI_NOTICE_MOTION_ONLY] = "Mode dynamique needs the console's motion controllers: it is off here.",
+    [UI_NOTICE_LDN_VERSION] = "Jeu en local: a PC with another version of Mario Tennis Fever Together was found. Update "
+        "both PCs to the same version.",
     [UI_NOTICE_RPT_INVITE_READY] = "Steam's invite list is open: once your friends have joined, choose the mode again (with more "
         "players for them).",
 };
@@ -1055,6 +1062,11 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_ON] = "Télécharger NVIDIA DLSS (cartes RTX)",
     [UI_LAUNCH_DLSS_HELP] = "Pour le DLAA et les modes DLSS de l'onglet Graphismes. En cochant, vous acceptez la licence de NVIDIA pour ce fichier (github.com/NVIDIA/DLSS, LICENSE.txt). La préparation ne le télécharge que sur un PC avec une carte NVIDIA RTX ; cela s'applique à la prochaine préparation.",
     [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
+    [UI_LAUNCH_FW_MISSING] = "Le pare-feu de Windows peut bloquer le Jeu en local : un ami sur un autre PC trouverait votre partie sans en recevoir les paquets.",
+    [UI_LAUNCH_FW_ALLOW] = "Autoriser dans le pare-feu",
+    [UI_LAUNCH_FW_ASKING] = "Windows demande votre autorisation...",
+    [UI_LAUNCH_FW_REFUSED] = "Non autorisé : l'autorisation de Windows a été refusée.",
+    [UI_LAUNCH_FW_FAILED] = "La règle du pare-feu n'a pas pu être ajoutée (code %d).",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
     [UI_MENU_RPT_INTRO] = "Des amis jouent en multiplayer local depuis leur PC : Steam leur envoie l'image et le son, et "
         "leur manette devient le joueur 2 à 4 (un clavier ne joue pas). Il leur faut seulement Steam, "
@@ -1126,6 +1138,8 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_MP_CHOICE_PLAY] = "Jouer avec les manettes branchées",
     [UI_NOTICE_MP_AGAIN] = "Choisissez à nouveau le mode pour lancer le match.",
     [UI_NOTICE_MOTION_ONLY] = "Le Mode dynamique demande les manettes à détection de mouvement de la console : il est désactivé ici.",
+    [UI_NOTICE_LDN_VERSION] = "Jeu en local : un PC avec une autre version de Mario Tennis Fever Together a été trouvé. "
+        "Mettez les deux PC à la même version.",
     [UI_NOTICE_RPT_INVITE_READY] = "La liste d'invitation de Steam est ouverte : quand vos amis ont rejoint, choisissez à nouveau le "
         "mode (avec plus de joueurs pour eux).",
 };

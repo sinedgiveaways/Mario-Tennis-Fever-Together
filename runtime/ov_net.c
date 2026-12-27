@@ -20,7 +20,7 @@
 #include "platform/platform.h"
 
 #define RES_UNAVAILABLE 0x2A2u   // the generic failure of a network feature that is not there
-#define SK_ENETDOWN 50           // Horizon's BSD errno
+#define SK_ENETDOWN 100          // nn::socket's errno values are Linux's (ldn.c, HZ_EAGAIN)
 #define EAI_FAIL 4
 
 static void nothing(Cpu *c) { (void)c; }
@@ -29,13 +29,36 @@ static void unavailable(Cpu *c) { ret_x(c, RES_UNAVAILABLE); }
 static void zero(Cpu *c) { ret_x(c, 0); }
 
 // ---- nn::ldn: local wireless (Link Play) via ldn.c when MTF_NET=ldn, or offline when MTF_NET=offline.
-static void ldn_ov_init(Cpu *c) { uint32_t r = ldn_initialize(); rt_log("ldn: Initialize() -> %#x", r); ret_x(c, r); }
+static volatile int32_t ldn_said_state, ldn_said_protocol;
+static void ldn_ov_init(Cpu *c) {
+    uint32_t r = ldn_initialize();
+    plat_xchg32(&ldn_said_state, 0), plat_xchg32(&ldn_said_protocol, 0);
+    rt_log("ldn: Initialize() -> %#x", r);
+    ret_x(c, r);
+}
 static void ldn_ov_fini(Cpu *c) { (void)c; rt_log("ldn: Finalize()"); ldn_finalize(); }
-static void ldn_ov_state(Cpu *c) { ret_x(c, ldn_get_state()); }
+// Jeu en local stopped right after Initialize (27/12/2026, test-d2caab0: Initialize, Finalize, then an error with no
+// other ldn line): the state it read and the protocol it set, each logged once per Initialize, say how far it went.
+static void ldn_ov_state(Cpu *c) {
+    uint32_t st = ldn_get_state();
+    static volatile int32_t last = -1;
+    if (plat_xchg32(&last, (int32_t)st) != (int32_t)st) rt_log("ldn: GetState() -> %u", st);
+    ret_x(c, st);
+}
+// SetProtocol: a Result or void in the SDK; 0 for either (it was left with whatever x0 held)
+static void ldn_ov_protocol(Cpu *c) {
+    if (!plat_xchg32(&ldn_said_protocol, 1)) rt_log("ldn: SetProtocol(%llu)", (unsigned long long)arg_x(c, 0));
+    ret_x(c, 0);
+}
+// The event is read once: kern_bind_system_event calls the SDK's CreateSystemEvent and GetWritableHandleOfSystemEvent
+// on this Cpu, which leaves x0 holding the handle. Read again after it, x0 gave ldn.c a handle (0x102b) for the event,
+// and the first state change (OpenStation) bound "the event at 0x102b": an access violation writing 0x103e in
+// CreateSystemEvent (the maintainer's logs, 27/12/2026).
 static void ldn_ov_attach(Cpu *c) {
-    rt_log("ldn: AttachStateChangeEvent(%#llx)", (unsigned long long)arg_x(c, 0));
-    kern_bind_system_event(c, arg_x(c, 0), 0);
-    ldn_attach_state_event(arg_x(c, 0));
+    uint64_t ev = arg_x(c, 0);
+    rt_log("ldn: AttachStateChangeEvent(%#llx)", (unsigned long long)ev);
+    kern_bind_system_event(c, ev, 0);
+    ldn_attach_state_event(ev);
 }
 static void ldn_ov_open_station(Cpu *c) { uint32_t r = ldn_open_station(); rt_log("ldn: OpenStation() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_close_station(Cpu *c) { uint32_t r = ldn_close_station(); rt_log("ldn: CloseStation() -> %#x", r); ret_x(c, r); }
@@ -43,10 +66,14 @@ static void ldn_ov_open_ap(Cpu *c) { uint32_t r = ldn_open_access_point(); rt_lo
 static void ldn_ov_close_ap(Cpu *c) { uint32_t r = ldn_close_access_point(); rt_log("ldn: CloseAccessPoint() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_disconnect(Cpu *c) { uint32_t r = ldn_disconnect(); rt_log("ldn: Disconnect() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_destroy(Cpu *c) { uint32_t r = ldn_destroy_network(); rt_log("ldn: DestroyNetwork() -> %#x", r); ret_x(c, r); }
+// Result Scan(NetworkInfo *out, int *count, int bufferCount, const ScanFilter &, int channel): the list's size is the
+// third argument (24 at nro+0x80bbcc), the fifth the channel (0). MTF Recomp took the channel as the size: every scan
+// listed nothing (« Scan(max=0) », the maintainer's log, 27/12/2026).
 static void ldn_ov_scan(Cpu *c) {
     int32_t *cnt = arg_p(c, 1);
-    uint32_t r = ldn_scan(arg_p(c, 0), cnt, (int32_t)arg_x(c, 4), arg_p(c, 3));
-    rt_log("ldn: Scan(max=%d) -> %#x (found=%d)", (int)arg_x(c, 4), r, cnt ? *cnt : -1);
+    int32_t max = (int32_t)arg_x(c, 2), channel = (int32_t)arg_x(c, 4);
+    uint32_t r = ldn_scan(arg_p(c, 0), cnt, max, arg_p(c, 3));
+    rt_log("ldn: Scan(max=%d, channel %d) -> %#x (found=%d)", max, channel, r, cnt ? *cnt : -1);
     ret_x(c, r);
 }
 static void ldn_ov_create(Cpu *c) {
@@ -64,9 +91,26 @@ static void ldn_ov_connect(Cpu *c) {
     rt_log("ldn: Connect() -> %#x", r);
     ret_x(c, r);
 }
-static void ldn_ov_get_net_info(Cpu *c) { ret_x(c, ldn_get_network_info(arg_p(c, 0))); }
-static void ldn_ov_ip(Cpu *c) { ret_x(c, ldn_get_ipv4_address(arg_p(c, 0), arg_p(c, 1))); }
-static void ldn_ov_get_sec(Cpu *c) { ret_x(c, ldn_get_security_parameter(arg_p(c, 0))); }
+// The network as the game sees it, logged when it changes (Result or player count): how far a game of Jeu en local went
+static void ldn_ov_get_net_info(Cpu *c) {
+    LdnNetworkInfo *out = arg_p(c, 0);
+    uint32_t r = ldn_get_network_info(out);
+    static volatile int32_t last = -1;
+    int32_t key = (int32_t)(r ^ (!r && out ? (uint32_t)out->ldn.node_count << 24 : 0));
+    if (plat_xchg32(&last, key) != key)
+        rt_log("ldn: GetNetworkInfo() -> %#x (state %u, nodes %d of %d)", r, ldn_get_state(), !r && out ? out->ldn.node_count : -1,
+               !r && out ? out->ldn.node_count_max : -1);
+    ret_x(c, r);
+}
+static void ldn_ov_ip(Cpu *c) {
+    uint32_t *ip = arg_p(c, 0), *mask = arg_p(c, 1);
+    uint32_t r = ldn_get_ipv4_address(ip, mask);
+    ret_x(c, r);
+}
+static void ldn_ov_get_sec(Cpu *c) {
+    uint32_t r = ldn_get_security_parameter(arg_p(c, 0));
+    ret_x(c, r);
+}
 static void ldn_ov_set_adv(Cpu *c) { ret_x(c, ldn_set_advertise_data(arg_p(c, 0), arg_x(c, 1))); }
 static void ldn_ov_ok_if_enabled(Cpu *c) { ret_x(c, ldn_enabled() ? LDN_RES_OK : RES_UNAVAILABLE); }
 
@@ -74,7 +118,7 @@ HOST_OVERRIDE("_ZN2nn3ldn10InitializeEv", ldn_ov_init);
 HOST_OVERRIDE("_ZN2nn3ldn8FinalizeEv", ldn_ov_fini);
 HOST_OVERRIDE("_ZN2nn3ldn8GetStateEv", ldn_ov_state);
 HOST_OVERRIDE("_ZN2nn3ldn22AttachStateChangeEventEPNS_2os15SystemEventTypeE", ldn_ov_attach);
-HOST_OVERRIDE("_ZN2nn3ldn11SetProtocolENS0_8ProtocolE", nothing);
+HOST_OVERRIDE("_ZN2nn3ldn11SetProtocolENS0_8ProtocolE", ldn_ov_protocol);
 HOST_OVERRIDE("_ZN2nn3ldn11OpenStationEv", ldn_ov_open_station);
 HOST_OVERRIDE("_ZN2nn3ldn12CloseStationEv", ldn_ov_close_station);
 HOST_OVERRIDE("_ZN2nn3ldn15OpenAccessPointEv", ldn_ov_open_ap);
@@ -138,7 +182,10 @@ static struct { volatile int used; volatile uint64_t count; int semaphore; } efd
 static PlatMutex efd_lock = PLAT_MUTEX_INIT;
 static int efd_index(int fd) { return fd >= EFD_BASE && fd < EFD_BASE + EFD_MAX && efd[fd - EFD_BASE].used ? fd - EFD_BASE : -1; }
 
-static void sk_errno(Cpu *c) { ret_x(c, (uint64_t)(ldn_enabled() ? ldn_sock_last_errno() : SK_ENETDOWN)); }
+static void sk_errno(Cpu *c) {
+    int e = ldn_enabled() ? ldn_sock_last_errno() : SK_ENETDOWN;
+    ret_x(c, (uint64_t)e);
+}
 static void sk_socket(Cpu *c) {
     int fd = ldn_sock_socket((int)arg_x(c, 0), (int)arg_x(c, 1), (int)arg_x(c, 2));
     rt_log("socket: Socket(fam=%d, type=%d, proto=%d) -> %d", (int)arg_x(c, 0), (int)arg_x(c, 1), (int)arg_x(c, 2), fd);
@@ -152,12 +199,15 @@ static void sk_setsockopt(Cpu *c) {
                                                      arg_p(c, 3), (uint32_t)arg_x(c, 4)));
 }
 static void sk_sendto(Cpu *c) {
-    ret_x(c, (uint64_t)ldn_sock_sendto((int)arg_x(c, 0), arg_p(c, 1), arg_x(c, 2), (int)arg_x(c, 3),
-                                       arg_p(c, 4), (uint32_t)arg_x(c, 5)));
+    int fd = (int)arg_x(c, 0), flags = (int)arg_x(c, 3);
+    uint64_t len = arg_x(c, 2);
+    int64_t r = ldn_sock_sendto(fd, arg_p(c, 1), len, flags, arg_p(c, 4), (uint32_t)arg_x(c, 5));
+    ret_x(c, (uint64_t)r);
 }
 static void sk_recvfrom(Cpu *c) {
-    ret_x(c, (uint64_t)ldn_sock_recvfrom((int)arg_x(c, 0), arg_p(c, 1), arg_x(c, 2), (int)arg_x(c, 3),
-                                         arg_p(c, 4), arg_p(c, 5)));
+    int fd = (int)arg_x(c, 0), flags = (int)arg_x(c, 3);
+    int64_t r = ldn_sock_recvfrom(fd, arg_p(c, 1), arg_x(c, 2), flags, arg_p(c, 4), arg_p(c, 5));
+    ret_x(c, (uint64_t)r);
 }
 static void sk_shutdown(Cpu *c) {
     ret_x(c, (uint64_t)(int64_t)ldn_sock_shutdown((int)arg_x(c, 0), (int)arg_x(c, 1)));
@@ -379,7 +429,16 @@ HOST_OVERRIDE("_ZN2nn4time39AsyncEnsureNetworkClockAvailabilityTask9StartTaskEv"
 HOST_OVERRIDE("_ZN2nn4time39AsyncEnsureNetworkClockAvailabilityTask9GetResultEv", unavailable);
 
 // ---- applets: the error applet is logged, the keyboard is cancelled, the profanity filter finds nothing
-static void err_show_variant(Cpu *c) { (void)c; rt_log("[RED] err: the game asks to show an error (ErrorResultVariant)"); }
+// The variant's first words (its kind, then a Result or an error code): which failure the game shows. After
+// nn::ldn's Initialize and Finalize the game showed one (27/12/2026), with no other line to say why.
+static void err_show_variant(Cpu *c) {
+    const uint32_t *v = arg_p(c, 0);
+    char from[160];
+    ldr_describe(c->x[30], from, sizeof from);
+    if (v) rt_log("[RED] err: the game asks to show an error (ErrorResultVariant %#x %#x %#x %#x, from %s)", v[0], v[1],
+                  v[2], v[3], from);
+    else rt_log("[RED] err: the game asks to show an error (ErrorResultVariant, from %s)", from);
+}
 static void swkbd_show(Cpu *c) {
     (void)c;
     rt_log("[RED] swkbd: the game opens the software keyboard; the host cancels it");
