@@ -102,6 +102,7 @@ static uint16_t g_host_port;  // host byte order
 static LdnNetworkInfo g_net;
 static PeerEndpoint g_peers[LDN_MAX_NODES];
 static PortMapping g_ports[LDN_MAX_NODES][LDN_MAX_PORTS];
+static int g_port_sync_ready;
 
 static struct {
     LdnNetworkInfo net;
@@ -123,7 +124,7 @@ static _Thread_local int g_last_errno;
 
 int ldn_enabled(void) {
     const char *v = cfg_value("MTF_NET");
-    return !v || !*v || strcmp(v, "offline") != 0;
+    return v && !strcmp(v, "ldn");
 }
 
 static uint16_t base_ctrl_port(void) {
@@ -171,14 +172,97 @@ static void broadcast_sync_locked(void) {
     }
 }
 
+static void record_my_port_locked(const LdnSock *sk) {
+    if (g_my_node < 0 || g_my_node >= LDN_MAX_NODES || !sk->game_port || !sk->real_port) return;
+    for (int i = 0; i < LDN_MAX_PORTS; i++) {
+        if (!g_ports[g_my_node][i].game_port || g_ports[g_my_node][i].game_port == sk->game_port) {
+            g_ports[g_my_node][i] = (PortMapping){sk->game_port, sk->real_port};
+            return;
+        }
+    }
+}
+
+static int my_ports_pending_locked(void) {
+    if (g_my_node <= 0 || g_my_node >= LDN_MAX_NODES || g_state != LDN_STATE_STATION_CONNECTED) return 0;
+    for (int s = 0; s < LDN_MAX_SOCKS; s++) {
+        if (g_socks[s].used && g_socks[s].game_port && g_socks[s].real_port) return 1;
+    }
+    return 0;
+}
+
+static int sync_has_my_ports_locked(const SyncPayload *sp) {
+    if (!my_ports_pending_locked()) return 1;
+    for (int s = 0; s < LDN_MAX_SOCKS; s++) {
+        const LdnSock *sk = &g_socks[s];
+        if (!sk->used || !sk->game_port || !sk->real_port) continue;
+        int found = 0;
+        for (int i = 0; i < LDN_MAX_PORTS; i++) {
+            if (sp->ports[g_my_node][i].game_port == sk->game_port &&
+                sp->ports[g_my_node][i].real_port == sk->real_port) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) return 0;
+    }
+    return 1;
+}
+
+static int my_ports_synchronized_locked(void) {
+    return !my_ports_pending_locked() || g_port_sync_ready;
+}
+
+static int wait_for_my_ports(void) {
+    for (int t = 0; t < 100; t++) {
+        plat_mutex_lock(&g_lock);
+        int ready = my_ports_synchronized_locked();
+        plat_mutex_unlock(&g_lock);
+        if (ready) return 1;
+        int away = kern_core_away();
+        plat_wait_ns(10000000ull);
+        kern_core_back(&away);
+    }
+    return 0;
+}
+
+static int peer_port_ready(int node, uint16_t game_port) {
+    if (node < 0 || node >= LDN_MAX_NODES || !game_port) return 1;
+    plat_mutex_lock(&g_lock);
+    int ready = !g_peers[node].active;
+    for (int i = 0; i < LDN_MAX_PORTS && !ready; i++) {
+        if (g_ports[node][i].game_port == game_port && g_ports[node][i].real_port) ready = 1;
+    }
+    plat_mutex_unlock(&g_lock);
+    return ready;
+}
+
+static int wait_for_peer_port(int node, uint16_t game_port) {
+    for (int t = 0; t < 100; t++) {
+        if (peer_port_ready(node, game_port)) return 1;
+        int away = kern_core_away();
+        plat_wait_ns(10000000ull);
+        kern_core_back(&away);
+    }
+    return peer_port_ready(node, game_port);
+}
+
+static int from_host_locked(const struct sockaddr_in *from) {
+    return g_host_ip && from->sin_addr.s_addr == g_host_ip && ntohs(from->sin_port) == g_host_port;
+}
+
 static void announce_my_ports_locked(void) {
     if (g_my_node < 0 || g_my_node >= LDN_MAX_NODES) return;
     for (int s = 0; s < LDN_MAX_SOCKS; s++) {
-        if (!g_socks[s].used || !g_socks[s].game_port || !g_socks[s].real_port) continue;
-        if (g_state == LDN_STATE_ACCESS_POINT_CREATED) {
-            broadcast_sync_locked();
-            break;
-        } else if (g_state == LDN_STATE_STATION_CONNECTED && g_host_ip) {
+        if (g_socks[s].used) record_my_port_locked(&g_socks[s]);
+    }
+    if (g_state == LDN_STATE_ACCESS_POINT_CREATED) {
+        broadcast_sync_locked();
+        return;
+    }
+    if (g_state == LDN_STATE_STATION_CONNECTED && g_host_ip) {
+        if (my_ports_pending_locked()) g_port_sync_ready = 0;
+        for (int s = 0; s < LDN_MAX_SOCKS; s++) {
+            if (!g_socks[s].used || !g_socks[s].game_port || !g_socks[s].real_port) continue;
             send_ctrl_to(g_host_ip, g_host_port, PKT_PORT_MAP, g_my_node,
                          g_socks[s].game_port, g_socks[s].real_port, NULL, 0);
         }
@@ -222,7 +306,9 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
         break;
     case PKT_JOIN_REQ:
         if (g_state == LDN_STATE_ACCESS_POINT_CREATED && h.payload_len == sizeof(LdnUserConfig)) {
-            const LdnUserConfig *uc = (const LdnUserConfig *)pl;
+            LdnUserConfig uc;
+            memcpy(&uc, pl, sizeof uc);
+            uc.user_name[sizeof uc.user_name - 1] = '\0';
             int slot = -1;
             for (int i = 1; i < g_net.ldn.node_count_max && i < LDN_MAX_NODES; i++) {
                 if (g_peers[i].active && g_peers[i].real_ip == from->sin_addr.s_addr &&
@@ -241,7 +327,8 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
                 nd->mac[5] = (uint8_t)(slot + 1);
                 nd->node_id = (int8_t)slot;
                 nd->is_connected = 1;
-                memcpy(nd->user_name, uc->user_name, sizeof nd->user_name);
+                memcpy(nd->user_name, uc.user_name, sizeof nd->user_name);
+                nd->user_name[sizeof nd->user_name - 1] = '\0';
                 uint8_t cnt = 0;
                 for (int i = 0; i < LDN_MAX_NODES; i++) cnt += g_net.ldn.nodes[i].is_connected != 0;
                 g_net.ldn.node_count = cnt;
@@ -260,21 +347,37 @@ static void handle_ctrl_packet(const uint8_t *buf, int len, const struct sockadd
         }
         break;
     case PKT_JOIN_RSP:
-    case PKT_SYNC:
-        if (h.payload_len == sizeof(SyncPayload)) {
+        if ((g_state == LDN_STATE_STATION_OPENED || g_state == LDN_STATE_STATION_CONNECTED) &&
+            h.payload_len == sizeof(SyncPayload) && h.node_id > 0 && h.node_id < LDN_MAX_NODES &&
+            from_host_locked(from)) {
             const SyncPayload *sp = (const SyncPayload *)pl;
             memcpy(&g_net, &sp->net, sizeof g_net);
             memcpy(g_peers, sp->peers, sizeof g_peers);
             memcpy(g_ports, sp->ports, sizeof g_ports);
-            if (h.type == PKT_JOIN_RSP) {
-                g_my_node = h.node_id;
-                g_state = LDN_STATE_STATION_CONNECTED;
-            }
+            g_my_node = h.node_id;
+            g_state = LDN_STATE_STATION_CONNECTED;
+            g_peers[0] = (PeerEndpoint){from->sin_addr.s_addr, ntohs(from->sin_port), 1, 0};
+            g_port_sync_ready = sync_has_my_ports_locked(sp);
+            signal_state_event();
+        }
+        break;
+    case PKT_SYNC:
+        if (g_state == LDN_STATE_STATION_CONNECTED && h.payload_len == sizeof(SyncPayload) &&
+            from_host_locked(from)) {
+            const SyncPayload *sp = (const SyncPayload *)pl;
+            int ports_ready = sync_has_my_ports_locked(sp);
+            memcpy(&g_net, &sp->net, sizeof g_net);
+            memcpy(g_peers, sp->peers, sizeof g_peers);
+            memcpy(g_ports, sp->ports, sizeof g_ports);
+            g_peers[0] = (PeerEndpoint){from->sin_addr.s_addr, ntohs(from->sin_port), 1, 0};
+            if (ports_ready) g_port_sync_ready = 1;
             signal_state_event();
         }
         break;
     case PKT_PORT_MAP:
-        if (g_state == LDN_STATE_ACCESS_POINT_CREATED && h.node_id > 0 && h.node_id < LDN_MAX_NODES) {
+        if (g_state == LDN_STATE_ACCESS_POINT_CREATED && h.node_id > 0 && h.node_id < LDN_MAX_NODES &&
+            g_peers[h.node_id].active && g_peers[h.node_id].real_ip == from->sin_addr.s_addr &&
+            g_peers[h.node_id].ctrl_port == ntohs(from->sin_port)) {
             int n = h.node_id, placed = 0;
             for (int i = 0; i < LDN_MAX_PORTS; i++) {
                 if (g_ports[n][i].game_port == h.port_a) {
@@ -360,6 +463,7 @@ uint32_t ldn_initialize(void) {
     wsa_init_once();
     g_state = LDN_STATE_INITIALIZED;
     g_my_node = -1;
+    g_port_sync_ready = 0;
     plat_mutex_unlock(&g_lock);
     signal_state_event();
     rt_log("ldn: initialized (Link Play HLE active)");
@@ -442,8 +546,18 @@ uint32_t ldn_create_network(const LdnNetworkConfig *nc, const LdnSecurityConfig 
     g_net.ldn.nodes[0].mac[5] = 0x01;
     g_net.ldn.nodes[0].node_id = 0;
     g_net.ldn.nodes[0].is_connected = 1;
-    if (uc) memcpy(g_net.ldn.nodes[0].user_name, uc->user_name, sizeof g_net.ldn.nodes[0].user_name);
-    g_peers[0] = (PeerEndpoint){htonl(INADDR_LOOPBACK), g_ctrl_port, 1, 0};
+    if (uc) {
+        memcpy(g_net.ldn.nodes[0].user_name, uc->user_name, sizeof g_net.ldn.nodes[0].user_name);
+        g_net.ldn.nodes[0].user_name[sizeof g_net.ldn.nodes[0].user_name - 1] = '\0';
+    }
+    uint32_t ctrl_ip = htonl(INADDR_LOOPBACK);
+    struct sockaddr_in ctrl_addr = {0};
+    socklen_t ctrl_addr_len = sizeof ctrl_addr;
+    if (g_ctrl_sock != INVALID_SOCKET && getsockname(g_ctrl_sock, (struct sockaddr *)&ctrl_addr, &ctrl_addr_len) == 0 &&
+        ctrl_addr.sin_addr.s_addr != htonl(INADDR_ANY)) {
+        ctrl_ip = ctrl_addr.sin_addr.s_addr;
+    }
+    g_peers[0] = (PeerEndpoint){ctrl_ip, g_ctrl_port, 1, 0};
     g_my_node = 0;
     g_state = LDN_STATE_ACCESS_POINT_CREATED;
     announce_my_ports_locked();
@@ -531,6 +645,7 @@ uint32_t ldn_connect(const LdnNetworkInfo *info, const LdnSecurityConfig *sc, co
     }
     g_host_ip = hip;
     g_host_port = hport;
+    g_port_sync_ready = 0;
     LdnUserConfig u = {0};
     if (uc) u = *uc;
     send_ctrl_to(hip, hport, PKT_JOIN_REQ, -1, g_ctrl_port, 0, &u, sizeof u);
@@ -540,8 +655,10 @@ uint32_t ldn_connect(const LdnNetworkInfo *info, const LdnSecurityConfig *sc, co
         if (ldn_get_state() == LDN_STATE_STATION_CONNECTED) {
             plat_mutex_lock(&g_lock);
             announce_my_ports_locked();
+            int ready = my_ports_synchronized_locked();
             plat_mutex_unlock(&g_lock);
-            return LDN_RES_OK;
+            if (ready || wait_for_my_ports()) return LDN_RES_OK;
+            return LDN_RES_CONNECTION_FAILED;
         }
         int away = kern_core_away();
         plat_wait_ns(20000000ull);
@@ -550,11 +667,28 @@ uint32_t ldn_connect(const LdnNetworkInfo *info, const LdnSecurityConfig *sc, co
     return LDN_RES_CONNECTION_FAILED;
 }
 
+uint32_t ldn_connect_private(const LdnNetworkConfig *nc, const LdnSecurityConfig *sc, const LdnUserConfig *uc) {
+    if (!ldn_enabled() || !nc) return LDN_RES_UNAVAILABLE;
+    LdnNetworkInfo info;
+    int found = 0;
+    plat_mutex_lock(&g_lock);
+    for (int i = 0; i < g_scan_n; i++) {
+        if (memcmp(g_scan_cache[i].net.network_id.raw, nc->intent_id, sizeof nc->intent_id) == 0) {
+            info = g_scan_cache[i].net;
+            found = 1;
+            break;
+        }
+    }
+    plat_mutex_unlock(&g_lock);
+    return found ? ldn_connect(&info, sc, uc) : LDN_RES_CONNECTION_FAILED;
+}
+
 uint32_t ldn_disconnect(void) {
     plat_mutex_lock(&g_lock);
     if (g_my_node > 0 && g_host_ip) send_ctrl_to(g_host_ip, g_host_port, PKT_LEAVE, g_my_node, 0, 0, NULL, 0);
     g_state = LDN_STATE_STATION_OPENED;
     g_my_node = -1;
+    g_port_sync_ready = 0;
     memset(&g_net, 0, sizeof g_net);
     plat_mutex_unlock(&g_lock);
     signal_state_event();
@@ -679,15 +813,8 @@ int ldn_sock_bind(int fd, const void *addr, uint32_t addrlen) {
     plat_mutex_lock(&g_lock);
     sk->game_port = game_port ? game_port : real_port;
     sk->real_port = real_port;
-    if (g_my_node >= 0 && g_my_node < LDN_MAX_NODES) {
-        for (int i = 0; i < LDN_MAX_PORTS; i++) {
-            if (!g_ports[g_my_node][i].game_port || g_ports[g_my_node][i].game_port == sk->game_port) {
-                g_ports[g_my_node][i] = (PortMapping){sk->game_port, sk->real_port};
-                break;
-            }
-        }
-        announce_my_ports_locked();
-    }
+    record_my_port_locked(sk);
+    announce_my_ports_locked();
     plat_mutex_unlock(&g_lock);
     return 0;
 }
@@ -728,6 +855,10 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
     uint16_t dst_port = ntohs(*(const uint16_t *)(b + 2));
     uint32_t dst_ip_host = ntohl(*(const uint32_t *)(b + 4));
 
+    if ((dst_ip_host & LDN_SUBNET_MASK) == LDN_SUBNET_BASE && !wait_for_my_ports()) {
+        g_last_errno = 60;
+        return -1;
+    }
     if ((dst_ip_host & LDN_SUBNET_MASK) == LDN_SUBNET_BASE) {
         uint32_t host_part = dst_ip_host & 0xFFFFu;
         if (host_part == 0xFFFFu) {
@@ -746,6 +877,10 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
         }
         int node = (int)host_part - 1;
         if (node >= 0 && node < LDN_MAX_NODES) {
+            if (!wait_for_peer_port(node, dst_port)) {
+                g_last_errno = 60;
+                return -1;
+            }
             plat_mutex_lock(&g_lock);
             int active = g_peers[node].active;
             uint32_t rip = g_peers[node].real_ip;
@@ -788,7 +923,7 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
         for (int n = 0; n < LDN_MAX_NODES; n++) {
             if (!g_peers[n].active || g_peers[n].real_ip != src_ip) continue;
             for (int p = 0; p < LDN_MAX_PORTS; p++) {
-                if (g_ports[n][p].real_port == src_port) {
+                if (g_ports[n][p].game_port && g_ports[n][p].real_port == src_port) {
                     virt_ip_net = htonl(LDN_SUBNET_BASE | (uint32_t)(n + 1));
                     virt_port = g_ports[n][p].game_port;
                     break;

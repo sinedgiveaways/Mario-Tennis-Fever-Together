@@ -64,6 +64,11 @@ static void ldn_ov_connect(Cpu *c) {
     rt_log("ldn: Connect() -> %#x", r);
     ret_x(c, r);
 }
+static void ldn_ov_connect_priv(Cpu *c) {
+    uint32_t r = ldn_connect_private(arg_p(c, 0), arg_p(c, 1), arg_p(c, 3));
+    rt_log("ldn: ConnectPrivate() -> %#x", r);
+    ret_x(c, r);
+}
 static void ldn_ov_get_net_info(Cpu *c) { ret_x(c, ldn_get_network_info(arg_p(c, 0))); }
 static void ldn_ov_ip(Cpu *c) { ret_x(c, ldn_get_ipv4_address(arg_p(c, 0), arg_p(c, 1))); }
 static void ldn_ov_get_sec(Cpu *c) { ret_x(c, ldn_get_security_parameter(arg_p(c, 0))); }
@@ -88,7 +93,7 @@ HOST_OVERRIDE("_ZN2nn3ldn20CreateNetworkPrivateERKNS0_13NetworkConfigERKNS0_14Se
               ldn_ov_create_priv);
 HOST_OVERRIDE("_ZN2nn3ldn7ConnectERKNS0_11NetworkInfoERKNS0_14SecurityConfigERKNS0_10UserConfigEiNS0_13ConnectOptionE", ldn_ov_connect);
 HOST_OVERRIDE("_ZN2nn3ldn14ConnectPrivateERKNS0_13NetworkConfigERKNS0_14SecurityConfigERKNS0_17SecurityParameterERKNS0_10UserConfigEiNS0_13ConnectOptionE",
-              unavailable);
+              ldn_ov_connect_priv);
 HOST_OVERRIDE("_ZN2nn3ldn14GetNetworkInfoEPNS0_11NetworkInfoE", ldn_ov_get_net_info);
 HOST_OVERRIDE("_ZN2nn3ldn14GetIpv4AddressEPNS0_11Ipv4AddressEPNS0_10SubnetMaskE", ldn_ov_ip);
 HOST_OVERRIDE("_ZN2nn3ldn20GetSecurityParameterEPNS0_17SecurityParameterE", ldn_ov_get_sec);

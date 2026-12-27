@@ -25,3 +25,5 @@ jobs:
         run: CC=clang python tests/stream/run.py
       - name: Which player each gamepad is (tests/input)
         run: CC=clang python tests/input/run.py
+      - name: LAN transport between loopback endpoints (tests/ldn)
+        run: CC=clang python tests/ldn/run.py

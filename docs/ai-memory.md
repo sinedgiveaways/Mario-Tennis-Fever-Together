@@ -650,6 +650,22 @@ mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa co
   `Enregistrements.d.ecranaaa.7z`, `lossssgs.7z`, `logs.7z` et `prie.7z` (les modes, Start en Jeu libre et le Mode
   dynamique, vérifiés le 27/12/2026). Les entrées ci-dessus citent encore les archives supprimées : leurs conclusions restent valables.
 
+## Essai LAN loopback (27/12/2026, Vibe, branche `vibe/lan-loopback-451aea`)
+
+- **Reproduit** : avec le `runtime/ldn.c` d'origine, la station recevait son propre paquet `station-to-host` au lieu de
+  l'envoyer à l'hôte ; l'hôte arrivait en timeout. La cause était l'adresse loopback codée en dur pour le pair hôte,
+  combinée à l'absence de synchronisation des mappings de ports avant le premier paquet.
+- **Corrigé à vérifier** : la station apprend l'endpoint réel de l'hôte, les mappings sont annoncés puis confirmés par
+  un sync borné, les sources sont traduites en adresses virtuelles et `MTF_NET=ldn` est désormais nécessaire pour
+  activer le réseau. `ConnectPrivate` est relié au chemin de connexion privé après scan.
+- **Vérifié ici** (Linux x86_64, GCC) : `CC=gcc python3 tests/ldn/run.py` passe la connexion normale, `ConnectPrivate`,
+  la désactivation (`MTF_NET` absent ou `offline`) et le timeout ; cinq exécutions consécutives ont passé. Le test
+  n'utilise que `127.0.0.1` et `127.0.0.2`, sans broadcast ni envoi non loopback. La version d'origine échoue avec
+  `host_rc=20` et `station_rc=41`.
+- **Pas vérifié** : Windows, le jeu lui-même, le LAN entre deux PC physiques et Internet. Prochain essai du mainteneur :
+  construire cette branche, lancer deux instances avec `MTF_NET=ldn` sur deux PC et rapporter les logs ainsi que le
+  chemin utilisé par le jeu (`Connect`/`ConnectPrivate`, `GetAddrInfo`).
+
 ## Transmettre une découverte
 
 Garder ici un résumé court et un lien vers la preuve ou la documentation détaillée. Ajouter une entrée par résultat

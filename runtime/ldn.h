@@ -125,6 +125,7 @@ uint32_t ldn_set_advertise_data(const void *data, uint64_t size);
 
 uint32_t ldn_scan(LdnNetworkInfo *out, int32_t *count, int32_t max_count, const LdnScanFilter *filter);
 uint32_t ldn_connect(const LdnNetworkInfo *info, const LdnSecurityConfig *sc, const LdnUserConfig *uc);
+uint32_t ldn_connect_private(const LdnNetworkConfig *nc, const LdnSecurityConfig *sc, const LdnUserConfig *uc);
 uint32_t ldn_disconnect(void);
 
 uint32_t ldn_get_network_info(LdnNetworkInfo *out);
