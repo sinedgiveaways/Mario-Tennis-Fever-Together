@@ -49,10 +49,15 @@ static void ldn_ov_protocol(Cpu *c) {
     if (!plat_xchg32(&ldn_said_protocol, 1)) rt_log("ldn: SetProtocol(%llu)", (unsigned long long)arg_x(c, 0));
     ret_x(c, 0);
 }
+// The event is read once: kern_bind_system_event calls the SDK's CreateSystemEvent and GetWritableHandleOfSystemEvent
+// on this Cpu, which leaves x0 holding the handle. Read again after it, x0 gave ldn.c a handle (0x102b) for the event,
+// and the first state change (OpenStation) bound "the event at 0x102b": an access violation writing 0x103e in
+// CreateSystemEvent (the maintainer's logs, 27/12/2026).
 static void ldn_ov_attach(Cpu *c) {
-    rt_log("ldn: AttachStateChangeEvent(%#llx)", (unsigned long long)arg_x(c, 0));
-    kern_bind_system_event(c, arg_x(c, 0), 0);
-    ldn_attach_state_event(arg_x(c, 0));
+    uint64_t ev = arg_x(c, 0);
+    rt_log("ldn: AttachStateChangeEvent(%#llx)", (unsigned long long)ev);
+    kern_bind_system_event(c, ev, 0);
+    ldn_attach_state_event(ev);
 }
 static void ldn_ov_open_station(Cpu *c) { uint32_t r = ldn_open_station(); rt_log("ldn: OpenStation() -> %#x", r); ret_x(c, r); }
 static void ldn_ov_close_station(Cpu *c) { uint32_t r = ldn_close_station(); rt_log("ldn: CloseStation() -> %#x", r); ret_x(c, r); }

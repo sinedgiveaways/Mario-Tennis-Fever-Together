@@ -370,6 +370,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Recomp rendait `0x20a2` (module 162, description 16). **Corrigé à vérifier** : les Results de `ldn.h` passent au
   module 203, l'état invalide à `0x40cb` ; `tests/ldn` (cas `info_before_network`) échoue sans. Les descriptions de
   `UNAVAILABLE` (1) et `CONNECTION_FAILED` (22) restent celles de MTF, non vérifiées.
+- **Essai de `test-cc18287`** (27/12/2026, mainteneur, `log23s.7z` sur `mkw-analysis`, supprimé après analyse) :
+  plus d'erreur, le jeu va jusqu'à **`OpenStation`**, puis plante (`writing address 0x103e` dans
+  `nn::os::CreateSystemEvent`), deux fois. **Cause trouvée** (pile de l'hôte nommée avec `Mtf-together.exe` du build) :
+  `ldn_ov_attach` relisait `arg_x(c, 0)` **après** `kern_bind_system_event`, qui appelle le SDK sur ce `Cpu` et laisse
+  dans `x0` le handle de l'événement ; `ldn.c` gardait donc le handle (0x102b) comme adresse de l'événement, et le
+  premier changement d'état le liait à l'adresse 0x102b. Même cause pour le plantage à la deuxième entrée (0x102a,
+  signalé par `Initialize`). **Corrigé à vérifier** : l'argument est lu une fois. Pas de test (il faudrait faire
+  tourner le SDK du jeu) ; à retenir : **ne jamais relire `arg_x`/`arg_p` après un `rt_call` ou un
+  `kern_bind_system_event` sur le même `Cpu`**.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
