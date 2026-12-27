@@ -457,6 +457,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   même temps (720p30, aucune image perdue). **Jeu en local entre deux PC : fonctionne (vérifié)**, une fois le
   pare-feu de Windows ouvert à `Mtf-together.exe`. Reste à dire aux joueurs d'autoriser le pare-feu (Privé et
   Public), ou à l'ajouter au lanceur.
+- **Journal allégé avant la fusion** (27/12/2026, choix 1 du mainteneur : fusionner la PR #16 avant la #17) : restent
+  les changements de `GetState`/`GetNetworkInfo`, les sockets liés, les arrivées et départs, et le premier paquet de
+  jeu de chaque sens après chaque Initialize ; les lignes de chaque `RecvFrom`, `SendTo`, `GetLastError`,
+  `GetIpv4Address` et `GetSecurityParameter` sont retirées. `TRACE = host` n'est plus utile pour ce mode.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 

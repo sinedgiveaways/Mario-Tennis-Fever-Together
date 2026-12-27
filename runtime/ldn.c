@@ -104,6 +104,7 @@ static uint16_t g_host_port;  // host byte order
 static LdnNetworkInfo g_net;
 static PeerEndpoint g_peers[LDN_MAX_NODES];
 static PortMapping g_ports[LDN_MAX_NODES][LDN_MAX_PORTS];
+static volatile int32_t g_said_send, g_said_recv;   // the first game packet each way is logged (ldn_sock_sendto)
 
 static struct {
     LdnNetworkInfo net;
@@ -424,6 +425,8 @@ uint32_t ldn_initialize(void) {
     wsa_init_once();
     g_state = LDN_STATE_INITIALIZED;
     g_my_node = -1;
+    __atomic_store_n(&g_said_send, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_said_recv, 0, __ATOMIC_RELAXED);
     plat_mutex_unlock(&g_lock);
     signal_state_event();
     rt_log("ldn: initialized (Link Play HLE active)");
@@ -799,11 +802,10 @@ static uint16_t lookup_real_port_locked(int node, uint16_t game_port) {
     return game_port;
 }
 
-// Between two PCs the station got none of the host's game packets (the maintainer's logs, 27/12/2026): the first sends
-// and receives say where each packet went and where it came from.
-static volatile int32_t g_said_send, g_said_recv;
+// Between two PCs the station got none of the host's game packets until the firewall let them in (the maintainer's
+// logs, 27/12/2026): the first game packet sent and received after each Initialize say where it went and came from.
 static void say_send(int node, uint32_t ip_net, uint16_t port, uint16_t game_port, int64_t r) {
-    if (__atomic_fetch_add(&g_said_send, 1, __ATOMIC_RELAXED) >= 16) return;
+    if (__atomic_fetch_add(&g_said_send, 1, __ATOMIC_RELAXED) >= 1) return;
     char ip[INET_ADDRSTRLEN] = "?";
     struct in_addr a = {.s_addr = ip_net};
     inet_ntop(AF_INET, &a, ip, sizeof ip);
@@ -886,7 +888,7 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
     socklen_t slen = sizeof sa;
     int got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);
     if (got < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
-    if (__atomic_fetch_add(&g_said_recv, 1, __ATOMIC_RELAXED) < 16) {
+    if (__atomic_fetch_add(&g_said_recv, 1, __ATOMIC_RELAXED) < 1) {
         char ip[INET_ADDRSTRLEN] = "?";
         inet_ntop(AF_INET, &sa.sin_addr, ip, sizeof ip);
         rt_log("ldn: game packet of %d bytes received from %s:%u", got, ip, ntohs(sa.sin_port));
