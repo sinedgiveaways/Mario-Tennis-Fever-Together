@@ -153,23 +153,26 @@ int steam_rpt_multiplayer(int need, int have) {
     if (need < 2 || have >= need) return 0;
     const char *mode = cfg_get("MTF_STEAM_INVITE");
     if (steam_rpt_state() != STEAM_RPT_READY || (mode && !strcmp(mode, "off"))) return 0;
+    // The game asks again at once, every frame while it waits for players (the controller applet, ov_hid.c: 2482
+    // times in one of the maintainer's runs, 27/12/2026): one overlay, log line and notice per 3 s of requests; the
+    // notice lasts longer, so it stays up while the game asks
+    static volatile int32_t last_s, last_kind;
+    int kind = steam_rpt_guests() > 0 ? 2 : 1;   // 2: friends are in but some have no player yet
+    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
+    if (was && now_s - was < 3 && plat_cas32(&last_kind, 0, 0) == kind) return 1;
+    plat_xchg32(&last_s, now_s);
+    plat_xchg32(&last_kind, kind);
     char text[320];
-    if (steam_rpt_guests() > 0) {
-        // friends are in but some have no player yet: the overlay would only be in the way
+    if (kind == 2) {   // the overlay would only be in the way
         rt_log("steam: local multiplayer for %d players, %d with a controller: %d guests connected, waiting for their "
                "buttons", need, have, steam_rpt_guests());
         snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_WAIT), need, have);
         menu_notice(text, 10);
         return 1;
     }
-    // The game asks again at once when the player picks the mode again: one overlay for a burst of requests
-    static volatile int32_t last_s;
-    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull), was = plat_xchg32(&last_s, now_s);
-    if (!was || now_s - was >= 3) {
-        rt_log("steam: local multiplayer for %d players, %d with a controller: opening the Remote Play Together invite "
-               "list", need, have);
-        steam_rpt_invite();
-    }
+    rt_log("steam: local multiplayer for %d players, %d with a controller: opening the Remote Play Together invite "
+           "list", need, have);
+    steam_rpt_invite();
     snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_INVITE), need, have);
     menu_notice(text, 12);
     return 1;

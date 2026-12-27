@@ -221,11 +221,13 @@ static void open_pad(void) {
             int host = virtual_pad ? host_virtual(ids[j], guests) : 0;
             if (host < 0) continue;              // too early to tell whose: a later scan decides
             if (host && direct) continue;        // the host's direct controller seen again through Steam Input
-            // a guest's: a virtual gamepad not called the host's, or a gamepad plugged in while a guest is connected
+            // a guest's: a virtual gamepad not called the host's, or any gamepad that appears while a guest is connected
+            // (Steam also hands a guest's controller over as its own kind: a "DualSense Wireless Controller" for the
+            // maintainer's guest, 27/12/2026, not 28DE:11FF)
             int guest = virtual_pad ? !host : guests > 0;
             // player 1 is the host's, also while the host plays on the keyboard: a guest's controller starts at 2
             int slot = -1;
-            for (int i = virtual_pad && guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
+            for (int i = guest ? 1 : 0; i < INPUT_MAX_PADS; i++) {
                 if (!pads[i] && !(i < INPUT_MAX_PLAYERS && remote_on[i])) { slot = i; break; }
             }
             if (slot < 0) continue;
@@ -244,9 +246,9 @@ static void open_pad(void) {
                 rt_log("input: gamepad %d \"%s\"%s", slot + 1, pad_names[slot],
                        virtual_pad && guest ? " (a Remote Play guest's)"
                        : virtual_pad        ? " (the host's through Steam Input)"
-                       : guest              ? " (plugged in while a Remote Play guest is connected: counted as a guest's)"
+                       : guest              ? " (appeared while a Remote Play guest is connected: a guest's)"
                                             : "");
-                if (virtual_pad && guest) {
+                if (guest) {
                     char text[160];
                     snprintf(text, sizeof text, menu_text(UI_NOTICE_RPT_PAD), slot + 1);
                     menu_notice(text, 5);

@@ -39,7 +39,9 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
 - Quand le jeu demande plus de joueurs qu'il n'y a de manettes, la liste d'invitation de Steam s'ouvre toute seule, et
   un message dit quoi faire : quand vos amis ont rejoint et appuyé sur un bouton, choisissez à nouveau le mode.
   `STEAM_INVITE = off` dans `mtf.ini` l'en empêche.
-- La manette d'un invité devient le joueur libre suivant (un message dit lequel). Un invité sans manette reçoit un
+- La manette d'un invité devient le joueur libre suivant à partir du 2 (un message dit lequel). Steam peut la donner
+  comme manette virtuelle Steam ou sous son propre type (une DualSense, 27/12/2026) : toute manette qui apparaît pendant
+  qu'un invité est connecté est prise pour la sienne. Un invité sans manette reçoit un
   joueur à la première touche qu'il presse après 5 secondes, avec les touches du joueur 1 (ZQSD/WASD, K, J...). Échap,
   F1, F10 et F11 restent à vous.
 - Votre propre manette passée par Steam Input reste le joueur 1.

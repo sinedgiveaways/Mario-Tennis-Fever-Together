@@ -202,6 +202,25 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Aucune ligne `boot: started by Steam's %command%` non plus : ces lancements ne venaient pas de Steam (les options de
   lancement de RetroArch).
 
+## Premier invité Steam, et le plantage de MTF Recomp (27/12/2026, mainteneur, `test-c72beb6`, `logs5.7z`)
+
+- **Vérifié** : l'App ID choisi dans F1 est maintenant enregistré (`cfg: settings saved`), Steam démarre
+  (`steam: running as App ID 1118310`), une partie locale à 2 avec une manette ouvre la liste d'invitation, le compte
+  du mainteneur sur un autre PC rejoint (`steam: sinedgiveaways joined`), sa manette arrive (`input: gamepad 2
+  "DualSense Wireless Controller"`) et le jeu accepte 2 joueurs (`hid: controller applet wants 2 to 2 players, 2
+  connected`). Lancé depuis le dossier, pas depuis Steam : la manette de l'invité est quand même arrivée.
+- **Constaté** : la manette d'un invité peut arriver sous son propre type (ici une DualSense) et non comme manette
+  virtuelle Steam 28DE:11FF. Corrigé : toute manette qui apparaît pendant qu'un invité est connecté compte comme la
+  sienne et commence au joueur 2.
+- **Constaté** : le jeu redemande l'applet manettes à chaque image tant qu'il manque des joueurs (2 482 fois dans ce
+  lancement : 2 482 lignes `hid:`, 2 481 `notice:`). Corrigé : une ligne par 10 s pour l'applet (avec le nombre de
+  demandes entre deux), une ligne, une notice et une liste d'invitation par 3 s pour Steam ; `tests/steam` le vérifie
+  (200 demandes d'affilée).
+- **Le « jeu fermé sans raison »** : `FATAL: access violation ... mtf-recomp+0x7bf32` dans `tex_bl_copy`
+  (`runtime/tex_deswizzle.c:76`), avec la même pile invitée que le 1er plantage (`pc 0x70200015b0`, `lr nro+0x25474`,
+  `nro+0x11f9398`). **Bug de MTF Recomp, pas de Steam** : leurs issues #47 et #50 (« closed with code 71 ») ont le même
+  `pc 0x70200015b0`, le même `lr nro+0x25474` et une adresse lue en début de page. À étudier à part.
+
 ## Deuxième essai de `test-f57b63b` (27/12/2026, mainteneur, `logs4.7z`)
 
 - Avec `STEAM_APPID = 1118310` écrit à la main dans `mtf.ini` : **`steam: running as App ID 1118310; Remote Play
@@ -214,8 +233,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   reading address 0x6c81a7000`), dans `tex_bl_copy` (`runtime/tex_deswizzle.c:76`, copie de texture du runtime de MTF
   Recomp), pendant un chargement avec deux décodeurs VP9. Sans lien avec Steam (aucun code Steam sur ce chemin). Premier
   plantage relevé dans les journaux du mainteneur ; à étudier à part.
-- L'écran d'accueil : `update: testkey refused` (HTTP 403) : la clé des builds de test n'est plus acceptée par GitHub
-  (expirée ou révoquée ?). À recréer par le mainteneur.
+- L'écran d'accueil : `update: testkey refused` (HTTP 403) à 03:12 et 03:14, `testkey ok` à 03:09 et après : la clé
+  est bonne (le mainteneur). « refused » est écrit pour tout 401/403/404 de GitHub ; ce 403 passager ne dit pas pourquoi.
 
 ## Essai de `test-04d39b3` par le mainteneur (27/12/2026)
 

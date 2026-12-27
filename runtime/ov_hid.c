@@ -96,8 +96,19 @@ static void controller_support(Cpu *c) {
     const int8_t *arg = arg_p(c, 1);
     int count = input_connected_count();
     int canceled = arg && arg[0] > count;
-    if (arg) rt_log("hid: controller applet wants %d to %d players, %d connected%s", arg[0], arg[1], count,
-                    canceled ? ": too few, closed as canceled" : "");
+    // A canceled applet is asked for again at once, every frame while the game waits for players (2482 times in one
+    // of the maintainer's runs, 27/12/2026): the same request is logged once per 10 s, with how many came between.
+    static int32_t last_key, repeats;
+    static uint64_t last_ns;
+    int32_t key = arg ? (arg[0] & 0xff) | (arg[1] & 0xff) << 8 | count << 16 : -1;
+    uint64_t now = kern_now_ns();
+    if (arg && (key != last_key || now - last_ns >= 10000000000ull)) {
+        rt_log("hid: controller applet wants %d to %d players, %d connected%s (asked %d more times since the last line)",
+               arg[0], arg[1], count, canceled ? ": too few, closed as canceled" : "", repeats);
+        last_key = key, last_ns = now, repeats = 0;
+    } else if (arg) {
+        repeats++;
+    }
     if (canceled) steam_rpt_multiplayer(arg[0], count);
     if (info) {
         info[0] = count;

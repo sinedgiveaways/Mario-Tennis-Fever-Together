@@ -47,6 +47,14 @@ static void append(char *buf, size_t cap, size_t *n, const char *text) {
     pthread_mutex_unlock(&rec_lock);
 }
 
+static int count(const char *buf, const char *text) {
+    pthread_mutex_lock(&rec_lock);
+    int n = 0;
+    for (const char *p = buf; (p = strstr(p, text)); p += strlen(text)) n++;
+    pthread_mutex_unlock(&rec_lock);
+    return n;
+}
+
 static int has(const char *buf, const char *text) {
     pthread_mutex_lock(&rec_lock);
     int r = strstr(buf, text) != NULL;
@@ -305,9 +313,14 @@ static void case_session(void) {
     WAIT_FOR(show_ui_calls == 1);
     CHECK(show_ui_calls == 1, "invite list opened %d times", (int)show_ui_calls);
     CHECK(has(notices, "2 players, 1 with a controller: Steam's invite list is open."), "no invite notice");
-    CHECK(steam_rpt_multiplayer(2, 1) == 1, "second request not handled");
+    for (int i = 0; i < 200; i++)   // the game asks every frame while it waits (2482 times in a run, 27/12/2026)
+        CHECK(steam_rpt_multiplayer(2, 1) == 1, "request %d not handled", i);
     plat_wait_ns(100000000);
     CHECK(show_ui_calls == 1, "a second overlay within 3 s");
+    CHECK(count(logbuf, "opening the Remote Play Together invite list") == 1, "%d log lines for one burst",
+          count(logbuf, "opening the Remote Play Together invite list"));
+    CHECK(count(notices, "Steam's invite list is open") == 1, "%d notices for one burst",
+          count(notices, "Steam's invite list is open"));
     CHECK(steam_rpt_multiplayer(2, 2) == 0 && steam_rpt_multiplayer(1, 0) == 0, "handled with enough controllers");
     setenv("MTF_STEAM_INVITE", "off", 1);
     CHECK(steam_rpt_multiplayer(2, 1) == 0, "steam_invite = off still opens the list");
@@ -320,8 +333,9 @@ static void case_session(void) {
     WAIT_FOR(has(notices, "Alice joined through Steam Remote Play Together"));
     CHECK(has(notices, "Alice joined through Steam Remote Play Together"), "no join notice");
     int shown = show_ui_calls;
-    CHECK(steam_rpt_multiplayer(2, 1) == 1, "with a guest: not handled");
-    CHECK(has(notices, "your guests press a button"), "no wait notice");
+    for (int i = 0; i < 200; i++) CHECK(steam_rpt_multiplayer(2, 1) == 1, "with a guest: request %d not handled", i);
+    CHECK(count(notices, "your guests press a button") == 1, "%d wait notices", count(notices, "your guests press a button"));
+    CHECK(count(logbuf, "waiting for their buttons") == 1, "%d wait log lines", count(logbuf, "waiting for their buttons"));
     plat_wait_ns(100000000);
     CHECK(show_ui_calls == shown, "the overlay opened over a guest already in");
 

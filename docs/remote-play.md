@@ -38,7 +38,9 @@ where friends have played this way (Orbitals Together, 27/11/2026).
 - When the game asks for more players than there are controllers, Steam's invite list opens by itself, and a notice
   says what to do: once your friends have joined and pressed a button, choose the mode again. `STEAM_INVITE = off` in
   `mtf.ini` stops that.
-- A guest's controller becomes the next free player (a notice says which). A guest without a controller gets a player
+- A guest's controller becomes the next free player from 2 (a notice says which). Steam may hand it over as a Steam
+  virtual gamepad or as its own kind (a DualSense, 27/12/2026): any controller that appears while a guest is connected
+  is taken as a guest's. A guest without a controller gets a player
   at the first key they press after 5 seconds, with player 1's keys (WASD, K, J...). Esc, F1, F10 and F11 stay yours.
 - Your own controller through Steam Input stays player 1.
 
