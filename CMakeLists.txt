@@ -153,6 +153,7 @@ set(MTF_RUNTIME_SOURCES
     # Together and Orbitals Together (tools/common/sync.py)
     runtime/ui/launcher/launcher.cpp
     runtime/ui/launcher/launcher_look.cpp
+    runtime/ui/launcher/launcher_firewall.cpp
     runtime/ui/launcher/launcher_process.cpp
     runtime/ui/launcher/launcher_setup.cpp
     runtime/ui/launcher/launcher_update.cpp
