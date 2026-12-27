@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **une question quand il manque des joueurs** (« oui fais ça », après « si j'ai 2 manettes branchées en
+  local, est-ce que j'aurais le choix entre jouer en local, par navigateur ou par Steam Together ? ») : joueurs locaux,
+  Steam Remote Play Together (si Steam est prêt) ou un ami dans un navigateur. Les manettes locales restent toujours les
+  premiers joueurs ; les invités Steam et les navigateurs prennent les places suivantes, jusqu'à 4, et se mélangent.
 - 27/12/2026 : **« Multiplayer » dans toutes les langues** (« multijoueur doit être traduit par multiplayer quelle que
   soit la langue choisie ») : l'onglet du menu F1, ses mentions et le mot dans les textes français.
 - 27/12/2026 : **plan validé** (« 1 2 et 3 ») : 1. le partage navigateur (celui de MKW Together à la place de celui de
@@ -228,8 +232,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - **Adapté** : réglages `MTF_STREAM_RES`, `MTF_STREAM_KBPS`, `MTF_STREAM_FPS`, `MTF_STREAM_CODEC` (F1 > Multiplayer) ;
   **pas de clavier dans la page** (confirmé par le mainteneur : « le clavier par navigateur disparaît aussi ») ; pas de vibration pour les navigateurs (la vibration de ce runtime ne va qu'au joueur 1) ; le son pris au
   rappel de SDL, 5.1 replié en stéréo. Joueurs distants dans `input.c` (`input_remote_attach`, `input_remote_pad`).
-  Quand il manque des joueurs sans Steam, un message rappelle F1 > Multiplayer. Onglet Multiplayer en français et en
-  anglais ; `plat_clipboard_set` écrit en Unicode.
+  Onglet Multiplayer en français et en anglais ; `plat_clipboard_set` écrit en Unicode.
+- **La question** (`steam_rpt_multiplayer`, `menu_choice` repris de MKW) : quand l'applet manettes manque de joueurs,
+  « comment les autres joueurs rejoignent-ils ? » avec Joueurs locaux, Steam Remote Play Together (si Steam est prêt)
+  et Un ami dans un navigateur. Après une réponse (ou B), pas de nouvelle question pendant 15 s : le jeu redemande à
+  chaque image. Amis déjà connectés mais sans joueur : un message seulement. `STEAM_INVITE` : `ask` (défaut), `auto`
+  (l'ancien comportement : la liste Steam tout de suite), `off`. `tests/steam` vérifie les trois réponses, l'annulation,
+  `auto`, `off` et la question sans Steam ; il échoue si les 15 s sont retirées.
 - **Vérifié ici** : le runtime compile sans avertissement et se lie (avec `dnsapi` en plus) ; `tests/stream/run.py`
   (nouveau, dans Checks) : 19 contrôles, les valeurs de MKW passent, et le contrôle « pas de clavier » échoue sur la
   page de MKW.

@@ -16,8 +16,9 @@ Le code vient de MKW Together, où des amis ont déjà joué ainsi (24 et 25/12/
 3. Vos amis l'ouvrent et appuient sur un bouton de leur manette : chaque navigateur est le joueur libre suivant (un
    message le dit). Une deuxième ou une troisième manette sur le même navigateur reçoit son propre joueur à son premier
    bouton.
-4. Choisissez le multiplayer local dans le jeu. Quand le jeu demande plus de joueurs qu'il n'y a de manettes, un
-   message rappelle par où les amis arrivent.
+4. Choisissez le multiplayer local dans le jeu. Quand le jeu demande plus de joueurs qu'il n'y a de manettes, une
+   question propose les joueurs locaux, Steam Remote Play Together ou **Un ami dans un navigateur**, qui démarre le lien
+   comme l'étape 1.
 
 **Arrêter** met fin au lien : vos amis sont déconnectés.
 

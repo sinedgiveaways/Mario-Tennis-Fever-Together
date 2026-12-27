@@ -1607,6 +1607,86 @@ static void notice_draw(const MenuTarget *t, float scale) {
     ImGui::End();
 }
 
+// ---- a choice (menu_choice, menu.h): asked from any thread, laid out and answered on the present path. The question
+// does not wait for its answer: the game thread that asks (the controller applet, ov_hid.c) must go on presenting
+// frames, or the picture, the overlay and a Remote Play or browser stream would freeze. From MKW Together
+// (sinedgiveaways/mkw-remote-together 6d11f17, runtime/ui/menu/menu.cpp, MIT, the maintainer's own code).
+enum { CHOICE_MAX = 4 };
+static PlatMutex choice_lock = PLAT_MUTEX_INIT;
+static struct {
+    int up, n, opened, fresh;   // opened: the choice opened the menu, and closes it; fresh: no frame laid out yet
+    char title[320], labels[CHOICE_MAX][128];
+    void (*done)(int, void *);
+    void *ctx;
+} g_choice;
+static std::atomic<int> g_choice_up;
+
+extern "C" int menu_choice(const char *title, const char *const *labels, int n, void (*done)(int, void *), void *ctx) {
+    if (n < 1 || n > CHOICE_MAX || g_failed.load()) return 0;
+    plat_mutex_lock(&choice_lock);
+    if (g_choice.up) {
+        plat_mutex_unlock(&choice_lock);
+        return -1;
+    }
+    snprintf(g_choice.title, sizeof g_choice.title, "%s", title);
+    for (int i = 0; i < n; i++) snprintf(g_choice.labels[i], sizeof g_choice.labels[i], "%s", labels[i]);
+    g_choice.n = n, g_choice.done = done, g_choice.ctx = ctx, g_choice.fresh = 1, g_choice.up = 1;
+    int opens = g_choice.opened = !menu_is_open();
+    plat_mutex_unlock(&choice_lock);
+    g_choice_up.store(1);
+    rt_log("menu: choice: %s", title);
+    if (opens) set_open(1);
+    return 1;
+}
+
+// i: the button, -1 cancelled. The callback runs outside the lock (it may show a notice or ask again).
+static void choice_answer(int i) {
+    plat_mutex_lock(&choice_lock);
+    if (!g_choice.up) {
+        plat_mutex_unlock(&choice_lock);
+        return;
+    }
+    void (*done)(int, void *) = g_choice.done;
+    void *ctx = g_choice.ctx;
+    int opened = g_choice.opened;
+    g_choice.up = 0;
+    plat_mutex_unlock(&choice_lock);
+    g_choice_up.store(0);
+    rt_log("menu: choice answered: %s", i < 0 ? "cancelled" : g_choice.labels[i]);
+    if (done) done(i, ctx);
+    if (opened) set_open(0);
+}
+
+static void layout_choice(uint32_t w, uint32_t h, float scale) {
+    char title[sizeof g_choice.title], labels[CHOICE_MAX][sizeof g_choice.labels[0]];
+    plat_mutex_lock(&choice_lock);
+    int n = g_choice.n, fresh = g_choice.fresh;
+    g_choice.fresh = 0;
+    memcpy(title, g_choice.title, sizeof title);
+    memcpy(labels, g_choice.labels, sizeof labels);
+    plat_mutex_unlock(&choice_lock);
+
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), IM_COL32(0, 0, 0, 120));
+    ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(fminf(w * 0.7f, 900 * scale), 0), ImGuiCond_Always);   // height: fits the content
+    ImGui::Begin("##choice", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                          ImGuiWindowFlags_NoSavedSettings);
+    ImGui::TextWrapped("%s", title);
+    ImGui::Spacing();
+    int picked = -2;
+    for (int i = 0; i < n; i++) {
+        if (ImGui::Button(labels[i], ImVec2(-FLT_MIN, 0))) picked = i;
+        if (i == 0 && fresh) {   // the first button has the cursor: A answers it at once
+            ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+            ImGui::SetNavCursorVisible(true);
+        }
+    }
+    if (picked == -2 && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
+        picked = -1;
+    ImGui::End();
+    if (picked != -2) choice_answer(picked);
+}
+
 // ---- the overlay (present path, present lock held)
 extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
     if (shot) *shot = NULL;
@@ -1615,6 +1695,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     perf_tick(plat_now_ns(), t);
     bool mp_toast = notice_active();
     bool open = g_open.load(std::memory_order_relaxed);
+    if (!open && g_choice_up.load()) choice_answer(-1);   // F1 or Esc closed the menu over a choice: no answer
     if (!open) {
         if (g_save_pending) g_save_pending = opt_save_tick(1);   // closed: the last change goes to mtf.ini now
         if (g_test.at && !g_test.opened && frame >= g_test.at) {
@@ -1676,7 +1757,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
-    if (open) layout_menu(t->width, t->height, scale);
+    if (open && g_choice_up.load()) layout_choice(t->width, t->height, scale);   // a question (menu_choice) is answered here
+    else if (open) layout_menu(t->width, t->height, scale);
     perf_draw(t, scale);
     notice_draw(t, scale);
     ImGui::Render();

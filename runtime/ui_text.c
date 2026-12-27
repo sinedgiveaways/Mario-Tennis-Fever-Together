@@ -515,8 +515,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_NOTICE_STREAM_FAILED] = "Online play is not available: %s.",
     [UI_NOTICE_STREAM_NO_DNS] = "Online play: Cloudflare has not published the link's address, so your friends may see \"address "
         "not found\". Stop the stream and start it again, or try later.",
-    [UI_NOTICE_STREAM_HINT] = "%d players, %d with a controller: invite friends from F1 > Multiplayer (Steam Remote Play "
-        "Together, or Online play in a browser).",
     [UI_MENU_STREAM_TITLE] = "Online play in a browser (Cloudflare)",
     [UI_MENU_STREAM_INTRO] = "Streams the game to friends' browsers (Chrome, Edge or Firefox) through a Cloudflare link: their "
         "gamepad or touch controls are players 2 to 4. They need neither Steam nor the game. Then choose "
@@ -539,6 +537,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_STREAM_CODEC_VP8] = "VP8 (the processor)",
     [UI_MENU_STREAM_QUALITY_NOTE] = "Each friend gets this at most: a friend whose link is slower gets less by itself. Three friends: "
         "three times your upload.",
+    [UI_MENU_MP_CHOICE] = "%d players, %d with a controller: how do the other players join?",
+    [UI_MENU_MP_CHOICE_LOCAL] = "Local players (connect more controllers)",
+    [UI_MENU_MP_CHOICE_STEAM] = "Steam Remote Play Together (invite friends)",
+    [UI_MENU_MP_CHOICE_BROWSER] = "A friend in a browser (copy a link)",
+    [UI_NOTICE_PADS_MISSING] = "%d players, %d with a controller: connect the missing controllers, then choose the mode again.",
 };
 
 static const char *const text_fr[UI_TEXT_COUNT] = {
@@ -1084,8 +1087,6 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_NOTICE_STREAM_FAILED] = "La partie en ligne n'est pas disponible : %s.",
     [UI_NOTICE_STREAM_NO_DNS] = "Partie en ligne : Cloudflare n'a pas publié l'adresse du lien, vos amis risquent de voir « "
         "adresse introuvable ». Arrêtez le flux et relancez-le, ou réessayez plus tard.",
-    [UI_NOTICE_STREAM_HINT] = "%d joueurs, %d avec une manette : invitez des amis depuis F1 > Multiplayer (Steam Remote Play "
-        "Together, ou Partie en ligne dans un navigateur).",
     [UI_MENU_STREAM_TITLE] = "Partie en ligne dans un navigateur (Cloudflare)",
     [UI_MENU_STREAM_INTRO] = "Diffuse le jeu dans le navigateur de vos amis (Chrome, Edge ou Firefox) par un lien Cloudflare : "
         "leur manette ou leurs commandes tactiles sont les joueurs 2 à 4. Il ne leur faut ni Steam ni le "
@@ -1109,6 +1110,12 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_STREAM_CODEC_VP8] = "VP8 (le processeur)",
     [UI_MENU_STREAM_QUALITY_NOTE] = "Chaque ami reçoit au plus ceci : un ami dont la connexion est plus lente reçoit moins de "
         "lui-même. Trois amis : trois fois votre envoi.",
+    [UI_MENU_MP_CHOICE] = "%d joueurs, %d avec une manette : comment les autres joueurs rejoignent-ils ?",
+    [UI_MENU_MP_CHOICE_LOCAL] = "Joueurs locaux (brancher d'autres manettes)",
+    [UI_MENU_MP_CHOICE_STEAM] = "Steam Remote Play Together (inviter des amis)",
+    [UI_MENU_MP_CHOICE_BROWSER] = "Un ami dans un navigateur (copier un lien)",
+    [UI_NOTICE_PADS_MISSING] = "%d joueurs, %d avec une manette : branchez les manettes qui manquent, puis choisissez à nouveau "
+        "le mode.",
 };
 
 // The system's language as a catalog language (plat_user_locale: Windows' display language, then the regional

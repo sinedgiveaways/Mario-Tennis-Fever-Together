@@ -14,8 +14,8 @@ It comes from MKW Together, where friends have played this way (24 and 25/12/202
    friends. Whoever has the link can take a free player: send it to your friends only. It is never written to the log.
 3. Your friends open it and press a button on their gamepad: each browser is the next free player (a notice says so).
    A second or third gamepad on the same browser gets a player of its own at its first button.
-4. Choose local multiplayer in the game. When the game asks for more players than there are controllers, a notice
-   recalls where friends come in from.
+4. Choose local multiplayer in the game. When the game asks for more players than there are controllers, a question
+   offers local players, Steam Remote Play Together or **A friend in a browser**, which starts the link as step 1 does.
 
 **Stop** ends the link: your friends are disconnected.
 
