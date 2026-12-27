@@ -30,9 +30,12 @@ static void zero(Cpu *c) { ret_x(c, 0); }
 
 // ---- nn::ldn: local wireless (Link Play) via ldn.c when MTF_NET=ldn, or offline when MTF_NET=offline.
 static volatile int32_t ldn_said_state, ldn_said_protocol;
+static volatile int32_t said_info, said_ip, said_sec, said_recv, said_err, said_send, said_poll;
 static void ldn_ov_init(Cpu *c) {
     uint32_t r = ldn_initialize();
     plat_xchg32(&ldn_said_state, 0), plat_xchg32(&ldn_said_protocol, 0);
+    plat_xchg32(&said_info, 0), plat_xchg32(&said_ip, 0), plat_xchg32(&said_sec, 0), plat_xchg32(&said_recv, 0);
+    plat_xchg32(&said_err, 0), plat_xchg32(&said_send, 0), plat_xchg32(&said_poll, 0);
     rt_log("ldn: Initialize() -> %#x", r);
     ret_x(c, r);
 }
@@ -41,7 +44,7 @@ static void ldn_ov_fini(Cpu *c) { (void)c; rt_log("ldn: Finalize()"); ldn_finali
 // other ldn line): the state it read and the protocol it set, each logged once per Initialize, say how far it went.
 static void ldn_ov_state(Cpu *c) {
     uint32_t st = ldn_get_state();
-    if (!plat_xchg32(&ldn_said_state, 1)) rt_log("ldn: GetState() -> %u (first since Initialize)", st);
+    if (plat_xadd32(&ldn_said_state, 1) < 12) rt_log("ldn: GetState() -> %u", st);
     ret_x(c, st);
 }
 // SetProtocol: a Result or void in the SDK; 0 for either (it was left with whatever x0 held)
@@ -90,9 +93,26 @@ static void ldn_ov_connect(Cpu *c) {
     rt_log("ldn: Connect() -> %#x", r);
     ret_x(c, r);
 }
-static void ldn_ov_get_net_info(Cpu *c) { ret_x(c, ldn_get_network_info(arg_p(c, 0))); }
-static void ldn_ov_ip(Cpu *c) { ret_x(c, ldn_get_ipv4_address(arg_p(c, 0), arg_p(c, 1))); }
-static void ldn_ov_get_sec(Cpu *c) { ret_x(c, ldn_get_security_parameter(arg_p(c, 0))); }
+// Jeu en local closed its new game right after its first empty receive (27/12/2026, test-ef98c5c), and TRACE = host
+// names only each function's first call: the first calls after each Initialize are logged here, with their results.
+#define SAY_MAX 12
+static int say(volatile int32_t *n) { return plat_xadd32(n, 1) < SAY_MAX; }
+static void ldn_ov_get_net_info(Cpu *c) {
+    uint32_t r = ldn_get_network_info(arg_p(c, 0));
+    if (say(&said_info)) rt_log("ldn: GetNetworkInfo() -> %#x (state %u)", r, ldn_get_state());
+    ret_x(c, r);
+}
+static void ldn_ov_ip(Cpu *c) {
+    uint32_t *ip = arg_p(c, 0), *mask = arg_p(c, 1);
+    uint32_t r = ldn_get_ipv4_address(ip, mask);
+    if (say(&said_ip)) rt_log("ldn: GetIpv4Address() -> %#x (%#x/%#x)", r, ip ? *ip : 0, mask ? *mask : 0);
+    ret_x(c, r);
+}
+static void ldn_ov_get_sec(Cpu *c) {
+    uint32_t r = ldn_get_security_parameter(arg_p(c, 0));
+    if (say(&said_sec)) rt_log("ldn: GetSecurityParameter() -> %#x", r);
+    ret_x(c, r);
+}
 static void ldn_ov_set_adv(Cpu *c) { ret_x(c, ldn_set_advertise_data(arg_p(c, 0), arg_x(c, 1))); }
 static void ldn_ov_ok_if_enabled(Cpu *c) { ret_x(c, ldn_enabled() ? LDN_RES_OK : RES_UNAVAILABLE); }
 
@@ -164,7 +184,11 @@ static struct { volatile int used; volatile uint64_t count; int semaphore; } efd
 static PlatMutex efd_lock = PLAT_MUTEX_INIT;
 static int efd_index(int fd) { return fd >= EFD_BASE && fd < EFD_BASE + EFD_MAX && efd[fd - EFD_BASE].used ? fd - EFD_BASE : -1; }
 
-static void sk_errno(Cpu *c) { ret_x(c, (uint64_t)(ldn_enabled() ? ldn_sock_last_errno() : SK_ENETDOWN)); }
+static void sk_errno(Cpu *c) {
+    int e = ldn_enabled() ? ldn_sock_last_errno() : SK_ENETDOWN;
+    if (say(&said_err)) rt_log("socket: GetLastError() -> %d", e);
+    ret_x(c, (uint64_t)e);
+}
 static void sk_socket(Cpu *c) {
     int fd = ldn_sock_socket((int)arg_x(c, 0), (int)arg_x(c, 1), (int)arg_x(c, 2));
     rt_log("socket: Socket(fam=%d, type=%d, proto=%d) -> %d", (int)arg_x(c, 0), (int)arg_x(c, 1), (int)arg_x(c, 2), fd);
@@ -178,12 +202,19 @@ static void sk_setsockopt(Cpu *c) {
                                                      arg_p(c, 3), (uint32_t)arg_x(c, 4)));
 }
 static void sk_sendto(Cpu *c) {
-    ret_x(c, (uint64_t)ldn_sock_sendto((int)arg_x(c, 0), arg_p(c, 1), arg_x(c, 2), (int)arg_x(c, 3),
-                                       arg_p(c, 4), (uint32_t)arg_x(c, 5)));
+    int fd = (int)arg_x(c, 0), flags = (int)arg_x(c, 3);
+    uint64_t len = arg_x(c, 2);
+    int64_t r = ldn_sock_sendto(fd, arg_p(c, 1), len, flags, arg_p(c, 4), (uint32_t)arg_x(c, 5));
+    if (say(&said_send)) rt_log("socket: SendTo(%d, %llu bytes, flags %#x) -> %lld", fd, (unsigned long long)len, flags,
+                                (long long)r);
+    ret_x(c, (uint64_t)r);
 }
 static void sk_recvfrom(Cpu *c) {
-    ret_x(c, (uint64_t)ldn_sock_recvfrom((int)arg_x(c, 0), arg_p(c, 1), arg_x(c, 2), (int)arg_x(c, 3),
-                                         arg_p(c, 4), arg_p(c, 5)));
+    int fd = (int)arg_x(c, 0), flags = (int)arg_x(c, 3);
+    int64_t r = ldn_sock_recvfrom(fd, arg_p(c, 1), arg_x(c, 2), flags, arg_p(c, 4), arg_p(c, 5));
+    if (say(&said_recv)) rt_log("socket: RecvFrom(%d, flags %#x) -> %lld (errno %d)", fd, flags, (long long)r,
+                                r < 0 ? ldn_sock_last_errno() : 0);
+    ret_x(c, (uint64_t)r);
 }
 static void sk_shutdown(Cpu *c) {
     ret_x(c, (uint64_t)(int64_t)ldn_sock_shutdown((int)arg_x(c, 0), (int)arg_x(c, 1)));

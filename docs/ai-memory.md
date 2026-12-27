@@ -411,6 +411,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   dire « réessayer », 110 ETIMEDOUT. `ldn.c` (MTF Recomp) rendait ceux de BSD (35 pour EAGAIN, 50 ENETDOWN...).
   **Corrigé à vérifier** : EAGAIN 11, ENETDOWN 100, EADDRINUSE 98, ECONNRESET 104, ENOTCONN 107.
   `tests/ldn` (`recv_dontwait`) échoue sans.
+- **Essai de `test-ef98c5c`** (27/12/2026, mainteneur, un PC, `log3s.7z` sur `mkw-analysis`, supprimé après
+  analyse) : le jeu ferme maintenant sa partie proprement (`Close`, `DestroyNetwork`, `CloseAccessPoint`,
+  `Finalize`), avec une autre erreur, `0x2 0x90e 0x6 0x3`. Dans le code du jeu, un `RecvFrom` vide (0 ou -1 avec
+  EAGAIN/EINTR) donne le Result `0x2c09`, celui de « rien reçu », utilisé à beaucoup d'endroits : le 11 est donc
+  compris, l'échec est ailleurs. `TRACE = host` ne nomme que le premier appel : **ajouté** un journal des 12 premiers
+  appels après chaque Initialize de `GetState`, `GetNetworkInfo`, `GetIpv4Address`, `GetSecurityParameter`,
+  `RecvFrom`, `SendTo` et `GetLastError`, avec leurs résultats.
 
 ## Les modes du jeu (27/12/2026, Kiro, branche `feat/modes`)
 
