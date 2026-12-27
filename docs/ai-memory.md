@@ -292,7 +292,9 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   l'applet manettes** : ces modes prennent les manettes connectées sans passer par l'écran de manettes de la console,
   donc la question (accrochée à l'applet) ne peut pas y venir. Les amis invités avant (F1 > Multiplayer) y passent bien
   avant la 2e manette locale, d'après l'ordre des npads. À chercher : un autre appel du jeu à l'entrée de ces modes
-  pour y accrocher la question.
+  pour y accrocher la question. Diagnostic ajouté pour cela (`ov_hid.c`) : les styles et npads que le jeu déclare
+  (`hid: the game supports ...`), son type de prise des Joy-Con, et les joueurs dont il lit l'état (`hid: the game
+  reads the controllers of players ...`, à chaque changement sur 2 s).
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque

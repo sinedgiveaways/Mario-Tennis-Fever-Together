@@ -44,6 +44,7 @@ static uint32_t style_of(uint32_t id) {
 // What the game sees of its controllers, for the log: the npads it finds connected (each change), and the first button
 // each npad presses after that change. Some modes pick their players without the controller applet (27/12/2026: in one
 // mode the host's second controller was player 2 while a friend's browser was): these lines say what the game had.
+static void note_read(uint32_t id);
 static volatile uint32_t seen_conn = 0xffffffffu, seen_press;
 static void note_npad(uint32_t id, int connected, uint64_t buttons) {
     if (id >= INPUT_MAX_PLAYERS) return;
@@ -64,6 +65,7 @@ static void note_npad(uint32_t id, int connected, uint64_t buttons) {
 
 static void fill(NpadState *s, uint32_t id, uint32_t style) {
     memset(s, 0, sizeof *s);
+    note_read(id);
     if (!ov_handheld() && id < INPUT_MAX_PLAYERS && !(style_of(id) & style)) note_npad(id, style_of(id) != 0, 0);
     s->sampling = __atomic_add_fetch(&sampling, 1, __ATOMIC_RELAXED);
     if (!(style_of(id) & style)) return;   // no controller of this id and style: attributes 0
@@ -101,7 +103,46 @@ static void initialize_npad(Cpu *c) {
     (void)c;
     rt_log("hid: player 1 on npad %#x (%s)", connected_id(), ov_handheld() ? "handheld" : "Pro Controller");
 }
-static void set_styles(Cpu *c) { __atomic_store_n(&styles_supported, (uint32_t)arg_x(c, 0), __ATOMIC_RELAXED); }
+// The game's controller settings, logged when they change: a mode that picks its players without the controller applet
+// (Free play, Special games, 27/12/2026) may show itself here.
+static void set_styles(Cpu *c) {
+    uint32_t v = (uint32_t)arg_x(c, 0), was = __atomic_exchange_n(&styles_supported, v, __ATOMIC_RELAXED);
+    if (v != was) rt_log("hid: the game supports the styles %#x (was %#x)", v, was);
+}
+static void set_ids(Cpu *c) {
+    const uint32_t *ids = arg_p(c, 0);
+    uint64_t n = arg_x(c, 1);
+    static uint64_t last = ~0ull;
+    uint64_t key = n << 40;
+    char list[96] = "";
+    size_t len = 0;
+    for (uint64_t i = 0; ids && i < n && i < 10; i++) {
+        key ^= (uint64_t)ids[i] << (4 * i);
+        len += (size_t)snprintf(list + len, sizeof list - len, " %#x", ids[i]);
+    }
+    if (key != last) last = key, rt_log("hid: the game supports the npads%s", n ? list : " (none)");
+}
+static void set_hold(Cpu *c) {
+    static int64_t last = -1;
+    int64_t v = (int64_t)arg_x(c, 0);
+    if (v != last) last = v, rt_log("hid: the game sets the Joy-Con hold type %lld", (long long)v);
+}
+// The npads whose state the game reads, logged when the set changes (over 2 s windows)
+static volatile uint32_t read_mask, read_logged = 0xffffffffu;
+static volatile uint64_t read_t0;
+static void note_read(uint32_t id) {
+    if (id < 32) __atomic_fetch_or(&read_mask, 1u << id, __ATOMIC_RELAXED);
+    uint64_t now = kern_now_ns(), t0 = __atomic_load_n(&read_t0, __ATOMIC_RELAXED);
+    if (now - t0 < 2000000000ull || !__atomic_compare_exchange_n(&read_t0, &t0, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+        return;
+    uint32_t m = __atomic_exchange_n(&read_mask, 0, __ATOMIC_RELAXED);
+    if (m == __atomic_exchange_n(&read_logged, m, __ATOMIC_RELAXED)) return;
+    char list[96] = "";
+    size_t len = 0;
+    for (int i = 0; i < 32; i++)
+        if (m & 1u << i) len += (size_t)snprintf(list + len, sizeof list - len, " %d", i < 8 ? i + 1 : i);
+    rt_log("hid: the game reads the controllers of players%s", m ? list : " (none)");
+}
 static void get_styles(Cpu *c) { ret_x(c, __atomic_load_n(&styles_supported, __ATOMIC_RELAXED)); }
 static void get_style(Cpu *c) { ret_x(c, style_of(id_arg(c, 0))); }
 static void nothing(Cpu *c) { (void)c; }
@@ -271,8 +312,8 @@ HOST_OVERRIDE("_ZN2nn3hid14DisconnectNpadERKj", nothing);
 HOST_OVERRIDE("_ZN2nn3hid15GetNpadStyleSetERKj", get_style);
 HOST_OVERRIDE("_ZN2nn3hid24SetSupportedNpadStyleSetENS_4util10BitFlagSetILi32ENS0_12NpadStyleTagEEE", set_styles);
 HOST_OVERRIDE("_ZN2nn3hid24GetSupportedNpadStyleSetEv", get_styles);
-HOST_OVERRIDE("_ZN2nn3hid22SetSupportedNpadIdTypeEPKjm", nothing);
-HOST_OVERRIDE("_ZN2nn3hid18SetNpadJoyHoldTypeENS0_15NpadJoyHoldTypeE", nothing);
+HOST_OVERRIDE("_ZN2nn3hid22SetSupportedNpadIdTypeEPKjm", set_ids);
+HOST_OVERRIDE("_ZN2nn3hid18SetNpadJoyHoldTypeENS0_15NpadJoyHoldTypeE", set_hold);
 HOST_OVERRIDE("_ZN2nn3hid29SetNpadHandheldActivationModeENS0_26NpadHandheldActivationModeE", nothing);
 HOST_OVERRIDE("_ZN2nn3hid28SetNpadJoyAssignmentModeDualERKj", nothing);
 HOST_OVERRIDE("_ZN2nn3hid30SetNpadJoyAssignmentModeSingleERKj", nothing);
