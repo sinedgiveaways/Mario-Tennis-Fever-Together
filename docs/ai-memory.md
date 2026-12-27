@@ -287,6 +287,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   l'applet manettes**, avec les 4 manettes connectées ; `prepo` à la fin. Ce mode choisit donc ses joueurs lui-même
   parmi les 4 connectées (sans doute celui qui appuie le premier) : l'ordre des npads n'y décide rien. À confirmer avec
   le diagnostic `note_npad` et le nom des modes.
+- **Les deux modes** (le mainteneur, `lo6654gs.7z`, `test-314f8f3`, 2 manettes locales, aucun ami) : **Jeu libre** et
+  **Jeux spéciaux** ; « la manette du joueur 2 est détectée automatiquement ». Le journal n'a **aucun appel à
+  l'applet manettes** : ces modes prennent les manettes connectées sans passer par l'écran de manettes de la console,
+  donc la question (accrochée à l'applet) ne peut pas y venir. Les amis invités avant (F1 > Multiplayer) y passent bien
+  avant la 2e manette locale, d'après l'ordre des npads. À chercher : un autre appel du jeu à l'entrée de ces modes
+  pour y accrocher la question.
 - Build de test **`test-314f8f3`** (« top », run 52127340152, SHA-256 du zip
   `7b29e96db5f2bf6a90d6badf96376902978e26946161d59c478f97b0f12a212a`) : l'ordre des joueurs et le lien hors du journal.
 - **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
