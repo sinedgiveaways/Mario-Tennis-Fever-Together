@@ -1,6 +1,6 @@
 # Steam Remote Play Together
 
-Des amis qui ne sont pas dans la pièce jouent en multijoueur local (jusqu'à 4 joueurs) : Steam leur envoie l'image et
+Des amis qui ne sont pas dans la pièce jouent en multiplayer local (jusqu'à 4 joueurs) : Steam leur envoie l'image et
 le son du jeu, et leur manette devient le joueur 2, 3 ou 4. Il leur faut seulement Steam, l'application
 Steam Link, ou un navigateur avec un lien d'invité, pas le jeu. ([English version](remote-play.md).)
 
@@ -12,12 +12,12 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
 - Steam installé, lancé et connecté sur le PC qui fait tourner le jeu.
 - Un jeu Steam de votre compte qui prend en charge Remote Play Together : Steam fait passer Mario Tennis Fever Together
   pour ce jeu, et vos amis voient son nom. RetroArch (App ID `1118310`) est gratuit et marche.
-- `steam_api64.dll` à côté de `Mtf-together.exe` : il est dans le zip. Sans lui, F1 > Multijoueur indique
+- `steam_api64.dll` à côté de `Mtf-together.exe` : il est dans le zip. Sans lui, F1 > Multiplayer indique
   `Steam's library is missing`.
 
 ## Réglage
 
-1. **L'App ID.** Dans le jeu, F1 > Multijoueur > Steam Remote Play Together > **App ID Steam** : RetroArch (1118310).
+1. **L'App ID.** Dans le jeu, F1 > Multiplayer > Steam Remote Play Together > **App ID Steam** : RetroArch (1118310).
    Ou dans `mtf.ini` : `STEAM_APPID = 1118310`. **Automatique** prend l'App ID du jeu Steam qui a lancé le programme
    (étape 2) et le retient pour un lancement depuis le dossier. L'App ID s'applique au prochain lancement du jeu.
 2. **Lancer le jeu depuis Steam**, comme ce jeu-là (nécessaire pour la liste d'invitation et les manettes de vos amis :
@@ -33,7 +33,7 @@ Together, où des amis ont déjà joué ainsi (Orbitals Together, 27/11/2026).
 
 ## Jouer
 
-- F1 > Multijoueur > Steam Remote Play Together : **Inviter des amis** ouvre la liste d'invitation de Steam ; **Copier
+- F1 > Multiplayer > Steam Remote Play Together : **Inviter des amis** ouvre la liste d'invitation de Steam ; **Copier
   un lien d'invité** copie un lien que n'importe qui peut ouvrir (navigateur ou Steam Link, sans compte Steam). Toute
   personne qui a le lien peut rejoindre : ne l'envoyez qu'à vos amis. Le lien n'est jamais écrit dans le journal.
 - Quand le jeu demande plus de joueurs qu'il n'y a de manettes, la liste d'invitation de Steam s'ouvre toute seule, et
@@ -58,7 +58,7 @@ Dans `logs/mtf-together-<date>.log`, dans cet ordre :
 
 ## Pas encore connu
 
-Mario Tennis Fever demande bien des manettes par l'écran de manettes de la console en multijoueur local (la ligne
+Mario Tennis Fever demande bien des manettes par l'écran de manettes de la console en multiplayer local (la ligne
 `hid: controller applet wants 2 to 2 players`, 27/12/2026) : la liste d'invitation s'ouvre donc quand il en manque une.
 
 - Testé contre une imitation de Steam (`tests/steam/`), pas encore avec un vrai Steam et des amis.

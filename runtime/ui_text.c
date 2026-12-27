@@ -772,7 +772,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_TAB_GAME] = "Jeu",
     [UI_MENU_TAB_SOUND] = "Son",
     [UI_MENU_TAB_CONTROLS] = "Commandes",
-    [UI_MENU_TAB_MULTIPLAYER] = "Multijoueur",
+    [UI_MENU_TAB_MULTIPLAYER] = "Multiplayer",
     [UI_MENU_TAB_MENU] = "Menu",
     [UI_MENU_TAB_ADVANCED] = "Avancé",
     [UI_MENU_TITLE] = "Réglages de Mario Tennis Fever Together",
@@ -936,7 +936,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_NAN_GUARD_DESC] = "Remplace les couleurs NaN en sortie des fragment shaders par 0 (Zéro) ou par une couleur de débogage (Marquer), pour éviter les artefacts de bloom.",
     [UI_MENU_NAN_ZERO] = "Zéro",
     [UI_MENU_NAN_MARK] = "Marquer (débogage)",
-    [UI_MENU_MP_INPUT] = "Commandes multijoueur",
+    [UI_MENU_MP_INPUT] = "Commandes Multiplayer",
     [UI_MENU_MP_INPUT_DESC] = "Attribue les manettes détectées aux joueurs 1 à 4.",
     [UI_MENU_MP_INPUT_AUTO] = "Auto",
     [UI_MENU_MP_INPUT_MANUAL] = "Manuel",
@@ -1014,7 +1014,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_LAUNCH_DLSS_HELP] = "Pour le DLAA et les modes DLSS de l'onglet Graphismes. En cochant, vous acceptez la licence de NVIDIA pour ce fichier (github.com/NVIDIA/DLSS, LICENSE.txt). La préparation ne le télécharge que sur un PC avec une carte NVIDIA RTX ; cela s'applique à la prochaine préparation.",
     [UI_LAUNCH_SOURCE_LAST] = "la copie de la dernière préparation",
     [UI_MENU_RPT_TITLE] = "Steam Remote Play Together",
-    [UI_MENU_RPT_INTRO] = "Des amis jouent en multijoueur local depuis leur PC : Steam leur envoie l'image et le son, et "
+    [UI_MENU_RPT_INTRO] = "Des amis jouent en multiplayer local depuis leur PC : Steam leur envoie l'image et le son, et "
         "leur manette devient le joueur 2 à 4 (un clavier ne joue pas). Il leur faut seulement Steam, "
         "l'application Steam Link, ou un navigateur avec un lien d'invité. Le jeu doit être lancé depuis "
         "Steam (docs/remote-play.md).",
@@ -1036,7 +1036,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_NOTICE_RPT_LEFT] = "%s est parti",
     [UI_NOTICE_RPT_PAD] = "La manette d'un invité est le joueur %d",
     [UI_NOTICE_RPT_NO_OVERLAY] = "L'overlay Steam ne s'est pas ouvert : lancez le jeu depuis Steam, ou envoyez un lien d'invité "
-        "(F1 > Multijoueur)",
+        "(F1 > Multiplayer)",
     [UI_NOTICE_RPT_FAILED] = "Steam Remote Play Together est désactivé : %s",
     [UI_NOTICE_RPT_INVITE] = "%d joueurs, %d avec une manette : la liste d'invitation de Steam est ouverte. Quand vos amis ont "
         "rejoint et appuyé sur un bouton, choisissez à nouveau le mode.",

@@ -32,6 +32,11 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« Multiplayer » dans toutes les langues** (« multijoueur doit être traduit par multiplayer quelle que
+  soit la langue choisie ») : l'onglet du menu F1, ses mentions et le mot dans les textes français.
+- 27/12/2026 : **plan validé** (« 1 2 et 3 ») : 1. le partage navigateur (celui de MKW Together à la place de celui de
+  MTF Recomp, l'onglet Multiplayer traduit) ; 2. l'étude du jeu entre plusieurs PC (`runtime/ldn.c`, un essai sur deux
+  PC de la maison, puis un rapport) ; 3. le jeu par Internet si l'étude le permet. En parallèle : le suivi du plantage.
 - 27/12/2026 : **le clavier ne joue plus du tout** (choix 1 du mainteneur, après « les touches du clavier
   apparaissent dans les menus du jeu ») : seules les manettes jouent, les icônes du jeu ne montrent jamais de touches
   (une touche ou un clic dans la fenêtre, F1 et Échap compris, les faisaient passer au clavier). F1 et Échap ouvrent
