@@ -87,6 +87,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/kernel.c
     runtime/ldn.c
     runtime/loader.c
+    runtime/log_redact.c
     runtime/main.c
     runtime/memory.c
     runtime/motion_fusion.c

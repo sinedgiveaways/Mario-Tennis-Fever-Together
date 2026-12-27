@@ -6,6 +6,7 @@
 - stream_scale.c: a browser that fell behind steps down to 30 a second, then one resolution at a time; the scaled
   picture keeps its colours.
 - h264_annexb.c: the WebCodecs codec string from the SPS, and the picture as NV12 (limited range) for the GPU encoder.
+- log_redact.c: a notice's link (menu_notice logs each notice) reaches the log as "<link>".
 - stream_win.c: the link (the room's secret: whoever has it takes a free player) is never logged, a gamepad refused for
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
   one). steam_rpt.c: Steam's guest link is never logged either.
@@ -121,6 +122,18 @@ int main(void) {
 }
 """
 
+REDACT = r"""
+#include <stdio.h>
+#include "log_redact.h"
+int main(int argc, char **argv) {
+    char out[256];
+    printf("%s\n", log_redact_links(argv[1], out, sizeof out));
+    char small[10];
+    printf("%s\n", log_redact_links("abc https://x.trycloudflare.com", small, sizeof small));
+    return 0;
+}
+"""
+
 failures: list[str] = []
 
 
@@ -130,11 +143,11 @@ def check(cond: bool, what: str) -> None:
         failures.append(what)
 
 
-def build(work: Path, name: str, driver: str, source: str) -> Path:
+def build(work: Path, name: str, driver: str, source: str, base: Path = STREAM) -> Path:
     cc = os.environ.get("CC", "clang").split()
     (work / f"{name}.c").write_text(driver, encoding="utf-8")
     exe = work / name
-    cmd = [*cc, "-O1", "-Wall", "-Werror", f"-I{ROOT / 'runtime'}", str(work / f"{name}.c"), str(STREAM / source),
+    cmd = [*cc, "-O1", "-Wall", "-Werror", f"-I{ROOT / 'runtime'}", str(work / f"{name}.c"), str(base / source),
            "-o", str(exe)]
     subprocess.run(cmd, check=True)
     return exe
@@ -204,6 +217,19 @@ def test_annexb(exe: Path) -> None:
     check(y[:8] == [82] * 8 and y[8:] == [90, 240, 90, 240], "h264: RGBA swaps red and blue")
 
 
+def test_redact(exe: Path) -> None:
+    # the maintainer's log of 27/12/2026 had the link through the notice that shows it (menu_notice logs each notice)
+    notice = ("Partie en ligne : lien copié, envoyez-le à vos amis (3 au maximum) : https://chassis-loved-one-sega"
+              ".trycloudflare.com. Quand ils ont rejoint, choisissez à nouveau le mode.")
+    out, small = run(exe, notice).splitlines()
+    check("trycloudflare" not in out and ": <link>. Quand ils ont rejoint" in out, "notice log: the link is replaced")
+    check(run(exe, "no link (http) here").splitlines()[0] == "no link (http) here", "notice log: other text is kept")
+    check(small == "abc <link", "notice log: a short buffer keeps no part of the link")
+    src = (ROOT / "runtime" / "ui" / "menu.cpp").read_text(encoding="utf-8")
+    check('rt_log("notice: %s", log_redact_links(' in src and 'rt_log("notice: %s", text)' not in src,
+          "notice log: menu_notice logs through log_redact_links")
+
+
 def log_calls(path: Path) -> list[str]:
     return re.findall(r"rt_log\((.*?)\);", path.read_text(encoding="utf-8"), re.S)
 
@@ -233,6 +259,7 @@ def main() -> int:
         test_rate(build(work, "rate", RATE, "stream_rate.c"), work)
         test_scale(build(work, "scale", SCALE, "stream_scale.c"))
         test_annexb(build(work, "annexb", ANNEXB, "h264_annexb.c"))
+        test_redact(build(work, "redact", REDACT, "log_redact.c", ROOT / "runtime"))
         test_code()
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -51,6 +51,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ldn.c` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 / POSIX sockets |
 | `ldn.h` | Clean-room Horizon OS nn::ldn (Link Play) & nn::socket UDP HLE over Winsock2 |
 | `loader.c` | NSO loading at the fixed layout bases, dynamic linking with host overrides, the nnMain identity check, sealing, and --probe-loader |
+| `log_redact.c` | Links taken out of a log line (log_redact.h): a notice's link (the browser stream's) never reaches the log |
+| `log_redact.h` | Links taken out of a log line (log_redact.c) |
 | `main.c` | mtf-recomp.exe entry: reserves the guest address space, parses the command line and runs one mode |
 | `memory.c` | Guest address space and the memory SVCs |
 | `motion_fusion.c` | Six-axis sensor states (nn::hid::SixAxisSensorState) from gyro and accelerometer samples |

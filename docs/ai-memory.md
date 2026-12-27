@@ -249,6 +249,16 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page de MKW.
 - **À vérifier** : un match avec un ami dans un navigateur ; le journal (`stream: a browser joined as player 2`, puis
   `stream: player 2: ...` toutes les 10 s).
+- **Essai de `test-b3dd5ca`** (27/12/2026, mainteneur, `lo3gs.7z`) : **le navigateur marche** (« le jeu s'est bien
+  ouvert dans le navigateur ») : lien prêt en 5 s, ami joueur 3, H.264 de la carte graphique (NVENC) 1280x720 à 30
+  images/s, 4,5 Mb/s, aller-retour 10-13 ms, aucune image perdue. La question avec 2 manettes est venue, réponse
+  « Un ami dans un navigateur ».
+- **Signalé** : « il a donné la priorité à ma 2e manette branchée en local » : avec 2 manettes locales, l'ami est le
+  joueur 3, et le mode à 2 joueurs prend les joueurs 1 et 2 (les manettes locales d'abord, comme prévu). Décision à
+  prendre par le mainteneur sur l'ordre des joueurs.
+- **Corrigé** : le lien du navigateur était dans le journal, par `menu_notice`, qui écrivait le texte de chaque
+  message (le lien s'y affiche). `log_redact.c` remplace un lien par `<link>` dans la ligne `notice:` ; testé par
+  `tests/stream`. Le lien de ce journal ne marche plus (le tunnel s'arrête avec le jeu).
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».

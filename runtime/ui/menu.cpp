@@ -36,6 +36,7 @@ extern "C" {
 int gfx_window_refresh_hz(void);
 int vk_dlaa_supported(void);
 #include "input.h"
+#include "log_redact.h"
 #include "platform/platform.h"
 #include "steam_rpt.h"
 #include "ui/menu.h"
@@ -1580,7 +1581,8 @@ extern "C" void menu_notice(const char *text, int seconds) {
     snprintf(g_notice, sizeof g_notice, "%s", text);
     g_notice_until_ns = plat_now_ns() + (uint64_t)(seconds > 0 ? seconds : 5) * 1000000000ull;
     plat_mutex_unlock(&notice_lock);
-    rt_log("notice: %s", text);
+    char logged[sizeof g_notice];   // the screen shows the browser stream's link, the log must not keep it
+    rt_log("notice: %s", log_redact_links(text, logged, sizeof logged));
 }
 
 static bool notice_active(void) {
