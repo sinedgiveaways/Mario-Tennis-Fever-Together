@@ -142,9 +142,9 @@ static void present_image(const tex_t *t, const int crop[4], uint64_t at_ns, uin
 }
 
 // ---- Asynchronous replay
-enum { RI_SUBMIT, RI_PRESENT, RI_RELEASE };
+enum { RI_SUBMIT, RI_PRESENT, RI_RELEASE, RI_GUEST };   // RI_GUEST: a GameShare guest's picture (vk_guest_cap.c)
 typedef struct {
-    int kind, n, has_crop, crop[4];
+    int kind, n, has_crop, crop[4], guest, gw, gh;
     uint64_t value, submit_no, at, queued;
     uint64_t *h;
     const tex_t *tex;   // RI_RELEASE: a copy the item owns (the game may reuse the object's memory)
@@ -222,13 +222,15 @@ static void replay_main(void *arg) {
             vk_present_drain();
             vk_texture_release(it.tex);
             free((void *)it.tex);
+        } else if (it.kind == RI_GUEST) {
+            vk_guest_picture(it.tex, it.has_crop ? it.crop : NULL, it.guest, it.gw, it.gh);
         } else {
             uint64_t frame = __atomic_add_fetch(&gfx_counters.frames, 1, __ATOMIC_RELAXED);
             present_image(it.tex, it.has_crop ? it.crop : NULL, it.at, it.queued, frame, it.value);
         }
         plat_mutex_lock(&rl);
         if (it.kind == RI_SUBMIT) r_submit_done = it.submit_no;
-        else r_presents_done++;
+        else if (it.kind != RI_GUEST) r_presents_done++;
         r_busy = 0;
         plat_cond_broadcast(&rcv);
     }
@@ -274,7 +276,7 @@ static uint64_t replay_enqueue(ReplayItem *it) {
         wait_counted(DR_FULL, p0);
         core_back_unlocked(&away);
     }
-    it->value = it->kind == RI_RELEASE ? 0 : vk_sync_reserve();   // a release signals nothing
+    it->value = it->kind == RI_RELEASE || it->kind == RI_GUEST ? 0 : vk_sync_reserve();   // these signal nothing
     rq[(rq_head + rq_n) % RQ_CAP] = *it;
     rq_n++;
     plat_cond_broadcast(&rcv);
@@ -341,6 +343,22 @@ static void vk_be_present(const tex_t *t, const int crop[4], uint64_t at_ns) {
     perf_present(frame);
     if (frame % 1800 == 0) replay_log(frame, 0);
     ReplayItem it = {.kind = RI_PRESENT, .tex = t, .at = at_ns, .queued = kern_now_ns()};
+    if (crop) {
+        it.has_crop = 1;
+        for (int i = 0; i < 4; i++) it.crop[i] = crop[i];
+    }
+    replay_enqueue(&it);
+}
+
+// A GameShare guest's picture: copied behind the game's work on it, in queue order (asynchronous replay: behind the
+// queued submissions). Signals nothing: a texture released after it is freed with a later value, and so after the copy.
+static void vk_be_guest_picture(const tex_t *t, const int crop[4], int guest, int w, int h) {
+    vk_sync_start();
+    if (!gfx_replay_async()) {
+        vk_guest_picture(t, crop, guest, w, h);
+        return;
+    }
+    ReplayItem it = {.kind = RI_GUEST, .tex = t, .guest = guest, .gw = w, .gh = h};
     if (crop) {
         it.has_crop = 1;
         for (int i = 0; i < 4; i++) it.crop[i] = crop[i];
@@ -518,6 +536,7 @@ const GfxBackend gfx_vulkan_backend = {
     .fence_wait = vk_sync_fence_wait,
     .fence_done = vk_sync_fence_done,
     .present = vk_be_present,
+    .guest_picture = vk_be_guest_picture,
     .finish = vk_be_finish,
     .read_texels = vk_be_read_texels,
     .write_texels = vk_be_write_texels,

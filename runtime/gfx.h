@@ -98,6 +98,9 @@ typedef struct {
     // Queues the present and returns at once; the host present goes out at at_ns (kern_now_ns clock), at once when that
     // has passed or at_ns is 0.
     void (*present)(const tex_t *t, const int crop[4], uint64_t at_ns);
+    // A GameShare guest's picture (its own window, nvn_api_obj.c) to that guest's browser, at most w x h, read back
+    // without waiting (vk_guest_cap.c); NULL: none.
+    void (*guest_picture)(const tex_t *t, const int crop[4], int guest, int w, int h);
     void (*finish)(void);
     void (*read_texels)(const tex_t *t, const view_t *v, const NVNcopyRegion *r, uint8_t *dst, uint64_t row, uint64_t img);
     void (*write_texels)(const tex_t *t, const view_t *v, const NVNcopyRegion *r, const uint8_t *src, uint64_t row, uint64_t img);

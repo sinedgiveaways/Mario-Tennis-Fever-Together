@@ -30,3 +30,9 @@ int stream_cadence_take(uint64_t *due, uint64_t now, int fps) {
     if (*due + period < now || *due > now + 4 * period) *due = now;
     return 1;
 }
+
+int stream_source_pick(int slot, const uint64_t guest_at_ns[STREAM_GUESTS], uint64_t now) {
+    if (slot < 0 || slot >= STREAM_GUESTS) return 0;
+    uint64_t at = guest_at_ns[slot];
+    return at && now >= at && now - at < STREAM_GUEST_FRESH_NS ? slot + 1 : 0;
+}

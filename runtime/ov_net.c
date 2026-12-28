@@ -373,11 +373,8 @@ HOST_OVERRIDE("_ZN2nn3nsd9ResolveExEPNS0_4FqdnERKS1_", unavailable);
 static uint64_t stpl_event;
 static volatile int32_t stpl_open, stpl_mask, stpl_said;
 static int stpl_say(void) { return plat_xadd32(&stpl_said, 1) < 40; }
-static int32_t stpl_guests_now(void) {
-    int n = webplay_clients();
-    if (n > 3) n = 3;
-    return n > 0 ? (int32_t)((1u << n) - 1) : 0;
-}
+// Guest n is the browser in slot n of the stream (webplay_guest_mask), whose own picture is that guest's window.
+static int32_t stpl_guests_now(void) { return (int32_t)(webplay_guest_mask() & 7); }
 static void stpl_watch(void *arg) {
     (void)arg;
     for (;;) {
@@ -462,7 +459,8 @@ static void stpl_displays(Cpu *c) { rt_log("streamplay: CreateIndividualDisplays
 // GetNativeWindowHandle(GuestId) returns the native window of the guest's own picture; the game builds an NVN window
 // on it (nro+0xd35d7c) and presents the guest's view there every frame. A null handle made those presents go to the
 // host's screen, one frame in two the guest's view (test-5ab81d5, the maintainer's video, 28/12/2026). Each guest now
-// has its own handle; nvnQueuePresentTexture (nvn_api_obj.c) keeps the presents on it off the host's screen.
+// has its own handle; nvnQueuePresentTexture (nvn_api_obj.c) keeps the presents on it off the host's screen and sends
+// them to that guest's browser (vk_guest_cap.c).
 #define STPL_GUESTS 3
 static void *volatile stpl_win[STPL_GUESTS];
 int stpl_guest_window(const void *native) {

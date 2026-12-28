@@ -1,6 +1,6 @@
 """The browser stream's parts that run without Windows (runtime/stream/), and what its code must never do.
 
-- stream_rate.c: the rate goes down when a browser's round trip grows well past its resting value or frames are dropped,
+- stream_rate.c (also the GameShare browser's source): the rate goes down when a browser's round trip grows well past its resting value or frames are dropped,
   back up after calm seconds, between a third of the chosen rate and the chosen rate; the capture cadence takes 30 or
   60 frames a second from the game's presents however they jitter.
 - stream_scale.c: a browser that fell behind steps down to 30 a second, then one resolution at a time; the scaled
@@ -44,6 +44,12 @@ int main(int argc, char **argv) {
         while (f && fgets(line, sizeof line, f)) taken += stream_cadence_take(&due, (uint64_t)strtoll(line, NULL, 10) * 1000, fps);
         if (f) fclose(f);
         printf("%d\n", taken);
+        return 0;
+    }
+    if (!strcmp(argv[1], "source")) {   /* source SLOT NOW_MS AT0_MS AT1_MS AT2_MS (0: never) */
+        uint64_t at[STREAM_GUESTS];
+        for (int g = 0; g < STREAM_GUESTS; g++) at[g] = (uint64_t)strtoll(argv[4 + g], NULL, 10) * 1000000;
+        printf("%d\n", stream_source_pick(atoi(argv[2]), at, (uint64_t)strtoll(argv[3], NULL, 10) * 1000000));
         return 0;
     }
     if (!strcmp(argv[1], "per")) { printf("%d\n", (int)(stream_per_browser(atoi(argv[2]), atoi(argv[3])) + 0.5)); return 0; }
@@ -190,6 +196,12 @@ def test_rate(exe: Path, work: Path) -> None:
     check(297 <= cadence(30, times) <= 301 and 597 <= cadence(60, times) <= 600,
           "cadence: a game at 60 with 4 ms of jitter gives 30 and 60")
     check(cadence(30, presents(25, 10, 3000)) == 250, "cadence: a game at 25 gives every frame at 30")
+    # GameShare: the browser in slot n sees guest n's own picture while it keeps coming, the host's otherwise
+    check(ints(exe, "source", 0, 5000, 4990, 0, 0) == [1] and ints(exe, "source", 2, 5000, 0, 0, 4500) == [3],
+          "source: a browser sees its guest's picture while one came in the last second")
+    check(ints(exe, "source", 1, 5000, 4990, 0, 0) == [0] and ints(exe, "source", 0, 5000, 3900, 0, 0) == [0]
+          and ints(exe, "source", 0, 5000, 0, 0, 0) == [0] and ints(exe, "source", 3, 5000, 4990, 4990, 4990) == [0],
+          "source: the host's picture without its guest's, after a second without one, or past the guests")
     pause = presents(60, 5, 1000) + [t + 7_000_000 for t in presents(60, 5, 1000)]
     check(296 <= cadence(30, pause) <= 302, "cadence: no burst after a pause")
 

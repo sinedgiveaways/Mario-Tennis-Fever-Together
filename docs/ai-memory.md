@@ -384,6 +384,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (`stpl_guest_window`, `ov_net.c`) ; `nvnQueuePresentTexture` garde ces images hors de l'écran de l'hôte, du rythme et
   du pas de temps. Pas encore : envoyer la vue de chaque invité à son navigateur (aujourd'hui une seule image, celle de
   l'hôte, pour tous les navigateurs ; il faut une capture et un encodeur par invité).
+- **Vue propre à chaque invité** (28/12/2026, choix du mainteneur : « d'abord la vue propre à chaque invité dans son
+  navigateur ») : le navigateur de la place n du partage est l'invité n (`webplay_guest_mask`, le masque de
+  `GetConnectionState`). À chaque présentation sur la fenêtre de l'invité n, quand une image est due (cadence F1 >
+  Multijoueur, `webplay_guest_take`), `vk_guest_cap.c` la réduit et la copie dans un tampon lisible (anneau de 3, sans
+  attente) ; la plus récente finie part à `webplay_push_guest_video`. Chaque navigateur prend l'image de son invité
+  tant qu'il en arrive une depuis moins d'1 s (`stream_source_pick`, testé dans `tests/stream/run.py`), sinon celle de
+  l'hôte. Pas encore : les manettes des invités, le son, Steam.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
   `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
   « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux

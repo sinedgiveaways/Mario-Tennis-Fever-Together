@@ -17,6 +17,7 @@
 #include "nvn_hmap.h"
 #include "nvn_tex.h"
 #include "sha256.h"
+#include "stream/stream.h"
 #include <stdio.h>
 #include "platform/platform.h"
 #include "platform/platform.h"
@@ -793,10 +794,14 @@ NVN_API(nvnQueuePresentTexture) {
     o->presents++;
     const tex_t *t = (const tex_t *)o->tex[idx];
     // A GameShare guest's window (ov_net.c): its picture is not the host's, so it stays off the host's screen and out of
-    // the pacing and the frame step; the image is free again at once.
+    // the pacing and the frame step, and goes to that guest's browser when one is due; the image is free again at once
+    // (the copy is queued behind the game's work on it).
     int guest = stpl_guest_window(o->native);
     if (guest >= 0) {
         if (o->presents == 1) rt_log("nvn: present on the window of GameShare guest %d kept off the host's screen", guest);
+        int gw, gh;
+        if (gfx_backend()->guest_picture && webplay_guest_take(guest, &gw, &gh))
+            gfx_backend()->guest_picture(t, o->crop, guest, gw, gh);
         o->ticket[idx] = o->presents;
         o->avail[idx] = 0;
         return;
