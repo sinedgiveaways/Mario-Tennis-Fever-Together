@@ -377,6 +377,17 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   console, `OpenSessionWithMatchmakeSupport` montre l'attente d'un invité du système et ne revient qu'avec un invité
   ou une annulation. **Changé** : l'appel attend qu'un ami soit connecté au navigateur (0), ou B de l'hôte, ou 3 min
   (0x3d1f, annulé), avec un message qui rappelle d'envoyer le lien.
+- **Essai 1 de `test-5ab81d5`** (28/12/2026, mainteneur, `try1.zip` sur `mkw-analysis`) : on arrive en match (Mario
+  contre Luigi), mais l'écran de l'hôte alterne d'une image à l'autre entre sa vue et celle de l'invité (« Au service »).
+  Le jeu crée une fenêtre NVN 1280x720 par invité sur le handle de `GetNativeWindowHandle` et y présente la vue de
+  l'invité ; le handle nul envoyait ces images à l'écran de l'hôte. **Changé** : un handle par invité
+  (`stpl_guest_window`, `ov_net.c`) ; `nvnQueuePresentTexture` garde ces images hors de l'écran de l'hôte, du rythme et
+  du pas de temps. Pas encore : envoyer la vue de chaque invité à son navigateur (aujourd'hui une seule image, celle de
+  l'hôte, pour tous les navigateurs ; il faut une capture et un encodeur par invité).
+- **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
+  `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
+  « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux
+  serveurs du jeu : à étudier avant de le brancher sur le Jeu en local par Internet (jamais les serveurs de Nintendo).
 
 ## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
 

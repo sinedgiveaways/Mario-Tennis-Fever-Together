@@ -792,6 +792,15 @@ NVN_API(nvnQueuePresentTexture) {
         rt_fatal("nvn: QueuePresentTexture of image %d on window %p", idx, (void *)o);
     o->presents++;
     const tex_t *t = (const tex_t *)o->tex[idx];
+    // A GameShare guest's window (ov_net.c): its picture is not the host's, so it stays off the host's screen and out of
+    // the pacing and the frame step; the image is free again at once.
+    int guest = stpl_guest_window(o->native);
+    if (guest >= 0) {
+        if (o->presents == 1) rt_log("nvn: present on the window of GameShare guest %d kept off the host's screen", guest);
+        o->ticket[idx] = o->presents;
+        o->avail[idx] = 0;
+        return;
+    }
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
     gfx_backend()->present(t, o->crop, slot);

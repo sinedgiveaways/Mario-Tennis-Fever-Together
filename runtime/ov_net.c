@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "gfx.h"
 #include "host.h"
 #include "input.h"
 #include "ldn.h"
@@ -458,9 +459,27 @@ static void stpl_init(Cpu *c) {
     ret_x(c, 0);
 }
 static void stpl_displays(Cpu *c) { rt_log("streamplay: CreateIndividualDisplays(%llu)", (unsigned long long)arg_x(c, 0)); }
+// GetNativeWindowHandle(GuestId) returns the native window of the guest's own picture; the game builds an NVN window
+// on it (nro+0xd35d7c) and presents the guest's view there every frame. A null handle made those presents go to the
+// host's screen, one frame in two the guest's view (test-5ab81d5, the maintainer's video, 28/12/2026). Each guest now
+// has its own handle; nvnQueuePresentTexture (nvn_api_obj.c) keeps the presents on it off the host's screen.
+#define STPL_GUESTS 3
+static void *volatile stpl_win[STPL_GUESTS];
+int stpl_guest_window(const void *native) {
+    if (!native) return -1;
+    for (int i = 0; i < STPL_GUESTS; i++)
+        if (stpl_win[i] == native) return i;
+    return -1;
+}
 static void stpl_window(Cpu *c) {
-    if (stpl_say()) rt_log("streamplay: GetNativeWindowHandle(guest %llu) -> 0", (unsigned long long)arg_x(c, 0));
-    ret_x(c, 0);
+    uint64_t g = arg_x(c, 0);
+    void *w = NULL;
+    if (g < STPL_GUESTS) {
+        if (!stpl_win[g]) stpl_win[g] = mem_kernel_alloc(64, 16);   // the game thread asks, one call at a time
+        w = stpl_win[g];
+    }
+    if (stpl_say()) rt_log("streamplay: GetNativeWindowHandle(guest %llu) -> %p", (unsigned long long)g, w);
+    ret_x(c, (uint64_t)(uintptr_t)w);
 }
 static void stpl_style(Cpu *c) {
     const uint8_t *id = arg_p(c, 0);
