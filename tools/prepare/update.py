@@ -11,9 +11,9 @@ again. The offer at start follows hookshot's host/hos_update.c (GPL-3.0, idea on
 offline. Only published releases count (releases/latest: never drafts or prereleases).
 
 The test channel (--channel test, the start screen's Test builds option): the maintainer's test builds as well, published
-by .github/workflows/test-build.yml as pre-releases test-<commit> of the private repository
-sinedgiveaways/Mario-Tennis-Fever-Together (the key reads it). No final release there yet: releases/latest answers 404
-and only test builds are offered.
+by .github/workflows/test-build.yml as pre-releases test-<commit> of sinedgiveaways/Mario-Tennis-Fever-Together (public
+since 28/12/2026; the key still reads it). The final releases (v1.0.0 first) come from the same workflow with release
+ticked.
 The key (a GitHub token that reads that repository) comes on stdin, one line, never on the command line, in the
 environment or in an output line. A test build is offered when it is the newest test build, is not this build, and is
 newer than this build when that is known (the test release of this build's commit, else the final release of its

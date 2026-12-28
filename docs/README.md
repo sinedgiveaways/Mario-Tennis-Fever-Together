@@ -9,4 +9,5 @@
 | `modes.md` | The game's modes: how many players each takes and how friends join it |
 | `remote-play.fr.md` | The same guide in French |
 | `remote-play.md` | Steam Remote Play Together: friends join local multiplayer over Steam; the set-up and what to look for in the log |
+| `releases/` | The notes of each public release, published with it |
 | `research.md` | Every piece of code taken from another project: source, revision, licence, and the binaries the build uses |
