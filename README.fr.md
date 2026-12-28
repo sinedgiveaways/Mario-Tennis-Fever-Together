@@ -34,6 +34,7 @@ besoin, cité dans [docs/research.md](docs/research.md).
 10. [En cas de problème](#10-en-cas-de-problème)
 11. [Forker et améliorer le projet](#11-forker-et-améliorer-le-projet)
 12. [Notes de version](#12-notes-de-version)
+- [Together games](#together-games)
 
 ---
 
@@ -81,6 +82,11 @@ En jeu, **F1** ouvre le menu des réglages ([partie 9](#9-le-menu-f1)). Les nouv
 l'écran de démarrage propose chacun, et la préparation ne refait ensuite que ce qui a changé. L'écran de démarrage
 propose aussi d'autoriser le jeu dans le pare-feu de Windows, pour le Jeu en local.
 
+**Avec [RecompLauncher](https://recomplauncher.com)** : ajoutez le jeu, choisissez votre `.nup` (ou le dossier) quand
+il le demande, et il fait la même préparation tout seul ; cochez **NVIDIA DLSS** si vous le voulez. **Play** ouvre
+ensuite directement le jeu, et RecompLauncher installe les nouvelles versions. Le jeu, ses réglages, sauvegardes et
+logs sont dans le dossier `recompdata` du dossier du jeu, que RecompLauncher garde aux mises à jour et sauvegarde.
+
 ## 4. Fonctionnalités
 
 ### Jouer ensemble
@@ -108,6 +114,8 @@ propose aussi d'autoriser le jeu dans le pare-feu de Windows, pour le Jeu en loc
 - Une limite d'images par seconde de 30 à 120, ou celle de votre écran.
 
 ### Confort
+- **Profils**, comme sur une console : **Profil** sur l'écran de démarrage donne à chaque joueur du PC son propre nom
+  et sa propre sauvegarde ; le jeu affiche ce nom.
 - Les 14 langues du jeu ; le menu F1 en anglais ou en français.
 - **Mises à jour automatiques** : l'écran de démarrage propose le nouveau build et l'installe.
 - Le Mode dynamique et les Commandes dynamiques de GameShare sont désactivés : ils demandent les manettes à détection
@@ -225,12 +233,13 @@ moins puissants. La ligne sous chaque réglage dit ce qu'il fait et quand il s'a
 |---|---|
 | **Écran** | mode et taille de la fenêtre, carte graphique, présentation, limite d'images par seconde, indicateur de performances |
 | **Graphismes** | résolution de sortie, écrans larges, champ de vision, résolution 3D, préréglage de qualité, DLAA et DLSS, FSR 1, SMAA, couleurs, HDR |
-| **Jeu** | la langue du jeu, le mode TV ou portable ; **Profils de sauvegarde** |
+| **Jeu** | la langue du jeu, le mode TV ou portable ; si cette sauvegarde gagne encore des succès |
 | **Son** | volume, haut-parleurs (stéréo ou 5.1) |
 | **Commandes** | disposition et icônes des boutons, vibration, mouvements, zone morte des sticks, réassignation |
 | **Multiplayer** | **Steam Remote Play Together** ; **Partie en ligne dans un navigateur** ; **Jeu en local par Internet** |
 | **Menu** | la langue du menu |
 | **Avancé** | les réglages de dépannage du moteur |
+| **Together** | nos trois jeux, MKW Together, Orbitals Together et Mario Tennis Fever Together, chacun avec le lien vers sa page GitHub |
 
 ## 10. En cas de problème
 
@@ -268,6 +277,21 @@ Aucune version n'est encore publiée. Ce qu'apportent les builds de test, du plu
 - **27/12/2026** : le **Jeu en local** entre PC d'un même réseau, puis **par Internet** avec une liste publique de
   parties ; la règle du pare-feu depuis l'écran de démarrage ; Steam Remote Play Together et la partie en ligne dans
   un navigateur.
+
+---
+
+## Together games
+
+Nos trois jeux, pour jouer avec vos amis :
+
+**MKW Together**\
+https://github.com/sinedgiveaways/mkw-remote-together
+
+**Orbitals Together**\
+https://github.com/sinedgiveaways/Orbitals-Together
+
+**Mario Tennis Fever Together**\
+https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together
 
 ---
 

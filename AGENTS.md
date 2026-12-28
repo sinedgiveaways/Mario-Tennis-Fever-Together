@@ -45,9 +45,10 @@ Vulkan.
 - **No emulation.** No CPU interpreter or JIT, no GPU emulation below NVN. If a fix seems to need one, it is the
   wrong fix.
 - **Nothing of the game in git.** No game code, assets, keys or anything generated from them (C, SPIR-V, dumps,
-  screenshots of the game). Generated output lives in `build/`. One exception: the project's logo
+  screenshots of the game). Generated output lives in `build/`. Exceptions: the project's logo
   (`runtime/ui/launcher/images/logo.png`, `runtime/mtf.ico`), the maintainer's own drawing, not taken from the game
-  (the maintainer, 26/12/2026).
+  (the maintainer, 26/12/2026), and the start screen's picture (`runtime/ui/launcher/images/background.jpg`), which the
+  maintainer gave for it as MKW Together and Orbitals Together have theirs (28/12/2026).
 - **No keys, no decryption.** Setup reads only an already decrypted dump (folders, `.nup`). Formats that need console
   keys (NSP, XCI, NCA, NSZ, XCZ) are not accepted, nor code that asks for keys or a tool that decrypts with them.
   No instructions on how to dump or obtain the game.

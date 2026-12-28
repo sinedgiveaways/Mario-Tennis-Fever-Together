@@ -1,4 +1,4 @@
-// Settings: MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them.
+// Settings: MTF_* environment variables, with mtf.ini in the game folder (cfg_game_dir) behind them.
 //
 // The interface (cfg.h) is the subset of settings calls the runtime uses.
 //
@@ -130,7 +130,6 @@ static const struct { const char *key, *def; } defaults[] = {
     // ui/launcher/launcher.cpp: the setup downloads NVIDIA DLSS (the player accepted its license on the Game files page)
     {"SETUP_DLSS", "0"},
     {"PERF_LOG", "1"},              // gfx_stubs.c: log frame-time summary (avg, 1%/0.1% lows, pipe waits) to the log
-    {"SAVE_PROFILE", "default"},    // fs_host.c: active save profile ("default" or name under saves/)
 };
 
 // The settings the menu shows (ui/menu.cpp), in its order: what each accepts and whether it applies at once. A NULL
@@ -164,7 +163,6 @@ static CfgMeta metas[] = {
     {"HDR", NULL, "0|1", RESTART}, {"HDR_PEAK_NITS", NULL, "400..10000", LIVE}, {"HDR_PAPER_WHITE", NULL, "80..500", LIVE},
     {"HDR_UI_NITS", NULL, "80..500", LIVE},
     // Game
-    {"SAVE_PROFILE", NULL, NULL, RESTART},
     {"FRAME_QUEUE", NULL, "0|1", LIVE},
     {"LANG", NULL, "en-US|en-GB|ja|fr|fr-CA|de|it|es|es-419|pt-BR|nl|ko|zh-Hans|zh-Hant|auto", RESTART},
     {"OPERATION_MODE", NULL, "docked|handheld", RESTART}, {"ASSUME_FOCUS", NULL, "0|1", LIVE},
@@ -278,15 +276,56 @@ static void parse(char *text) {
 }
 
 static const char *file_value(const char *bare);
+static void game_dir_init(void *out);
+
+// The game folder: what the setup builds and the game writes (mtf-game.dll, game/, shaders/, profile/, mtf.ini, logs/,
+// inet/, caches). RecompLauncher names its data folder ({data}, <install>/recompdata) in RECOMPLAUNCHER_DATA, for the
+// game and its setup step alike: the program's own folder is replaced by each update and only {data} is kept, backed up
+// and moved with the game (recomplauncher.com/sdk-files/guide.md, "Where your game writes"). Else the program's folder,
+// as before; "." when neither can be read. Made if missing; without a trailing separator.
+const char *cfg_game_dir(void) {
+    static char dir[PLAT_PATH_MAX * 3];
+    static PlatOnce once = PLAT_ONCE_INIT;
+    plat_once(&once, game_dir_init, dir);
+    return dir;
+}
+
+static int from_launcher;
+
+int cfg_cache_path(const char *name, char *out, size_t cap) {
+    const char *dir = cfg_game_dir();
+    if (!from_launcher) return snprintf(out, cap, "%s/%s", dir, name) < (int)cap;
+    if (snprintf(out, cap, "%s/cache", dir) >= (int)cap) return 0;
+    plat_file_mkdir_p(out);
+    return snprintf(out, cap, "%s/cache/%s", dir, name) < (int)cap;
+}
+
+static void game_dir_init(void *out) {
+    char *dir = out;
+    size_t n = plat_getenv("RECOMPLAUNCHER_DATA", dir, PLAT_PATH_MAX * 3);   // UTF-8, as every path here
+    if (n) {
+        from_launcher = 1;
+        while (n > 1 && (dir[n - 1] == '/' || dir[n - 1] == '\\') && dir[n - 2] != ':') dir[--n] = 0;
+        plat_file_mkdir_p(dir);
+        // the folders the manifest's "saves" lists (tools/recomplauncher.json), made at the start: inet/ came only with
+        // the first use of internet play, and RecompLauncher's Developer tab said "isn't there yet" after a game had
+        // been played (the maintainer, test-ea448fd, 28/12/2026; MKW Together's main.c does the same)
+        char sub[PLAT_PATH_MAX * 3 + 16];
+        static const char *const saves[] = {"profile", "inet"};
+        for (size_t i = 0; i < sizeof saves / sizeof *saves; i++)
+            if (snprintf(sub, sizeof sub, "%s/%s", dir, saves[i]) < (int)sizeof sub) plat_file_mkdir_p(sub);
+        return;
+    }
+    char *cut = plat_exe_path(dir, PLAT_PATH_MAX * 3) ? plat_last_sep(dir) : NULL;
+    if (cut) *cut = 0;
+    else strcpy(dir, ".");
+}
 
 void cfg_init(void) {
     if (loaded) return;
     loaded = 1;
-    char path[PLAT_PATH_MAX * 3];
-    int n = plat_exe_path(path, sizeof path);
-    char *cut = n ? plat_last_sep(path) : NULL;
-    if (!cut) return;
-    strcpy(cut + 1, "mtf.ini");
+    char path[PLAT_PATH_MAX * 3 + 16];
+    snprintf(path, sizeof path, "%s/mtf.ini", cfg_game_dir());
     uint64_t size = 0;
     char *text = (char *)plat_file_read(path, &size);
     if (!text) return;
@@ -410,7 +449,7 @@ int cfg_reset(const char *const *keys, int n) {
 static volatile int save_ok = 1;
 int cfg_last_save_ok(void) { return __atomic_load_n(&save_ok, __ATOMIC_ACQUIRE); }
 
-// Writes every key set in mtf.ini or by cfg_set to mtf.ini beside the executable, one "KEY = value" line each, through
+// Writes every key set in mtf.ini or by cfg_set to mtf.ini in the game folder, one "KEY = value" line each, through
 // a temporary file renamed over it. The file's comments do not survive. 1 on success.
 static int save_to_ini(void);
 int cfg_save(void) {
@@ -420,11 +459,8 @@ int cfg_save(void) {
 }
 
 static int save_to_ini(void) {
-    char path[PLAT_PATH_MAX * 3], tmp[PLAT_PATH_MAX * 3 + 8];
-    int n = plat_exe_path(path, sizeof path);
-    char *cut = n ? plat_last_sep(path) : NULL;
-    if (!cut) return 0;
-    strcpy(cut + 1, "mtf.ini");
+    char path[PLAT_PATH_MAX * 3 + 16], tmp[PLAT_PATH_MAX * 3 + 24];
+    snprintf(path, sizeof path, "%s/mtf.ini", cfg_game_dir());
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "w");
     if (!f) return 0;

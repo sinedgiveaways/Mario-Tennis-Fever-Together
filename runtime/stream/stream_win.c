@@ -1175,7 +1175,9 @@ void webplay_push_audio(const float *pcm, uint32_t frames, int channels, int rat
     plat_mutex_unlock(&g_in_lock);
 }
 
-// ---- cloudflared: found or downloaded next to the executable, started, its https address read from its output
+// ---- cloudflared: found next to the executable (an earlier version downloaded it there) or downloaded into the game
+// folder (cfg_cache_path: RecompLauncher's {data}/cache, else beside the program), started, its https address read from
+// its output
 
 static int to_wide(const char *s, wchar_t *w, int cap) { return MultiByteToWideChar(CP_UTF8, 0, s, -1, w, cap) > 0; }
 
@@ -1218,14 +1220,20 @@ static int run_hidden(wchar_t *cmd, DWORD wait_ms, DWORD *code) {
 }
 
 static int ensure_cloudflared(wchar_t *exe, size_t cap) {
-    char dir[1024];
+    char dir[1024], path[1100];
     wchar_t wdir[1024], tmp[1100], cmd[2600];
-    if (!exe_dir(dir, sizeof dir) || !to_wide(dir, wdir, 1024)) { fail("the program's folder is unknown"); return 0; }
-    _snwprintf(exe, cap, L"%ls\\cloudflared.exe", wdir);
-    exe[cap - 1] = 0;
+    if (exe_dir(dir, sizeof dir) && to_wide(dir, wdir, 1024)) {
+        _snwprintf(exe, cap, L"%ls\\cloudflared.exe", wdir);
+        exe[cap - 1] = 0;
+        if (GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES) return 1;
+    }
+    if (!cfg_cache_path("cloudflared.exe", path, sizeof path) || !to_wide(path, exe, (int)cap)) {
+        fail("the game folder is unknown");
+        return 0;
+    }
     if (GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES) return 1;
     rt_log("stream: downloading cloudflared (%s)", CF_URL);
-    _snwprintf(tmp, 1100, L"%ls\\cloudflared.exe.part", wdir);
+    _snwprintf(tmp, 1100, L"%ls.part", exe);
     tmp[1099] = 0;
     DeleteFileW(tmp);
     _snwprintf(cmd, 2600, L"curl.exe -fsSL --retry 2 -o \"%ls\" \"" CF_URL "\"", tmp);
@@ -1245,10 +1253,10 @@ static int ensure_cloudflared(wchar_t *exe, size_t cap) {
     }
     if (!MoveFileExW(tmp, exe, MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileW(tmp);
-        fail("cloudflared could not be saved next to the program");
+        fail("cloudflared could not be saved in the game folder");
         return 0;
     }
-    rt_log("stream: cloudflared 2026.11.2 saved next to the program (sha256 checked)");
+    rt_log("stream: cloudflared 2026.11.2 saved in the game folder (sha256 checked)");
     return 1;
 }
 

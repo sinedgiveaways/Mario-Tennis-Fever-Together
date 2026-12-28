@@ -5,8 +5,8 @@
 // own scaling pass follows. The characters' bias mask needs an object-class G-buffer target and stays off here.
 // NGX is loaded at run time from the driver's
 // NGX core: on Windows _nvngx.dll, found through HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore; on Linux
-// libnvidia-ngx.so.1, which the NVIDIA driver installs on the library path. NGX loads the DLSS model from the folder of
-// the executable: nvngx_dlss.dll on Windows, libnvidia-ngx-dlss.so.<version> on Linux. No NVIDIA SDK code or header is
+// libnvidia-ngx.so.1, which the NVIDIA driver installs on the library path. NGX loads the DLSS model from the game folder
+// (cfg_game_dir) or the executable's: nvngx_dlss.dll on Windows, libnvidia-ngx-dlss.so.<version> on Linux. No NVIDIA SDK code or header is
 // compiled in: the few NGX types used are declared here from the SDK's documented ABI.
 //
 // The core's parameter object is a C++ class whose virtual functions are called through its vtable: the Set overloads
@@ -42,15 +42,16 @@ static const struct { const char *name; int share; } dlss_modes[] = {
     {"quality", 667}, {"balanced", 580}, {"performance", 500}, {"ultra_performance", 333}};
 static int dlss_share_cached = -1;   // the share the scene was sized with, read once (the game sizes it once)
 
-static int dll_beside_exe(void) {
+// nvngx_dlss.dll in the game folder (cfg_game_dir: where the setup downloads it, RecompLauncher's {data}) or beside
+// the program (a player's own copy put there): the two folders vk_dlaa_init hands NGX
+static int dll_present(void) {
 #ifdef _WIN32
-    wchar_t path[MAX_PATH];
-    DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
-    if (!n || n >= MAX_PATH) return 0;
-    wchar_t *slash = wcsrchr(path, L'\\');
-    if (!slash || (size_t)(slash + 1 - path) + 16 > MAX_PATH) return 0;
-    wcscpy(slash + 1, L"nvngx_dlss.dll");
-    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+    char path[PLAT_PATH_MAX * 3 + 32];
+    snprintf(path, sizeof path, "%s/nvngx_dlss.dll", cfg_game_dir());
+    if (plat_file_exists(path)) return 1;
+    int n = plat_exe_path(path, sizeof path - 16);
+    char *cut = n ? plat_last_sep(path) : NULL;
+    return cut && (strcpy(cut + 1, "nvngx_dlss.dll"), plat_file_exists(path));
 #else
     return 1;   // NGX reports a missing model itself
 #endif
@@ -63,8 +64,9 @@ int vk_dlaa_scene_share(void) {
     if (vk_aa_mode() != VK_AA_DLAA) return 0;
     for (size_t i = 0; i < sizeof dlss_modes / sizeof *dlss_modes; i++)
         if (!strcmp(m, dlss_modes[i].name)) {
-            if (!dll_beside_exe()) {
-                rt_log("dlaa: DLSS %s needs nvngx_dlss.dll next to the exe, which is missing: the scene keeps its size", m);
+            if (!dll_present()) {
+                rt_log("dlaa: DLSS %s needs nvngx_dlss.dll in the game folder, which is missing: the scene keeps its size",
+                       m);
                 return 0;
             }
             dlss_share_cached = dlss_modes[i].share;
@@ -327,11 +329,29 @@ void vk_dlaa_init(void) {
     int wanted = vk_dlaa_wanted();   // decided before N.probed changes what vk_aa_mode answers
     N.probed = 1;
     if (!wanted || !core_load()) return;
+    // NVSDK_NGX_FeatureCommonInfo: its PathListInfo, the folders NGX loads the DLSS model from (MKW Together's
+    // vk_temporal.c NgxCommonInfo, sinedgiveaways/mkw-remote-together, MIT); no log callback
+    static struct {
+        const wchar_t *const *paths;
+        unsigned npaths;
+        void *internal;
+        void (*log)(const char *msg, int level, int feature);
+        int min_level;
+        _Bool other_sinks_off;
+    } info;
 #ifdef _WIN32
-    wchar_t wdir[MAX_PATH];
-    DWORD len = GetModuleFileNameW(NULL, wdir, MAX_PATH);
-    while (len && wdir[len - 1] != L'\\') len--;
-    wdir[len] = 0;
+    // the game folder (NGX's own files, the downloaded model; RecompLauncher's {data}), then the program's
+    static wchar_t wdir[PLAT_PATH_MAX * 3], wexe[MAX_PATH];
+    static const wchar_t *paths[2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, cfg_game_dir(), -1, wdir, (int)(sizeof wdir / sizeof *wdir))) {
+        rt_log("dlaa: cannot name the game folder for NGX: DLAA off");
+        return;
+    }
+    DWORD len = GetModuleFileNameW(NULL, wexe, MAX_PATH);
+    while (len && wexe[len - 1] != L'\\') len--;
+    wexe[len] = 0;
+    paths[0] = wdir, paths[1] = wexe;
+    info.paths = paths, info.npaths = len ? 2 : 1;
 #else
     // The executable's folder, where NGX looks for libnvidia-ngx-dlss.so and writes its logs, as a wchar_t string:
     // 32-bit code points here, as the Linux core expects.
@@ -346,7 +366,7 @@ void vk_dlaa_init(void) {
     // 231313132: the application id NVIDIA's DLSS samples use for builds without an NVIDIA-issued id
     const VkCtx *c = vk_ctx();
     NgxResult r = N.init(231313132ull, wdir, c->instance, c->phys, c->device, vkGetInstanceProcAddr,
-                         vkGetDeviceProcAddr, NGX_VERSION_API, NULL);
+                         vkGetDeviceProcAddr, NGX_VERSION_API, info.paths ? &info : NULL);
     if (!NGX_OK(r)) {
         rt_log("dlaa: NGX init failed (%08x): DLAA off", (unsigned)r);
         return;
@@ -359,7 +379,7 @@ void vk_dlaa_init(void) {
         p_geti(caps, "SuperSampling.NeedsUpdatedDriver", &driver);
     }
     N.available = avail != 0;
-    rt_log("dlaa: NGX up; DLSS %s%s", avail ? "available" : "NOT available (is " DLSS_MODEL " next to the executable?)",
+    rt_log("dlaa: NGX up; DLSS %s%s", avail ? "available" : "NOT available (is " DLSS_MODEL " in the game folder?)",
            driver ? "; the driver needs an update" : "");
 }
 

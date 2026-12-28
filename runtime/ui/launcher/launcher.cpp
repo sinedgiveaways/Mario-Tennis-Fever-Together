@@ -26,12 +26,15 @@
 #include "ui/launcher/launcher.h"
 #include "ui/launcher/launcher_firewall.h"
 #include "ui/launcher/launcher_look.h"
+#include "ui/launcher/launcher_players.h"
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/launcher_update.h"
 
-// The logo (images/logo.png) is built into the program and decoded by stb_image (third_party/stb, public domain / MIT)
+// The logo (images/logo.png) and the main page's picture (images/background.jpg) are built into the program and
+// decoded by stb_image (third_party/stb, public domain / MIT)
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #define STBI_NO_STDIO
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
@@ -43,6 +46,9 @@
 #pragma clang diagnostic ignored "-Wc23-extensions"   // #embed in C++
 static const unsigned char kLogoPng[] = {
 #embed "images/logo.png"
+};
+static const unsigned char kBackgroundJpg[] = {
+#embed "images/background.jpg"
 };
 #pragma clang diagnostic pop
 
@@ -56,13 +62,15 @@ const unsigned char *menu_roboto_ttf(void);   // ui/menu.cpp: Roboto Medium, bui
 int menu_roboto_ttf_size(void);
 }
 
-enum { PAGE_MAIN, PAGE_FILES };
+enum { PAGE_MAIN, PAGE_FILES, PAGE_PLAYERS };
 enum : uint64_t { CHECK_EVERY_MS = 10 * 60 * 1000 };   // the start screen looks for a newer build again
 
 static struct {
     SDL_Window *win;
     SDL_Renderer *ren;
     SDL_Texture *logo;
+    SDL_Texture *backdrop;     // images/background.jpg; NULL when it does not decode (the page's flat colour)
+    int backdrop_w, backdrop_h;
     ImGuiStyle base_style;
     float scale;
     ImFont *body, *head, *big, *item;
@@ -92,14 +100,14 @@ extern "C" int launcher_game_ready(const char *dir) {
 }
 
 static bool ready(void) {
-    return launcher_game_ready(L.exe_dir) && !setup_state().running && update_state().phase != UPDATE_FETCHING;
+    return launcher_game_ready(cfg_game_dir()) && !setup_state().running && update_state().phase != UPDATE_FETCHING;
 }
 
 // The game files were set up by another version than this program (mtf-install.json's "release"): after an update by
 // hand (the zip extracted over the folder) as after the start screen's own.
 static bool setup_from_other_version(void) {
     char path[PLAT_PATH_MAX * 3 + 32];
-    snprintf(path, sizeof path, "%s/mtf-install.json", L.exe_dir);
+    snprintf(path, sizeof path, "%s/mtf-install.json", cfg_game_dir());
     uint64_t size = 0;
     char *json = (char *)plat_file_read(path, &size);
     if (!json) return false;
@@ -118,11 +126,13 @@ static bool setup_from_other_version(void) {
     return other;
 }
 
-// The logo as a texture of the window's renderer; NULL when it does not decode (the title shows alone).
-static SDL_Texture *logo_texture(SDL_Renderer *ren) {
+// A built-in picture as a texture of the window's renderer, its size in w and h; NULL when it does not decode.
+static SDL_Texture *image_texture(SDL_Renderer *ren, const unsigned char *data, int size, int *out_w, int *out_h) {
     int w = 0, h = 0, n = 0;
-    unsigned char *px = stbi_load_from_memory(kLogoPng, (int)sizeof kLogoPng, &w, &h, &n, 4);
+    unsigned char *px = stbi_load_from_memory(data, size, &w, &h, &n, 4);
     if (!px) return nullptr;
+    if (out_w) *out_w = w;
+    if (out_h) *out_h = h;
     SDL_Surface *s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4);
     SDL_Texture *t = s ? SDL_CreateTextureFromSurface(ren, s) : nullptr;
     if (t) SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
@@ -327,11 +337,25 @@ static void test_builds_section(float act_h) {
 }
 
 // ---- the main page
+// Its picture (images/background.jpg, the maintainer's, 28/12/2026) covers the window, scaled to fill it and held at its
+// bottom, so that the Remote Play Together band drawn in it stays whole in a wider window (only the sky is cut); a light
+// shade on the left under the menu, as Orbitals Together's (launcher_backdrop.cpp). Its top in the window and its height
+// in *top and *height.
+static constexpr float kBackdropBand = 0.85f;   // where the picture's band starts, as a share of its height
+static void backdrop_draw(ImDrawList *dl, float w, float h, float *top, float *height) {
+    float k = fmaxf(w / L.backdrop_w, h / L.backdrop_h), sw = L.backdrop_w * k, sh = L.backdrop_h * k;
+    float x = (w - sw) * 0.5f, y = h - sh;
+    dl->AddImage((ImTextureID)(intptr_t)L.backdrop, ImVec2(x, y), ImVec2(x + sw, y + sh));
+    ImU32 dark = IM_COL32(8, 12, 24, 120), none = IM_COL32(8, 12, 24, 0);
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(w * 0.40f, y + sh * kBackdropBand), dark, none, none, dark);
+    *top = y, *height = sh;
+}
+
 static void page_main(float w, float h) {
     float s = L.scale, left = 96 * s, cw = 440 * s, lh = ImGui::GetTextLineHeight();
     bool ok = ready();
     float items = item_height(), gap = 12 * s, play_h = fmaxf(52.0f, 76 * s);
-    float title_h = L.big->FontSize + 4 * s + lh, col_h = title_h + 48 * s + play_h + gap * 2 + items * 2;
+    float title_h = L.big->FontSize + 4 * s + lh, col_h = title_h + 48 * s + play_h + gap * 2 + items * 3;
     ImGui::SetNextWindowPos(ImVec2(left - 8 * s, fmaxf(32 * s, (h - col_h) * 0.45f) - 8 * s));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8 * s, 8 * s));   // room for the cursor's ring
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, gap));
@@ -357,15 +381,22 @@ static void page_main(float w, float h) {
     if (play_button(menu_text(UI_LAUNCH_PLAY), ImVec2(cw, play_h), ok)) L.result = LAUNCHER_PLAY;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     ImGui::Dummy(ImVec2(0, gap));
+    char profile[160];   // the player the next start plays, as Orbitals Together's main page
+    snprintf(profile, sizeof profile, menu_text(UI_LAUNCH_PLAYER), launcher_player_name());
+    if (menu_item(profile, cw, true)) L.page = PAGE_PLAYERS;
     if (menu_item(menu_text(UI_LAUNCH_FILES), cw, true)) L.page = PAGE_FILES;
     if (menu_item(menu_text(UI_LAUNCH_QUIT), cw, true)) L.result = LAUNCHER_QUIT;
     ImGui::PopStyleVar();
     ImGui::End();
     ImGui::PopStyleVar(2);
 
-    // the game files at the lower left, the version at the lower right
+    // the game files at the lower left, the version at the lower right: above the picture's band when it has one
     ImDrawList *fg = ImGui::GetForegroundDrawList();
-    float y = h - 48 * s - lh, r = lh * 0.24f;
+    float y = h - 48 * s - lh, r = lh * 0.24f, top = 0, height = 0;
+    if (L.backdrop) {
+        backdrop_draw(ImGui::GetBackgroundDrawList(), w, h, &top, &height);
+        y = fminf(y, top + height * kBackdropBand - lh - 20 * s);
+    }
     const char *state = menu_text(ok ? UI_LAUNCH_FILES_READY : UI_LAUNCH_FILES_MISSING);
     fg->AddCircleFilled(ImVec2(left + r, y + lh * 0.5f), r, ok ? LOOK_OK : LOOK_WARN, 16);
     fg->AddText(ImVec2(left + r * 2 + 10 * s, y), ok ? LOOK_HEADING : LOOK_WARN, state);
@@ -455,11 +486,12 @@ static void setup_progress(const SetupState &st) {
 
 // The setup, with what the start screen decided beside the shared setup_start's arguments, in the environment the
 // child inherits (tools/prepare/prepare.py): the language of its error lines and NVIDIA DLSS. source NULL: the last
-// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again).
+// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again). The program's folder runs it,
+// the game folder (cfg_game_dir: RecompLauncher's {data}, else the same folder) gets the game.
 static void start_setup(const char *source) {
     plat_setenv("MTF_SETUP_LANG", menu_lang());
     plat_setenv("MTF_SETUP_DLSS", cfg_bool("MTF_SETUP_DLSS") ? "1" : "0");
-    setup_start(L.exe_dir, L.exe_dir, source, source ? 0 : -1);
+    setup_start(L.exe_dir, cfg_game_dir(), source, source ? 0 : -1);
 }
 
 static void accent_push(void) {
@@ -484,7 +516,7 @@ static void page_files(float w, float h) {
     ImGui::Dummy(ImVec2(0, 4 * s));
     float bottom = item_height() + ImGui::GetStyle().ItemSpacing.y * 2;
     ImGui::BeginChild("##files_body", ImVec2(0, -bottom), ImGuiChildFlags_NavFlattened);
-    bool ok = launcher_game_ready(L.exe_dir);
+    bool ok = launcher_game_ready(cfg_game_dir());
     SetupState st = setup_state();
     ImGui::BeginDisabled(L.picking != 0);
     state_line(ok, menu_text(ok ? UI_LAUNCH_FILES_READY : UI_LAUNCH_FILES_MISSING));
@@ -500,7 +532,7 @@ static void page_files(float w, float h) {
     ImGui::Spacing();
     ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_FOLDER));
     ImGui::SameLine();
-    ImGui::TextWrapped("%s", L.exe_dir);
+    ImGui::TextWrapped("%s", cfg_game_dir());
     ImGui::Dummy(ImVec2(0, 8 * s));
     ImGui::Separator();
     ImGui::Dummy(ImVec2(0, 8 * s));
@@ -583,6 +615,39 @@ static void page_files(float w, float h) {
     }
 }
 
+// ---- the Profiles page (launcher_players.cpp, shared): the players of this install, the one the next start plays
+static void page_players(float w, float h) {
+    float s = L.scale, ww = fminf(w, 1500 * s);
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), LOOK_PANEL);
+    ImGui::SetNextWindowPos(ImVec2(floorf((w - ww) * 0.5f), 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(ww, h), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(64 * s, 44 * s));
+    ImGui::Begin("##players", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    ImGui::PushFont(L.head);
+    ImGui::TextUnformatted(menu_text(UI_LAUNCH_PLAYERS));
+    ImGui::PopFont();
+    ImGui::Dummy(ImVec2(0, 4 * s));
+    const ImGuiStyle &sty = ImGui::GetStyle();
+    launcher_players_page(L.scale, item_height() + sty.ItemSpacing.y * 2);
+    ImGui::Spacing();
+    const char *back = menu_text(UI_LAUNCH_BACK);
+    float bw = ImGui::CalcTextSize(back).x + sty.FramePadding.x * 4;
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - sty.WindowPadding.x - bw);
+    bool leave = ImGui::Button(back, ImVec2(bw, item_height()));
+    // Esc or B goes back too, but not while a name is typed or the removal's question is open (they take it themselves)
+    if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !ImGui::GetIO().WantTextInput && back_pressed())
+        leave = true;
+    ImGui::End();
+    if (leave) {
+        L.page = PAGE_MAIN;
+        L.focus_main = 1;
+    }
+}
+
+extern "C" void launcher_set_profile(const char *profile) { launcher_players_set_base(profile); }
+
 // ---- the window
 static bool open_window(void) {
     SDL_SetHint(SDL_HINT_APP_ID, "mario-tennis-fever-together");
@@ -632,14 +697,16 @@ extern "C" int launcher_run(void) {
     launcher_look_style(L.base_style);
     ImGui_ImplSDL3_InitForSDLRenderer(L.win, L.ren);
     ImGui_ImplSDLRenderer3_Init(L.ren);
-    L.logo = logo_texture(L.ren);
+    L.logo = image_texture(L.ren, kLogoPng, (int)sizeof kLogoPng, nullptr, nullptr);
+    L.backdrop = image_texture(L.ren, kBackgroundJpg, (int)sizeof kBackgroundJpg, &L.backdrop_w, &L.backdrop_h);
+    if (!L.backdrop) rt_log("launcher: the background picture did not load: the main page keeps its flat colour");
     L.tools = setup_available(L.exe_dir);
     if (!L.shot_at) firewall_check();
     L.key_note = UI_TEXT_COUNT;
-    L.page = L.shot_at ? L.shot_page : launcher_game_ready(L.exe_dir) ? PAGE_MAIN : PAGE_FILES;
+    L.page = L.shot_at ? L.shot_page : launcher_game_ready(cfg_game_dir()) ? PAGE_MAIN : PAGE_FILES;
     int updated = !L.shot_at && update_just_installed(L.exe_dir, L.updated, sizeof L.updated);
     char state[PLAT_PATH_MAX * 3 + 32];
-    snprintf(state, sizeof state, "%s/mtf-install.json", L.exe_dir);
+    snprintf(state, sizeof state, "%s/mtf-install.json", cfg_game_dir());
     int other = !updated && !L.shot_at && setup_from_other_version();
     if ((updated || other) && L.tools && plat_file_exists(state)) {
         // set up again what the new version changed, from the last setup's copy (prepare.py without --source)
@@ -652,8 +719,8 @@ extern "C" int launcher_run(void) {
     // while the start screen is open (CHECK_EVERY_MS), for a build published meanwhile
     if (!L.shot_at && !updated) update_check_start(L.exe_dir);
     uint64_t checked_ms = plat_now_ms();
-    rt_log("launcher: start screen in %s, game files %s, setup tools %s", L.exe_dir,
-           launcher_game_ready(L.exe_dir) ? "ready" : "not set up", L.tools ? "present" : "missing");
+    rt_log("launcher: start screen in %s, game folder %s, game files %s, setup tools %s", L.exe_dir, cfg_game_dir(),
+           launcher_game_ready(cfg_game_dir()) ? "ready" : "not set up", L.tools ? "present" : "missing");
     for (long frame = 1; L.result < 0; frame++) {
         if (!L.shot_at && plat_now_ms() - checked_ms > CHECK_EVERY_MS) {
             checked_ms = plat_now_ms();
@@ -684,6 +751,7 @@ extern "C" int launcher_run(void) {
         ImGui::NewFrame();
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)pw, (float)ph), LOOK_BG);
         if (L.page == PAGE_MAIN) page_main((float)pw, (float)ph);
+        else if (L.page == PAGE_PLAYERS) page_players((float)pw, (float)ph);
         else page_files((float)pw, (float)ph);
         // a downloaded update goes in place whatever the page: started from the Game files page of a folder not set up
         // yet (which has no way back to the main page), it waited in update/ and was never installed (the maintainer,
@@ -708,6 +776,7 @@ extern "C" int launcher_run(void) {
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     if (L.logo) SDL_DestroyTexture(L.logo);
+    if (L.backdrop) SDL_DestroyTexture(L.backdrop);
     SDL_DestroyRenderer(L.ren);
     SDL_DestroyWindow(L.win);
     SDL_Quit();

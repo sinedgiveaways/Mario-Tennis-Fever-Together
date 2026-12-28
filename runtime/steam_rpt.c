@@ -55,7 +55,8 @@ static int n_guests;
 
 static int is_app_id(const char *s);
 
-// The program's folder, with its separator ("" when unknown): mtf.ini, cache/ and steam_api64.dll are there.
+// The program's folder, with its separator ("" when unknown): steam_api64.dll is there (mtf.ini and cache/ are in the
+// game folder, cfg_game_dir).
 static void exe_dir(char *out, size_t cap) {
     out[0] = 0;
     if (!plat_exe_path(out, cap)) { out[0] = 0; return; }
@@ -66,16 +67,12 @@ static void exe_dir(char *out, size_t cap) {
 
 // steam_appid = auto: the App ID Steam put in the environment when it started the program from a game's launch options
 // (%command%), so the overlay and the guests' controllers are that game's. Read once, before steam_rpt_start sets it.
-// Each one Steam passes is kept in cache/steam-appid next to mtf.ini, and a start from the program's own folder (no
+// Each one Steam passes is kept in cache/steam-appid of the game folder, next to mtf.ini, and a start from the program's own folder (no
 // SteamAppId) uses the last one, so Automatic works there as a fixed number does (auto_saved).
 static char auto_id[16];
 static int auto_saved;
 
-static void saved_path(char *out, size_t cap) {
-    char dir[PLAT_PATH_MAX];
-    exe_dir(dir, sizeof dir);
-    snprintf(out, cap, "%scache/steam-appid", dir);
-}
+static void saved_path(char *out, size_t cap) { snprintf(out, cap, "%s/cache/steam-appid", cfg_game_dir()); }
 
 static void auto_load(void) {
     char p[PLAT_PATH_MAX], line[32] = "";
@@ -97,9 +94,7 @@ static void auto_store(const char *id) {
     }
     if (!strcmp(old, id)) return;
     char dir[PLAT_PATH_MAX];
-    exe_dir(dir, sizeof dir);
-    size_t n = strlen(dir);
-    snprintf(dir + n, sizeof dir - n, "cache");
+    snprintf(dir, sizeof dir, "%s/cache", cfg_game_dir());
     plat_fs_mkdir(dir);
     if ((f = fopen(p, "w"))) { fprintf(f, "%s\n", id); fclose(f); }
     else rt_log("steam: cannot write %s: Automatic will not remember App ID %s", p, id);

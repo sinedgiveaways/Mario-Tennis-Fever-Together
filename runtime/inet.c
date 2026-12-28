@@ -241,20 +241,8 @@ int inet_kick(const char *addr, int block) {
 
 // ---- the players blocked: inet/blocked.txt in the game folder, "<key> <YYYY-MM-DD>[ <name>]" a line, kept from one
 // session to the next (a key is no secret: the player's own public key; the name, the one it had then)
-// The game folder: the program's own (mtf.ini, logs/, profile/ are there too); "." when it cannot be read
-const char *inet_game_dir(void) {
-    static char dir[1024];
-    if (!dir[0]) {
-        if (plat_exe_path(dir, sizeof dir)) {
-            char *cut = strrchr(dir, '\\'), *cut2 = strrchr(dir, '/');
-            if (cut2 > cut) cut = cut2;
-            if (cut) *cut = 0;
-            else dir[0] = 0;
-        }
-        if (!dir[0]) snprintf(dir, sizeof dir, ".");
-    }
-    return dir;
-}
+// The game folder (cfg_game_dir: RecompLauncher's {data}, else the program's; mtf.ini, logs/, profile/ are there too)
+const char *inet_game_dir(void) { return cfg_game_dir(); }
 
 // Internet play's files: in inet/ of the game folder (an update replaces the program's files, not this folder)
 int inet_file(const char *name, char *out, size_t cap) {

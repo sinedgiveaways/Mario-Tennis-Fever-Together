@@ -32,6 +32,30 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 28/12/2026 : **onglet « Together » du menu F1**, ce nom dans toutes les langues : le titre de nos trois jeux et, sous
+  chacun, le lien vers sa page GitHub (une ligne : A ou un clic l'ouvre dans le navigateur ; `menu.cpp tab_together`).
+  **À refaire dans MKW Together et Orbitals Together** (le mainteneur : « on fera la même chose pour mario et
+  orbitals ») : même onglet, mêmes trois liens, d'après `tab_together` (`b3e0085`).
+- 28/12/2026 : **section « Together games » dans le README de nos trois jeux** (le mainteneur), comme l'onglet du F1 :
+  le titre de chaque jeu et, dessous, son lien GitHub. Faite dans Tennis (README.md et README.fr.md, avant la
+  licence) ; **à faire dans MKW Together et Orbitals Together**.
+- 28/12/2026 : **quand le faire dans MKW et Orbitals** (le mainteneur) : seulement quand le dépôt de Mario Tennis Fever
+  Together sera passé en public et sa première release publique faite ; alors la section « Together games » des README
+  et l'onglet Together du F1 des deux autres jeux, en même temps. Pas avant.
+- 28/12/2026 : **les profils comme MKW et Orbitals** (le mainteneur : « a1 et b1 »). A1 : l'onglet Sauvegardes du F1
+  (les profils de sauvegarde de MTF Recomp, `profile/saves/<nom>`, `MTF_SAVE_PROFILE`) est retiré ; les dossiers
+  restent sur le disque, le jeu joue la sauvegarde par défaut du joueur. B1 : le pseudo du jeu est le nom du profil ;
+  un joueur jamais nommé dans Profils garde le nom du jeu par Internet (`inet_game_nickname`), pour que deux PC
+  montrent toujours deux noms (décision du 27/12/2026).
+- 28/12/2026 : **l'image de fond de l'écran de démarrage** est celle du mainteneur
+  (`fond-lanceur-mario-tennis-fever-2542x1452.7z` de `mtf-analysis`), comme MKW et Orbitals ont la leur : dans le
+  programme (`runtime/ui/launcher/images/background.jpg`, exception ajoutée à AGENTS.md). Ombre légère à gauche comme
+  Orbitals ; l'image tenue par le bas pour garder entier son bandeau Remote Play Together, l'état et la
+  version au-dessus.
+- 28/12/2026 : **RecompLauncher comme MKW, tout dans `{data}`** (le mainteneur : « ok go pour le 2 ») : sous
+  RecompLauncher le jeu construit, lit et écrit tout dans `recompdata` (`RECOMPLAUNCHER_DATA`), comme le demande le
+  guide ; hors RecompLauncher rien ne change (tout à côté du programme). Écarté : tout dans `{install}` comme Orbitals
+  (moins de code, mais contraire au guide et à refaire plus tard avec un déplacement des sauvegardes).
 - 27/12/2026 : **« Jeu en ligne » du jeu = le Jeu en local par Internet de la PR #18** (le mainteneur : « sera
   utilisé quand le joueur choisira jeu en ligne en jeu ») : la liste avec ou sans mot de passe, chaque PC son jeu, le
   même build ; jamais les serveurs de Nintendo (AGENTS.md). Le Jeu en local du jeu reste le LAN de la phase 2. À
@@ -236,6 +260,56 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
+## Profils (28/12/2026, Kiro, branche `feat/recomplauncher`)
+
+- Statut : **vérifié** par le mainteneur (`test-70d939c`, 28/12/2026 : « les profils sont là », profil « denis » sur
+  l'écran de démarrage ; le menu F1 et l'onglet Together bons).
+- `runtime/players.c`/`players.h` repris d'Orbitals (`7b26e5c`, clé `MTF_PLAYER`) ; la page partagée
+  `launcher_players.cpp` est maintenant compilée ; ligne « Profil : nom » sur l'écran de démarrage (`PAGE_PLAYERS`).
+  Le premier joueur est `profile/` (la sauvegarde d'avant reste la sienne), les autres `profile/players/<n>/`, un
+  joueur retiré va dans `players/deleted/`. `main.c` : la partie joue `player_active_dir` ; l'écran de démarrage prend
+  `MTF_PROFILE_DIR` ou `<dossier du jeu>/profile` (sous RecompLauncher dans `{data}/profile`, déjà dans `saves`).
+- `ov_nickname` : `nickname.txt` du joueur, sinon `inet_game_nickname`. Onglet Jeu du F1 : plus de sous-onglets, la
+  ligne des succès (ranked/casual) reste en tête.
+- Test : `tests/players/run.py`. À vérifier : créer un profil, jouer avec, voir son nom en jeu et sa sauvegarde à part.
+
+## RecompLauncher (28/12/2026, Kiro, branche `feat/recomplauncher`)
+
+- Statut : **vérifié** par le mainteneur (`test-70d939c`, 28/12/2026 : « tout est bon dans recomplauncher », onglet
+  Developer vert, `inet` compris ; l'image de fond de l'écran de démarrage « parfaite »). Guide suivi :
+  recomplauncher.com/sdk-files/guide.md (« Where your game writes », « prepare », « opens »).
+- **Dossier du jeu** : `cfg_game_dir()` (`runtime/cfg.c`) = `RECOMPLAUNCHER_DATA` (lu en UTF-8 par `plat_getenv`,
+  créé, sans séparateur final) sinon le dossier du programme. Y vont : `mtf-game.dll` (`game_host.c`, `LoadLibraryW` ;
+  ses DLL importées restent à côté du programme, que Windows cherche en premier), `game/`, `profile/` (chemins
+  relatifs de la glue, `main.c in_game_dir`), `shaders/`, `shared-fonts/`, `mtf.ini`, `logs/`, `inet/`,
+  `nvngx_dlss.dll` (NGX reçoit les deux dossiers par `NVSDK_NGX_FeatureCommonInfo.PathListInfo`, la structure de MKW
+  `vk_temporal.c`). Les caches (`pipeline-cache.bin`, `mesa-cache`, `cloudflared.exe`) passent par `cfg_cache_path` :
+  `{data}/cache/` sous RecompLauncher, que ses sauvegardes ignorent ; hors RecompLauncher à leur place d'avant.
+  `cache/steam-appid` suit le dossier du jeu. Restent à côté du programme : `internet/`, `steam_api64.dll`, `setup/`,
+  `test-builds.key` (canal de test, coupé sous RecompLauncher).
+- **Préparation** : `tools/prepare/prepare.py --recomplauncher` (`RecompLauncherReporter`) écrit
+  `progress <0..1> <texte>`, `wrong-input game <raison>` (dossier sans le jeu, fichier absent, `.nup` refusé par
+  `nup_audit` : sa dernière ligne), `progress 1 Already built` quand aucune étape hors check/finish n'a tourné, la
+  raison d'un échec en dernier. `--game {data} --runtime {install}` ; `--accept-nvidia-license` = DLSS.
+  `recomplauncher-ready` est retiré au début et écrit à la fin. L'installateur ne copie que `mtf-game.dll` dans un
+  dossier du jeu distinct du programme (`separate_game_folder`) et retire les variables `RECOMPLAUNCHER*` de
+  l'environnement de ses outils (sinon le premier build de l'étape capture lirait le `mtf.ini` du joueur et écrirait
+  dans `{data}`).
+- **Manifeste** : `tools/recomplauncher.json`, mis en haut du zip par `make_release.py` avec `"--port", VERSION` à la
+  fin des arguments (lu par `launcher_setup.cpp tools_match`). `start` = `Mtf-together.exe --play`, `opens: game` ;
+  copie vérifiée par `nup_build_id` `104bce6874603701` (le `main` de 1.1.1, `profiles/…/profile.json`) ; `done` sous
+  `{data}` ; `keeps_copy` avec `folders.game` = `{data}/game` ; `saves` `{data}/profile` et `{data}/inet` ; option
+  NVIDIA DLSS avec licence ; réglages : mode fenêtre, résolution, V-Sync, format, upscaling, HDR (clés en majuscules
+  comme les écrit le menu F1). Validé contre le schéma de recomplauncher.com (0 erreur, comme ceux de MKW et Orbitals).
+- Tests : `tests/recomplauncher/run.py` (dossier du jeu, lignes de la préparation, côté installateur, manifeste dont
+  les réglages vérifiés contre `cfg_meta`), `tests/steam` (le cache de l'App ID dans le dossier du jeu, plus à côté du
+  programme). Pas de déplacement depuis l'ancien emplacement : le jeu n'était pas encore installable par RecompLauncher.
+- À vérifier par le mainteneur : installation depuis RecompLauncher (préparation, Play direct en jeu, onglet Developer),
+  puis un lancement hors RecompLauncher qui doit rester comme avant.
+- Essai du mainteneur (`test-ea448fd`, 28/12/2026) : l'onglet Developer tout vert sauf `recompdata\inet` « isn't there
+  yet » après une partie (créé seulement au premier jeu par Internet, comme MKW au début). Corrigé : `cfg_game_dir` crée
+  `{data}/profile` et `{data}/inet` au démarrage sous RecompLauncher (test dans `tests/recomplauncher`).
 
 ## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
 

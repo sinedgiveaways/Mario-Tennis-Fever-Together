@@ -1,0 +1,132 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Mario Tennis Fever Together",
+  "repo": "sinedgiveaways/Mario-Tennis-Fever-Together",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Mario Tennis Fever with update 1.1.1 (.nup, or a folder with exefs and romfs)",
+      "help": "Dumped from your own Switch 2. A .nup with the base game and the 1.1.1 update is set up in one go.",
+      "formats": [
+        { "type": "file", "extensions": ["nup"] },
+        { "type": "folder" }
+      ],
+      "check": { "nup_build_id": "104bce6874603701" }
+    }
+  ],
+  "start": {
+    "program": ["Mtf-together.exe"],
+    "args": ["--play"],
+    "opens": "game"
+  },
+  "prepare": {
+    "program": ["setup/python/python.exe"],
+    "args": [
+      "-I", "{install}/setup/src/tools/prepare/prepare.py", "--recomplauncher",
+      "--source={input:game}", "--game", "{data}", "--runtime", "{install}"
+    ],
+    "label": "The game code and its shaders, built from your copy (20 minutes to over an hour)",
+    "done": ["{data}/recomplauncher-ready", "{data}/mtf-game.dll", "{data}/shaders", "{data}/game"],
+    "keeps_copy": true,
+    "options": [
+      {
+        "id": "dlss",
+        "label": "NVIDIA DLSS",
+        "note": "Downloads NVIDIA's nvngx_dlss.dll (about 60 MB) from NVIDIA's DLSS SDK during the setup, for DLAA and the DLSS modes.",
+        "gpu": "nvidia",
+        "os": ["windows"],
+        "args": ["--accept-nvidia-license"],
+        "license": { "name": "NVIDIA RTX SDKs license", "url": "https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt" }
+      }
+    ]
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/mtf.ini" }] }
+  ],
+  "saves": ["{data}/profile", "{data}/inet"],
+  "folders": {
+    "game": [{ "path": "{data}/game" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [
+    { "id": "logs", "label": "Open Logs Folder", "open": "logs" }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } }
+  },
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window Mode",
+      "help": "Borderless covers the monitor without changing its mode. The F11 key switches in the game too.",
+      "group": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "WINDOW_MODE": "windowed" } },
+        { "label": "Borderless", "set": { "WINDOW_MODE": "borderless" } },
+        { "label": "Full Screen", "set": { "WINDOW_MODE": "fullscreen" } }
+      ],
+      "defaults": { "WINDOW_MODE": "windowed" }
+    },
+    {
+      "id": "output",
+      "label": "Resolution",
+      "help": "The picture the game draws. Automatic follows the display.",
+      "group": "Display",
+      "choices": [
+        { "label": "Automatic", "set": { "OUTPUT_RES": "auto" } },
+        { "label": "720p", "set": { "OUTPUT_RES": "720" } },
+        { "label": "1080p", "set": { "OUTPUT_RES": "1080" } },
+        { "label": "1440p", "set": { "OUTPUT_RES": "1440" } },
+        { "label": "2160p", "set": { "OUTPUT_RES": "2160" } }
+      ],
+      "defaults": { "OUTPUT_RES": "auto" }
+    },
+    {
+      "id": "present",
+      "label": "V-Sync",
+      "help": "Mailbox shows no tearing with the lowest latency, V-Sync is the classic one, Off can tear.",
+      "group": "Display",
+      "choices": [
+        { "label": "Mailbox", "set": { "VK_PRESENT": "mailbox" } },
+        { "label": "V-Sync", "set": { "VK_PRESENT": "fifo" } },
+        { "label": "Off", "set": { "VK_PRESENT": "immediate" } }
+      ],
+      "defaults": { "VK_PRESENT": "mailbox" }
+    },
+    {
+      "id": "ultrawide",
+      "label": "Aspect Ratio",
+      "help": "Wider than 16:9 shows more of the court instead of stretching it.",
+      "group": "Display",
+      "choices": [
+        { "label": "16:9", "set": { "ULTRAWIDE": "off" } },
+        { "label": "21:9", "set": { "ULTRAWIDE": "21:9" } },
+        { "label": "32:9", "set": { "ULTRAWIDE": "32:9" } }
+      ],
+      "defaults": { "ULTRAWIDE": "off" }
+    },
+    {
+      "id": "upscaler",
+      "label": "Upscaling",
+      "help": "FSR 1 sharpens the picture when the window is larger than the game's picture.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "FSR", "set": { "UPSCALER": "fsr" } },
+        { "label": "Bilinear", "set": { "UPSCALER": "bilinear" } }
+      ],
+      "defaults": { "UPSCALER": "fsr" }
+    },
+    {
+      "id": "hdr",
+      "label": "HDR",
+      "help": "HDR10 output for an HDR display. Read when the game starts.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Off", "set": { "HDR": "0" } },
+        { "label": "On", "set": { "HDR": "1" } }
+      ],
+      "defaults": { "HDR": "0" }
+    }
+  ]
+}

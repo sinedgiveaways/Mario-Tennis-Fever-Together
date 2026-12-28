@@ -23,6 +23,7 @@
 #include "ui/launcher/launcher.h"
 #include "ui/launcher/launcher_firewall.h"
 #include "platform/platform.h"
+#include "players.h"
 #include "sha256.h"
 #include "steam_rpt.h"
 
@@ -32,8 +33,8 @@
 unsigned rt_trace;
 
 // Log file. A game run whose stderr is not a file already (started from Explorer, a shortcut or a console) also
-// writes its log to logs\mtf-together-<date>-<time>.log next to mtf-recomp.exe, so a player has one to attach to a
-// report; a run with `2> file` keeps that file. Each start has its own name, as the diagnostics do (the maintainer,
+// writes its log to logs\mtf-together-<date>-<time>.log of the game folder (cfg_game_dir), so a player has one to
+// attach to a report; a run with `2> file` keeps that file. Each start has its own name, as the diagnostics do (the maintainer,
 // 26/12/2026: two logs sent one after the other must never be confused); the LOG_KEEP newest stay. A file stops at 64 MiB
 // (MTF_TRACE can write that much). Lines from before log_open wait in a static buffer: mem_init runs first so that
 // nothing else lands in the guest address space, and an earlier open would put the CRT's heap there.
@@ -109,10 +110,10 @@ static int log_name_cmp(const void *a, const void *b) { return strcmp(a, b); }
 static void log_open_as(int game, const char *prefix) {
     char dir[PLAT_PATH_MAX * 3], from[PLAT_PATH_MAX * 3 + 80];
     char *cut = NULL;
-    if (game && !plat_stderr_path(dir, sizeof dir) && plat_exe_path(dir, sizeof dir)) {
-        cut = plat_last_sep(dir);
-        char *f = strrchr(dir, '/');
-        if (f > cut) cut = f;
+    // logs/ of the game folder (cfg_game_dir: RecompLauncher's {data}, else beside the program)
+    if (game && !plat_stderr_path(dir, sizeof dir) && strlen(cfg_game_dir()) < sizeof dir - sizeof "/logs") {
+        strcpy(dir, cfg_game_dir());
+        cut = dir + strlen(dir);
     }
     if (cut && (size_t)(cut - dir) + sizeof "/logs" <= sizeof dir) {
         strcpy(cut, "/logs");
@@ -516,18 +517,14 @@ static int probe_crash(int null) {
 }
 
 // A default content path the glue wrote relative (an installed folder: recomp/glue.py --portable) is taken from the
-// folder of mtf-recomp.exe, so the folder can be moved; an absolute one (a developer build) is used as it is.
-static const char *beside_exe(const char *path) {
+// game folder (cfg_game_dir: RecompLauncher's {data}, else the program's), so the folder can be moved; an absolute one
+// (a developer build) is used as it is.
+static const char *in_game_dir(const char *path) {
     if (!path || !*path || path[0] == '/' || path[0] == '\\' || path[1] == ':') return path;
     static char buf[3][PLAT_PATH_MAX];
     static int next;
-    char exe[PLAT_PATH_MAX];
-    int len = plat_exe_path(exe, sizeof exe);
-    char *cut = len && len < (int)sizeof exe ? plat_last_sep(exe) : NULL;
-    if (!cut) return path;
-    *cut = 0;
     char *b = buf[next++ % 3];
-    snprintf(b, PLAT_PATH_MAX, "%s/%s", exe, path);
+    if (snprintf(b, PLAT_PATH_MAX, "%s/%s", cfg_game_dir(), path) >= PLAT_PATH_MAX) return path;
     return b;
 }
 
@@ -560,6 +557,13 @@ static int want_launcher(int argc, char **argv) {
 
 static int run_launcher(void) {
     cfg_init();   // mtf.ini: the menu language
+    // the players (Profiles page) live in the profile folder the game will use: MTF_PROFILE_DIR, else profile/ of the
+    // game folder, as the glue's relative default (no mtf-game.dll is loaded here to ask)
+    static char profile[PLAT_PATH_MAX * 3 + 16];
+    const char *dir = cfg_get("MTF_PROFILE_DIR");
+    if (dir && *dir) snprintf(profile, sizeof profile, "%s", dir);
+    else snprintf(profile, sizeof profile, "%s/profile", cfg_game_dir());
+    launcher_set_profile(profile);
     log_open_as(1, "mtf-together-launcher-");
     rt_log("version: Mario Tennis Fever Together %s (start screen)", rt_port_version);
     if (launcher_run() != LAUNCHER_PLAY) return 0;
@@ -588,13 +592,13 @@ int main(int argc, char **argv) {
     rt_log("power: %s", plat_power_full() ? "OS power throttling off (EcoQoS, timer resolution in the background)"
                                           : "OS power throttling: the opt-out was refused");
 #ifdef _WIN32
-    const char *def_profile = beside_exe(rt_default_profile);
+    const char *def_profile = in_game_dir(rt_default_profile);
 #else
     const char *def_profile = rt_default_profile[0] && rt_default_profile[1] == ':'
-                                  ? beside_exe("profile")
-                                  : beside_exe(rt_default_profile);
+                                  ? in_game_dir("profile")
+                                  : in_game_dir(rt_default_profile);
 #endif
-    cfg = (RtConfig){.exefs = beside_exe(rt_default_exefs), .romfs = beside_exe(rt_default_romfs),
+    cfg = (RtConfig){.exefs = in_game_dir(rt_default_exefs), .romfs = in_game_dir(rt_default_romfs),
                      .profile = def_profile,
                      .gpu = cfg_get("MTF_GPU")};
     if (cfg_get("MTF_EXEFS")) cfg.exefs = cfg_get("MTF_EXEFS");
@@ -618,6 +622,11 @@ int main(int argc, char **argv) {
     }
     log_open(!mode);
     if (!mode) {
+        // the player the start screen's Profiles page picked (players.h): its account, nickname and save
+        static char player_profile[PLAT_PATH_MAX * 3];
+        player_active_dir(cfg.profile, player_profile, sizeof player_profile);
+        cfg.profile = player_profile;
+        rt_log("players: profile folder %s", cfg.profile);
         // Remote Play Together (MTF_STEAM_APPID): before the boot creates the Vulkan device (the overlay) and scans
         // the gamepads (Steam's virtual ones); a game run only, not the probes or the start screen
         steam_rpt_start();

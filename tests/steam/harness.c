@@ -95,7 +95,10 @@ size_t plat_getenv(const char *name, char *out, size_t cap) {
     return strlen(v);
 }
 int plat_setenv(const char *name, const char *value) { return value ? !setenv(name, value, 1) : !unsetenv(name); }
-int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "%s/Mtf-together.exe", g_dir) < (int)cap; }
+// the program in program/ of the case's folder, the game folder (cfg_game_dir: RecompLauncher's {data}) the folder
+// itself: the App ID cache is the game's, steam_api64.dll the program's
+int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "%s/program/Mtf-together.exe", g_dir) < (int)cap; }
+const char *cfg_game_dir(void) { return g_dir; }
 int plat_fs_mkdir(const char *path) { return mkdir(path, 0755) == 0; }
 const char *plat_user_locale(void) { return "en-US"; }
 

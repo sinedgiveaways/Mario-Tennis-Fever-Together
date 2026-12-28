@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -118,6 +119,18 @@ STEAM_DLL = ROOT / "build" / "steam" / "steam_api64.dll"
 # Internet play's helper: its scripts (internet/), and Node.js with its npm packages fetched by tools/nodelib.py
 INTERNET_SCRIPTS = ("lan_peer.cjs", "lan_route.cjs", "lan_lobby.cjs", "README.md")
 INTERNET_NODE = ROOT / "build" / "internet"
+# RecompLauncher's file (recomplauncher.com/sdk-files/guide.md): at the top of the zip, beside the program
+LAUNCHER_MANIFEST = ROOT / "tools" / "recomplauncher.json"
+
+
+def launcher_manifest() -> str:
+    """tools/recomplauncher.json with the program's version after its setup's arguments ("--port", VERSION): the start
+    screen reads it to tell a setup/ left by another version (runtime/ui/launcher/launcher_setup.cpp tools_match), and
+    prepare.py keeps it. VERSION, as the runtime's own (build_runtime_lib), so that a test build's matches too."""
+    manifest = json.loads(LAUNCHER_MANIFEST.read_text(encoding="utf-8"))
+    port = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").is_file() else "0.1.0"
+    manifest["prepare"]["args"] += ["--port", port]
+    return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
 
 
 def python_pth(text: str) -> str:
@@ -137,18 +150,21 @@ def make_windows_zip(version: str, out_dir: Path, bundle_dir: Path) -> Path:
         steam_api64.dll               Steam's library for Remote Play Together, when tools/steamlib.py fetched it
         internet/                     internet play's helper (runtime/inet_win.c): its scripts, and runtime/node.exe
                                       and node_modules/ when tools/nodelib.py fetched them
+        recomplauncher.json           RecompLauncher's file (tools/recomplauncher.json, with the version)
         LICENSE, README.md, THIRD_PARTY_NOTICES.md, licenses/
         setup/python, llvm, bin, deps  the tools the start screen's setup runs (bin: ninja and the shader translator)
         setup/src/                     installer/, profiles/, recomp/, runtime/, tools/, CMakeLists.txt, VERSION:
                                        what tools/prepare/prepare.py builds the game from
 
-    The setup builds the game into the same folder: mtf-game.dll, game/, shaders/, profile/, mtf.ini, logs/."""
+    The setup builds the game into the same folder: mtf-game.dll, game/, shaders/, profile/, mtf.ini, logs/; under
+    RecompLauncher into its recompdata/ ({data}, runtime/cfg.c cfg_game_dir)."""
     win_zip = out_dir / f"mario-tennis-fever-together-{version}-windows-x64.zip"
     top = Path("Mtf-together")   # always the same folder once extracted (the maintainer, 26/12/2026): no version in it
     if win_zip.exists():
         win_zip.unlink()
     deps_bin = bundle_dir / "deps" / "bin"
     with zipfile.ZipFile(win_zip, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf:
+        zf.writestr(str(top / "recomplauncher.json"), launcher_manifest())
         for rel in ROOT_FILES:
             if (ROOT / rel).is_file():
                 zf.write(ROOT / rel, top / rel)

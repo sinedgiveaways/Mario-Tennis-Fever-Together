@@ -34,6 +34,7 @@ This repository holds the full source code: anyone can fork it to improve it ([s
 10. [If something goes wrong](#10-if-something-goes-wrong)
 11. [Fork and improve the project](#11-fork-and-improve-the-project)
 12. [Patch notes](#12-patch-notes)
+- [Together games](#together-games)
 
 ---
 
@@ -80,6 +81,11 @@ In the game, **F1** opens the settings menu ([part 9](#9-the-f1-menu)). New buil
 offers each one, and the setup then redoes only what changed. The start screen also offers to allow the game in
 Windows' firewall, for Jeu en local.
 
+**With [RecompLauncher](https://recomplauncher.com)**: add the game, pick your `.nup` (or the folder) when it asks, and
+it runs the same setup by itself; tick **NVIDIA DLSS** there if you want it. **Play** then opens the game straight
+away, and RecompLauncher installs the new versions. The game, its settings, saves and logs are in the `recompdata`
+folder of the game's folder, which RecompLauncher keeps through updates and backs up.
+
 ## 4. Features
 
 ### Playing together
@@ -107,6 +113,8 @@ Windows' firewall, for Jeu en local.
 - A frame rate limit from 30 to 120 frames a second, or your monitor's.
 
 ### Comfort
+- **Profiles**, as on a console: **Profile** on the start screen gives each player of the PC their own name and save;
+  the game shows that name.
 - The game's 14 languages; the F1 menu in English or French.
 - **Automatic updates**: the start screen offers the new build and installs it.
 - Mode dynamique and GameShare's Commandes dynamiques are turned off: they need the console's motion controllers.
@@ -216,12 +224,13 @@ PCs. The line under each setting says what it does and when it applies.
 |---|---|
 | **Screen** | window mode and size, graphics card, presentation, frame rate limit, performance overlay |
 | **Graphics** | output resolution, wide screens, field of view, 3D resolution, quality preset, DLAA and DLSS, FSR 1, SMAA, colours, HDR |
-| **Game** | the game's language, TV or handheld mode; **Save Profiles** |
+| **Game** | the game's language, TV or handheld mode; whether this save still earns achievements |
 | **Sound** | volume, speakers (stereo or 5.1) |
 | **Controls** | button layout and icons, rumble, motion, stick dead zone, remapping |
 | **Multiplayer** | **Steam Remote Play Together**; **Online play in a browser**; **Jeu en local over the internet** |
 | **Menu** | the menu's language |
 | **Advanced** | the engine's troubleshooting settings |
+| **Together** | our three games, MKW Together, Orbitals Together and Mario Tennis Fever Together, each with the link to its GitHub page |
 
 ## 10. If something goes wrong
 
@@ -288,6 +297,21 @@ No version is published yet. What the test builds bring, newest first:
   Jeu en local; the password of Jeu en local over the internet fixed; the F1 menu's new colours.
 - **27/12/2026**: **Jeu en local** between PCs on one network, then **over the internet** with a public list of games;
   the firewall rule from the start screen; Steam Remote Play Together and online play in a browser.
+
+---
+
+## Together games
+
+Our three games, to play with your friends:
+
+**MKW Together**\
+https://github.com/sinedgiveaways/mkw-remote-together
+
+**Orbitals Together**\
+https://github.com/sinedgiveaways/Orbitals-Together
+
+**Mario Tennis Fever Together**\
+https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together
 
 ---
 

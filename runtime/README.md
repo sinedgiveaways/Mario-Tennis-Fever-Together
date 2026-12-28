@@ -94,6 +94,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ov_resolution.c` | The game's resolution: its output (window textures and HUD) and its 3D scene |
 | `ov_switch2.c` | SDK functions of the Switch 2 (SDK 20, "Ounce") beyond the Switch 1 SDK's |
 | `ov_system.c` | System service overrides: nn::oe, applet, am, prepo, nfp, err, aoc, pctl, diag, account, time and pl, and the six observers |
+| `players.c`, `players.h` | The players of one install (the start screen's Profiles page, from Orbitals Together): the first is `profile/`, the others `profile/players/<n>/`, each its own account, nickname (`nickname.txt`) and save; mtf.ini's `PLAYER` names the one played |
 | `perfmon.c` | Performance overlay numbers (runtime/perfmon.h) |
 | `perfmon.h` | Performance overlay numbers (runtime/perfmon.c) |
 | `platform/` | The OS layer of the runtime: threads, time, locks, files. |

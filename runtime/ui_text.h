@@ -269,6 +269,10 @@ typedef enum {
     UI_MENU_TAB_MULTIPLAYER,
     UI_MENU_TAB_MENU,
     UI_MENU_TAB_ADVANCED,
+    // the Together tab (ui/menu.cpp tab_together): its name, "Together" in every language (the maintainer, 28/12/2026),
+    // the help of a game's link row and the note when the browser did not open
+    UI_MENU_TAB_TOGETHER, UI_MENU_TOGETHER_INTRO, UI_MENU_TOGETHER_LINK_DESC, UI_MENU_TOGETHER_OPENED,
+    UI_MENU_TOGETHER_FAILED,
     UI_MENU_TITLE,
     UI_MENU_VERSION,
     UI_MENU_RESTART_PENDING,
@@ -349,13 +353,7 @@ typedef enum {
     UI_MENU_MP_P1, UI_MENU_MP_P2, UI_MENU_MP_P3, UI_MENU_MP_P4,
     UI_MENU_MP_PLAYER_DESC,
     UI_MENU_MP_AUTO, UI_MENU_MP_NONE, UI_MENU_MP_KEYBOARD,
-    // Save Profiles & Achievements
-    UI_MENU_GAME_SETTINGS, UI_MENU_GAME_SAVES,
-    UI_MENU_SAVE_DESC,
-    UI_MENU_SAVE_ACTIVE, UI_MENU_SAVE_SELECTED,
-    UI_MENU_SAVE_CLEAN, UI_MENU_SAVE_TAINTED,
-    UI_MENU_SAVE_SELECT, UI_MENU_SAVE_NEW_BTN, UI_MENU_SAVE_CLONE_BTN, UI_MENU_SAVE_DELETE_BTN,
-    UI_MENU_SAVE_NAME_LABEL,
+    // the Game tab: whether this save may still earn achievements
     UI_MENU_ACH_STATUS_RANKED, UI_MENU_ACH_STATUS_CASUAL,
     // the start screen (ui/launcher/launcher.cpp)
     UI_LAUNCH_SUBTITLE,
@@ -363,6 +361,10 @@ typedef enum {
     UI_LAUNCH_FILES,
     UI_LAUNCH_QUIT,
     UI_LAUNCH_BACK,
+    // the Profiles page (ui/launcher/launcher_players.cpp, players.h): PLAYER "...: %s" (the main page's row, the
+    // name), CONFIRM "... %s ..." (the name)
+    UI_LAUNCH_PLAYERS, UI_LAUNCH_PLAYER, UI_PLAYER_NOTE, UI_PLAYER_NAME_HINT, UI_PLAYER_CHOOSE, UI_PLAYER_CHOSEN,
+    UI_PLAYER_NEW, UI_PLAYER_REMOVE, UI_PLAYER_CONFIRM, UI_PLAYER_FAILED,
     UI_LAUNCH_FILES_READY,
     UI_LAUNCH_FILES_MISSING,
     UI_LAUNCH_FILES_HELP,

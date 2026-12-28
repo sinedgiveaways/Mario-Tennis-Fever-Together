@@ -86,7 +86,7 @@ int inet_asking(void);      // a player: a pick waits for its answer (the Join r
 int inet_host_ping(void);   // a friend: its round trip to the host in ms, -1 not yet or not a friend
 // The Internet LAN's file name in inet/ of the game folder (the folder made): blocked.txt, identity.key. 0 too long.
 int inet_file(const char *name, char *out, size_t cap);
-const char *inet_game_dir(void);   // the game folder: the program's
+const char *inet_game_dir(void);   // the game folder (cfg_game_dir)
 // ---- a host's friends and the players it blocked. A public player is known by its own key (the identity line: the
 // same from one session to the next, seen by the host only), shown by its first four letters.
 #define INET_FRIENDS 3

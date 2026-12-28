@@ -8,7 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cfg.h"
 #include "game_abi.h"
+#include "platform/platform.h"
 
 #ifndef MTF_PORT_VERSION
 #define MTF_PORT_VERSION "0.1.0"
@@ -49,16 +51,15 @@ static void game_host_bind(const MtfGameDesc *d) {
 
 #ifdef MTF_RUNTIME_SPLIT
 void game_host_load(void) {
-    char path[MAX_PATH];
-    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
-    if (!n || n >= MAX_PATH) rt_fatal("game_host: GetModuleFileNameA failed");
-    char *s = strrchr(path, '\\');
-    char *f = strrchr(path, '/');
-    if (f && (!s || f > s)) s = f;
-    if (!s) rt_fatal("game_host: bad exe path %s", path);
-    snprintf(s + 1, sizeof path - (size_t)(s + 1 - path), "mtf-game.dll");
+    // in the game folder (cfg_game_dir: RecompLauncher's {data}, else beside the program); the DLLs it imports
+    // (the program itself, libc++, SDL...) stay beside the program, which Windows searches first
+    char path[PLAT_PATH_MAX * 3 + 16];
+    snprintf(path, sizeof path, "%s/mtf-game.dll", cfg_game_dir());
+    wchar_t wpath[PLAT_PATH_MAX * 3 + 16];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, (int)(sizeof wpath / sizeof *wpath)))
+        rt_fatal("game_host: bad path %s", path);
 
-    HMODULE dll = LoadLibraryA(path);
+    HMODULE dll = LoadLibraryW(wpath);
     if (!dll) rt_fatal("game_host: could not load %s (Windows error %lu)", path, (unsigned long)GetLastError());
 
     typedef const MtfGameDesc *(*DescFn)(void);

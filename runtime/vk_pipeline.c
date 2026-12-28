@@ -32,7 +32,7 @@
 // binding strides only); and, where VK_EXT_extended_dynamic_state3 offers them, depth clamp, polygon mode, blend enables,
 // equations, write masks and alpha to coverage. The key holds the rest: shaders, target formats, sample count, topology
 // class, depth clip mode, logic op and what is not dynamic on the GPU. The VkPipelineCache persists to
-// pipeline-cache.bin next to mtf-recomp.exe (MTF_PIPELINE_CACHE overrides the path).
+// pipeline-cache.bin in the game folder, its cache/ under RecompLauncher (MTF_PIPELINE_CACHE overrides the path).
 // Contains adapted code under the MIT licence: authors and licence texts in THIRD_PARTY_NOTICES.md.
 #include <stdio.h>
 #include <stdlib.h>
@@ -142,8 +142,8 @@ static uint64_t key_hash(const void *k, size_t n) { return nvn_hm_hash(k, (uint3
 // Serializes P.cache access across pipe_worker threads and autosave to avoid nvgpucomp64.dll GPL race crashes.
 static PlatMutex cache_lock = PLAT_MUTEX_INIT;
 
-// The cache file lives next to mtf-recomp.exe, so every build dir (the main build and each private fork) has its own:
-// forks that shared build\v121's cache broke each other's runs (2026-10-22).
+// The cache file lives in the game folder (beside the program but under RecompLauncher), so every build dir (the main
+// build and each private fork) has its own: forks that shared build\v121's cache broke each other's runs (2026-10-22).
 static void cache_path_init(void) {
     const char *cfg_path = cfg_get("MTF_PIPELINE_CACHE");
     if (cfg_path && *cfg_path && strlen(cfg_path) < sizeof P.cache_path) {
@@ -151,13 +151,8 @@ static void cache_path_init(void) {
         return;
     }
     P.cache_path[0] = 0;
-    char exe[PLAT_PATH_MAX * 2];
-    int n = plat_exe_path(exe, sizeof exe);
-    if (!n || n >= sizeof exe) return;
-    char *cut = plat_last_sep(exe);
-    if (!cut) return;
-    *cut = 0;
-    snprintf(P.cache_path, sizeof P.cache_path, "%s/pipeline-cache.bin", exe);
+    // in the game folder; under RecompLauncher in its cache/, which backups and cloud saves leave out
+    if (!cfg_cache_path("pipeline-cache.bin", P.cache_path, sizeof P.cache_path)) P.cache_path[0] = 0;
 }
 
 // Cache data whose header names another device or driver is dropped before Vulkan sees it.

@@ -33,6 +33,7 @@ UPDATE = '327680'   # 1.1.1
 EXE = 'Mtf-together.exe' if IS_WIN else 'Mtf-together'
 IMPLIB = 'libmtf-together.dll.a'   # tools/make_release.py writes it beside libmtfrt.a
 LEGACY_EXE = ('mtf-recomp.exe', 'mtf-recomp.exe.old')   # the program's earlier name, removed by Finish
+GAME_DLL = 'mtf-game.dll'   # the game's code, which the program loads from the game folder (runtime/game_host.c)
 # The game's build rules (_write_build_ninja: compiler flags, the link of mtf-game.dll): change this when they change,
 # so that the next setup builds the game again (game_build_hash)
 BUILD_RULES = 'build-rules-1'
@@ -58,6 +59,14 @@ GIB = 1024 ** 3
 
 
 # ---- helpers ---------------------------------------------------------------------------------------------------------
+
+def separate_game_folder(ctx):
+    """The game folder is not the program's: RecompLauncher's {data} (prepare.py --runtime names the program's folder).
+    Only the game's own DLL is built into it; the program and the DLLs it loads stay in the release beside it, which
+    Windows searches first (runtime/game_host.c, cfg_game_dir)."""
+    runtime = getattr(ctx.options, 'runtime', None)
+    return IS_WIN and runtime is not None and Path(runtime).resolve() != ctx.dest.resolve()
+
 
 def game(ctx):
     return ctx.dest / 'game'
@@ -133,7 +142,10 @@ def tool_env(ctx):
     """The environment of every tool. A release keeps the player's own PATH out of the build: a compiler or a library
     installed on the PC must not change what gets built."""
     lay = ctx.layout
-    env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1', MTF_LLVM_MINGW_ROOT=str(lay.llvm),
+    # RecompLauncher's variables are for the game: with RECOMPLAUNCHER_DATA the capture step's first build would read the
+    # player's mtf.ini and write its logs and caches into {data} (runtime/cfg.c cfg_game_dir) instead of the temp folder
+    env = {k: v for k, v in os.environ.items() if not k.startswith('RECOMPLAUNCHER')}
+    env = dict(env, PYTHONUTF8='1', PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1', MTF_LLVM_MINGW_ROOT=str(lay.llvm),
                MTF_GENERATED_ROOT=str(ctx.temp), MTF_CONTENT_ROOT=str(game(ctx)))   # where game-derived output may go
     if not lay.dev:
         if os.name == 'nt':
@@ -558,7 +570,7 @@ def _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=Fals
     lines.append('  extra = -DMTF_GAME_DLL' if split_rt else '  extra = ')
     objs.append(glue_obj)
 
-    target_bin = out / ('mtf-game.dll' if split_rt else EXE)
+    target_bin = out / (GAME_DLL if split_rt else EXE)
     rsp_file.write_text('\n'.join(f'"{o.as_posix()}"' for o in objs) + '\n', encoding='utf-8')
     lines.append(f'build {esc(target_bin.as_posix())}: link ' + ' '.join(esc(o.as_posix()) for o in objs))
     lines.append(f'default {esc(target_bin.as_posix())}')
@@ -595,7 +607,7 @@ def build(ctx, step, modules, out, portable):
         march = '-march=x86-64-v2' if lvl == 'v2' else '-march=x86-64-v3'
         cpu_def = 'RT_CPU_LEVEL=2' if lvl == 'v2' else 'RT_CPU_LEVEL=3'
         target_bin = _write_build_ninja(lay, tree, dirs, glue, out, march, cpu_def, portable=portable)
-        split_rt = (target_bin.name == 'mtf-game.dll')
+        split_rt = (target_bin.name == GAME_DLL)
         run_tool(ctx, step, [lay.ninja, '-C', tree, '-j', ctx.options.jobs], 'ninja-build', phase='compile',
                  progress=(NINJA_LINE, 'objects'))
         if IS_WIN:
@@ -727,7 +739,7 @@ class Build(Step):
         return fingerprint('build-2', ctx.keys['lift'], ctx.keys['lift-nro'], game_build_hash(ctx.layout), cpu_level())
 
     def current(self, ctx, record):
-        return (ctx.dest / EXE).is_file()
+        return (ctx.dest / (GAME_DLL if separate_game_folder(ctx) else EXE)).is_file()
 
     def run(self, ctx):
         out = ctx.temp / 'bin'
@@ -763,8 +775,11 @@ class Build(Step):
                     else:
                         raise
 
+        separate = separate_game_folder(ctx)
         for f in out.iterdir():
-            if IS_WIN:
+            if separate:
+                keep = f.name == GAME_DLL
+            elif IS_WIN:
                 keep = f.suffix.lower() in ('.exe', '.dll') and f.name != DLSS_DLL
             else:
                 keep = (f.name == EXE or '.so' in f.name) and not f.name.startswith('libvulkan.')
