@@ -29,9 +29,11 @@
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/launcher_update.h"
 
-// The logo (images/logo.png) is built into the program and decoded by stb_image (third_party/stb, public domain / MIT)
+// The logo (images/logo.png) and the main page's picture (images/background.jpg) are built into the program and
+// decoded by stb_image (third_party/stb, public domain / MIT)
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #define STBI_NO_STDIO
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
@@ -43,6 +45,9 @@
 #pragma clang diagnostic ignored "-Wc23-extensions"   // #embed in C++
 static const unsigned char kLogoPng[] = {
 #embed "images/logo.png"
+};
+static const unsigned char kBackgroundJpg[] = {
+#embed "images/background.jpg"
 };
 #pragma clang diagnostic pop
 
@@ -63,6 +68,8 @@ static struct {
     SDL_Window *win;
     SDL_Renderer *ren;
     SDL_Texture *logo;
+    SDL_Texture *backdrop;     // images/background.jpg; NULL when it does not decode (the page's flat colour)
+    int backdrop_w, backdrop_h;
     ImGuiStyle base_style;
     float scale;
     ImFont *body, *head, *big, *item;
@@ -118,11 +125,13 @@ static bool setup_from_other_version(void) {
     return other;
 }
 
-// The logo as a texture of the window's renderer; NULL when it does not decode (the title shows alone).
-static SDL_Texture *logo_texture(SDL_Renderer *ren) {
+// A built-in picture as a texture of the window's renderer, its size in w and h; NULL when it does not decode.
+static SDL_Texture *image_texture(SDL_Renderer *ren, const unsigned char *data, int size, int *out_w, int *out_h) {
     int w = 0, h = 0, n = 0;
-    unsigned char *px = stbi_load_from_memory(kLogoPng, (int)sizeof kLogoPng, &w, &h, &n, 4);
+    unsigned char *px = stbi_load_from_memory(data, size, &w, &h, &n, 4);
     if (!px) return nullptr;
+    if (out_w) *out_w = w;
+    if (out_h) *out_h = h;
     SDL_Surface *s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4);
     SDL_Texture *t = s ? SDL_CreateTextureFromSurface(ren, s) : nullptr;
     if (t) SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
@@ -327,6 +336,20 @@ static void test_builds_section(float act_h) {
 }
 
 // ---- the main page
+// Its picture (images/background.jpg, the maintainer's, 28/12/2026) covers the window, scaled to fill it and held at its
+// bottom, so that the Remote Play Together band drawn in it stays whole in a wider window (only the sky is cut); a light
+// shade on the left under the menu, as Orbitals Together's (launcher_backdrop.cpp). Its top in the window and its height
+// in *top and *height.
+static constexpr float kBackdropBand = 0.85f;   // where the picture's band starts, as a share of its height
+static void backdrop_draw(ImDrawList *dl, float w, float h, float *top, float *height) {
+    float k = fmaxf(w / L.backdrop_w, h / L.backdrop_h), sw = L.backdrop_w * k, sh = L.backdrop_h * k;
+    float x = (w - sw) * 0.5f, y = h - sh;
+    dl->AddImage((ImTextureID)(intptr_t)L.backdrop, ImVec2(x, y), ImVec2(x + sw, y + sh));
+    ImU32 dark = IM_COL32(8, 12, 24, 120), none = IM_COL32(8, 12, 24, 0);
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(w * 0.40f, y + sh * kBackdropBand), dark, none, none, dark);
+    *top = y, *height = sh;
+}
+
 static void page_main(float w, float h) {
     float s = L.scale, left = 96 * s, cw = 440 * s, lh = ImGui::GetTextLineHeight();
     bool ok = ready();
@@ -363,9 +386,13 @@ static void page_main(float w, float h) {
     ImGui::End();
     ImGui::PopStyleVar(2);
 
-    // the game files at the lower left, the version at the lower right
+    // the game files at the lower left, the version at the lower right: above the picture's band when it has one
     ImDrawList *fg = ImGui::GetForegroundDrawList();
-    float y = h - 48 * s - lh, r = lh * 0.24f;
+    float y = h - 48 * s - lh, r = lh * 0.24f, top = 0, height = 0;
+    if (L.backdrop) {
+        backdrop_draw(ImGui::GetBackgroundDrawList(), w, h, &top, &height);
+        y = fminf(y, top + height * kBackdropBand - lh - 20 * s);
+    }
     const char *state = menu_text(ok ? UI_LAUNCH_FILES_READY : UI_LAUNCH_FILES_MISSING);
     fg->AddCircleFilled(ImVec2(left + r, y + lh * 0.5f), r, ok ? LOOK_OK : LOOK_WARN, 16);
     fg->AddText(ImVec2(left + r * 2 + 10 * s, y), ok ? LOOK_HEADING : LOOK_WARN, state);
@@ -633,7 +660,9 @@ extern "C" int launcher_run(void) {
     launcher_look_style(L.base_style);
     ImGui_ImplSDL3_InitForSDLRenderer(L.win, L.ren);
     ImGui_ImplSDLRenderer3_Init(L.ren);
-    L.logo = logo_texture(L.ren);
+    L.logo = image_texture(L.ren, kLogoPng, (int)sizeof kLogoPng, nullptr, nullptr);
+    L.backdrop = image_texture(L.ren, kBackgroundJpg, (int)sizeof kBackgroundJpg, &L.backdrop_w, &L.backdrop_h);
+    if (!L.backdrop) rt_log("launcher: the background picture did not load: the main page keeps its flat colour");
     L.tools = setup_available(L.exe_dir);
     if (!L.shot_at) firewall_check();
     L.key_note = UI_TEXT_COUNT;
@@ -709,6 +738,7 @@ extern "C" int launcher_run(void) {
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     if (L.logo) SDL_DestroyTexture(L.logo);
+    if (L.backdrop) SDL_DestroyTexture(L.backdrop);
     SDL_DestroyRenderer(L.ren);
     SDL_DestroyWindow(L.win);
     SDL_Quit();

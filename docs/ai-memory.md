@@ -32,6 +32,11 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 28/12/2026 : **l'image de fond de l'écran de démarrage** est celle du mainteneur
+  (`fond-lanceur-mario-tennis-fever-2542x1452.7z` de `mtf-analysis`), comme MKW et Orbitals ont la leur : dans le
+  programme (`runtime/ui/launcher/images/background.jpg`, exception ajoutée à AGENTS.md). Ombre légère à gauche comme
+  Orbitals ; l'image tenue par le bas pour garder entier son bandeau Remote Play Together, l'état et la
+  version au-dessus.
 - 28/12/2026 : **RecompLauncher comme MKW, tout dans `{data}`** (le mainteneur : « ok go pour le 2 ») : sous
   RecompLauncher le jeu construit, lit et écrit tout dans `recompdata` (`RECOMPLAUNCHER_DATA`), comme le demande le
   guide ; hors RecompLauncher rien ne change (tout à côté du programme). Écarté : tout dans `{install}` comme Orbitals
