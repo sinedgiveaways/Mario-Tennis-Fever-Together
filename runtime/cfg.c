@@ -309,6 +309,13 @@ static void game_dir_init(void *out) {
         from_launcher = 1;
         while (n > 1 && (dir[n - 1] == '/' || dir[n - 1] == '\\') && dir[n - 2] != ':') dir[--n] = 0;
         plat_file_mkdir_p(dir);
+        // the folders the manifest's "saves" lists (tools/recomplauncher.json), made at the start: inet/ came only with
+        // the first use of internet play, and RecompLauncher's Developer tab said "isn't there yet" after a game had
+        // been played (the maintainer, test-ea448fd, 28/12/2026; MKW Together's main.c does the same)
+        char sub[PLAT_PATH_MAX * 3 + 16];
+        static const char *const saves[] = {"profile", "inet"};
+        for (size_t i = 0; i < sizeof saves / sizeof *saves; i++)
+            if (snprintf(sub, sizeof sub, "%s/%s", dir, saves[i]) < (int)sizeof sub) plat_file_mkdir_p(sub);
         return;
     }
     char *cut = plat_exe_path(dir, PLAT_PATH_MAX * 3) ? plat_last_sep(dir) : NULL;

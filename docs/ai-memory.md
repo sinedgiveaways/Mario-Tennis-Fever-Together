@@ -278,6 +278,9 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   programme). Pas de déplacement depuis l'ancien emplacement : le jeu n'était pas encore installable par RecompLauncher.
 - À vérifier par le mainteneur : installation depuis RecompLauncher (préparation, Play direct en jeu, onglet Developer),
   puis un lancement hors RecompLauncher qui doit rester comme avant.
+- Essai du mainteneur (`test-ea448fd`, 28/12/2026) : l'onglet Developer tout vert sauf `recompdata\inet` « isn't there
+  yet » après une partie (créé seulement au premier jeu par Internet, comme MKW au début). Corrigé : `cfg_game_dir` crée
+  `{data}/profile` et `{data}/inet` au démarrage sous RecompLauncher (test dans `tests/recomplauncher`).
 
 ## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
 

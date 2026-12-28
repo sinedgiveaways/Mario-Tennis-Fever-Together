@@ -76,6 +76,9 @@ def game_folder(exe, work):
 
     check(harness(exe, program, "dir", data=str(data) + "/") == {"dir": str(data)} and data.is_dir(),
           "RECOMPLAUNCHER_DATA is the game folder, made, without its trailing separator")
+    check((data / "profile").is_dir() and (data / "inet").is_dir(),
+          "the manifest's saves folders are made at the start (the Developer tab's \"isn't there yet\")")
+    check(not (program.parent / "inet").exists(), "without RecompLauncher no inet/ is made at the start")
     check(harness(exe, program, "get", "MTF_VOLUME", data=data) == {"value": ""},
           "under RecompLauncher the program's mtf.ini is not read")
     (data / "mtf.ini").write_text("VOLUME = 70\n", encoding="utf-8")
