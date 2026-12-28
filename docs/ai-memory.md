@@ -263,7 +263,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 
 ## Profils (28/12/2026, Kiro, branche `feat/recomplauncher`)
 
-- Statut : **corrigé à vérifier** (pas encore de build).
+- Statut : **vérifié** par le mainteneur (`test-70d939c`, 28/12/2026 : « les profils sont là », profil « denis » sur
+  l'écran de démarrage ; le menu F1 et l'onglet Together bons).
 - `runtime/players.c`/`players.h` repris d'Orbitals (`7b26e5c`, clé `MTF_PLAYER`) ; la page partagée
   `launcher_players.cpp` est maintenant compilée ; ligne « Profil : nom » sur l'écran de démarrage (`PAGE_PLAYERS`).
   Le premier joueur est `profile/` (la sauvegarde d'avant reste la sienne), les autres `profile/players/<n>/`, un
@@ -275,7 +276,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 
 ## RecompLauncher (28/12/2026, Kiro, branche `feat/recomplauncher`)
 
-- Statut : **corrigé à vérifier** (pas de build de test avant le « go » du mainteneur). Guide suivi :
+- Statut : **vérifié** par le mainteneur (`test-70d939c`, 28/12/2026 : « tout est bon dans recomplauncher », onglet
+  Developer vert, `inet` compris ; l'image de fond de l'écran de démarrage « parfaite »). Guide suivi :
   recomplauncher.com/sdk-files/guide.md (« Where your game writes », « prepare », « opens »).
 - **Dossier du jeu** : `cfg_game_dir()` (`runtime/cfg.c`) = `RECOMPLAUNCHER_DATA` (lu en UTF-8 par `plat_getenv`,
   créé, sans séparateur final) sinon le dossier du programme. Y vont : `mtf-game.dll` (`game_host.c`, `LoadLibraryW` ;
