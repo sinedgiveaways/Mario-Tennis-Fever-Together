@@ -487,6 +487,7 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   cadenas chez le PC 2). Cause : `menu.cpp` vidait le champ de l'hôte **à chaque image** tant qu'aucune partie
   n'était créée ; ImGui montrait les points de son propre tampon pendant la frappe. **Corrigé** : les deux champs ne
   sont vidés qu'à la fin de leur session. `tests/internet/run.py` échoue sans la correction. Pas le réseau commun.
+  **Vérifié** avec `test-e95d61a` (le mainteneur : « ok là c'est bon, tout fonctionne »).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
