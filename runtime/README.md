@@ -19,7 +19,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `cfg.c` | Settings: MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them |
 | `cfg.h` | Settings: the MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them (cfg.c) |
 | `cpu.h` | Guest CPU state and helpers used by recompiled code |
-| `diag_watch.c` | MTF_WATCH=<addr>[+<len>] (hex guest address, len in bytes: default 8, at most 32): which code writes a block of guest memory, and when, against the commands that read it |
+| `diag_watch.c` | MTF_WATCH=<addr>[+<len>] (hex guest address, len in bytes: default 8, at most 32): which code writes a block of guest memory, and when, against the commands that read it; MTF_WATCH_GLOBALS=1: the game's settings globals that change, at each present |
 | `diag_watch.h` | MTF_WATCH: which code writes a block of guest memory, and when, against the commands that read it (diag_watch.c) |
 | `dispatch.c` | Indirect-branch dispatch: guest address -> lifted function, O(1) |
 | `dispatch.h` | Guest address -> host function lookup for indirect branches (rt_dispatch, declared in cpu.h) |

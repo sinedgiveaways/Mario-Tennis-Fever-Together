@@ -228,3 +228,41 @@ void diag_watch_submit(const uint64_t *handles, int n) {
     diag_watch_note("submit #%llu: %d handles, marked:%s", (unsigned long long)nvn_submit_count() + 1, n,
                     k ? list : " none");
 }
+
+// MTF_WATCH_GLOBALS=1: the game's globals around its match settings (nro+0x190df00..0x190f000: the settings block at
+// nro+0x190e0b8 that every main menu mode resets on entry, GameShare's choices among them, ov_net.c), compared at each
+// host present; each 32-bit word that changed is logged with the frame ("globals: f<n> +<offset> <old> -> <new>").
+// A word that keeps changing (more than 16 times) is named once and left out. For finding what the game writes when
+// a mode is chosen (28/12/2026, starting the browser stream when GameShare is chosen). MTF_WATCH_LOG caps the lines.
+#define GLOB_LO 0x190df00u
+#define GLOB_HI 0x190f000u
+void diag_globals_frame(uint64_t frame) {
+    static int on = -1, lines, cap;
+    static uint64_t base;
+    static uint32_t prev[(GLOB_HI - GLOB_LO) / 4];
+    static uint8_t changes[(GLOB_HI - GLOB_LO) / 4];
+    if (on == 0) return;
+    if (on < 0) {
+        on = cfg_bool("MTF_WATCH_GLOBALS");
+        if (!on) return;
+        for (int i = 0; i < ldr_count(); i++)
+            if (!strcmp(ldr_module(i)->name, "nro")) base = ldr_module(i)->base;
+        if (!base) { on = -1; return; }   // the NRO is not loaded yet: again at the next present
+        cap = cfg_get("MTF_WATCH_LOG") ? atoi(cfg_get("MTF_WATCH_LOG")) : 4000;
+        memcpy(prev, (const void *)(uintptr_t)(base + GLOB_LO), sizeof prev);
+        rt_log("globals: watching nro+%#x..%#x from frame %llu", GLOB_LO, GLOB_HI, (unsigned long long)frame);
+        return;
+    }
+    const uint32_t *now = (const uint32_t *)(uintptr_t)(base + GLOB_LO);
+    for (unsigned i = 0; i < (GLOB_HI - GLOB_LO) / 4 && lines < cap; i++) {
+        uint32_t v = now[i];
+        if (v == prev[i]) continue;
+        if (changes[i] <= 16) {
+            changes[i]++;
+            lines++;
+            if (changes[i] > 16) rt_log("globals: f%llu nro+%#x keeps changing: left out", (unsigned long long)frame, GLOB_LO + i * 4);
+            else rt_log("globals: f%llu nro+%#x %08x -> %08x", (unsigned long long)frame, GLOB_LO + i * 4, prev[i], v);
+        }
+        prev[i] = v;
+    }
+}

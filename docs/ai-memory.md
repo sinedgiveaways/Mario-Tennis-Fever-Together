@@ -440,6 +440,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   est signalé dès sa création si la session est ouverte avec un invité. (2) Le mainteneur : quitter GameShare doit
   couper le partage navigateur. **Changé** : `Finalize` demande l'arrêt, fait 3 s plus tard sauf si GameShare
   rouvre, et seulement si c'est GameShare qui l'avait démarré (pas un partage lancé depuis F1).
+- **Démarrer le partage dès le choix de GameShare** (28/12/2026, le mainteneur : « 2, tu as tout, normalement tu devrais
+  trouver facilement ») : le premier appel `nn::streamplay` ne vient qu'après « Commandes par boutons »
+  (`test-5354616`, aucun appel à l'écran des commandes). Le code du jeu n'a ni RTTI ni noms de fichiers en clair. Le
+  bloc des réglages de la partie est à `nro+0x190e0b8` (pointé par `nro+0x175edb0`), remis à zéro par chaque mode du
+  menu principal (`nro+0xb5e360`, dix appelants), GameShare y range « boutons/dynamiques » (+0xd4, lu par
+  `nro+0xc13210`) ; l'objet de session GameShare est pointé par `nro+0x3e17e80`. `MTF_WATCH` sur +0x20..0x3f (log
+  `052511`) : les écritures sont dites « by host » (pas de pile du jeu) et les lignes de soumission ont pris les 4000
+  lignes. **Ajouté** : `MTF_WATCH_GLOBALS=1` (`diag_watch.c`) note chaque mot de `nro+0x190df00..0x190f000` qui change,
+  à chaque présentation, pour voir ce que l'entrée dans GameShare écrit.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
