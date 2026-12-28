@@ -449,6 +449,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `052511`) : les écritures sont dites « by host » (pas de pile du jeu) et les lignes de soumission ont pris les 4000
   lignes. **Ajouté** : `MTF_WATCH_GLOBALS=1` (`diag_watch.c`) note chaque mot de `nro+0x190df00..0x190f000` qui change,
   à chaque présentation, pour voir ce que l'entrée dans GameShare écrit.
+- **Trouvé avec `test-90d4c4c`** (`WATCH_GLOBALS`, log `053358` et vidéo, supprimés) : le mode du menu principal est
+  le mot `nro+0x190edb8` (0 menu principal, 3 Jeu libre, **9 GameShare** du choix jusqu'au retour au menu principal, à
+  travers « en local / via GameChat », les commandes et le match) ; le nom de la séquence en cours est une chaîne à
+  `nro+0x190ed90` (« shuriken » pour GameShare, « free » pour Jeu libre). **Changé** : `stpl_frame` (`ov_net.c`, à
+  chaque présentation) démarre le partage quand le mode passe à 9 et demande l'arrêt 1 s après qu'il le quitte ;
+  `Finalize` ne l'arrête plus (il vient aussi en revenant des commandes à « en local / via GameChat »).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis

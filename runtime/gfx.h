@@ -116,7 +116,8 @@ const GfxBackend *gfx_backend(void);                       // MTF_GPU=null|vulka
 // ---- NVN front end (nvn_procs.c)
 void nvn_procs_register(void);                             // hostfn_register every proc; before hostfn_seal (ov_gfx.c)
 int stpl_guest_window(const void *native);
-void nvn_present_again(void);                              // nvn_api_obj.c: the last picture again during a system wait                // ov_net.c: the GameShare guest (0-2) of a native window, or -1
+void nvn_present_again(void);
+void stpl_frame(void);                                      // ov_net.c: GameShare chosen or left (the game's mode), per present                              // nvn_api_obj.c: the last picture again during a system wait                // ov_net.c: the GameShare guest (0-2) of a native window, or -1
 uint64_t nvn_proc_address(const char *name);               // synthetic host address of a proc, 0 for an unknown name
 void nvn_procs_scan(void);                                 // MTF_PROC_SCAN: where the game keeps each proc (nvn_procs.c)
 

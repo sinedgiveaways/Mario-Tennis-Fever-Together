@@ -10,7 +10,7 @@
 - stream_win.c: the link (the room's secret: whoever has it takes a free player) is never logged, a gamepad refused for
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
   one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
-  gives its link in a GameShare notice, the host's screen goes on while the game waits for a friend, the connection
+  gives its link in a GameShare notice (from the game's mode word, at the choice in the main menu), the host's screen goes on while the game waits for a friend, the connection
   event is signalled at once when a friend is there, motion controls cancel the session, and leaving GameShare stops
   the stream it started.
 
@@ -280,12 +280,18 @@ def test_code() -> None:
           "gameshare: the host's screen and its notices go on during the wait for a friend")
 
     def body(name: str) -> str:
-        b = net[net.index(f"static void {name}(") :]
+        i = net.find(f"static void {name}(")
+        b = net[i if i >= 0 else net.index(f"\nvoid {name}(") :]
         return b[: b.index("\n}\n")]
 
     # the game tries the event once, right after the session opened: not signalled, it left GameShare (28/12/2026)
     check("kern_signal_system_event(stpl_event)" in body("stpl_conn_event"),
           "gameshare: the connection event is signalled when a guest is already there")
+    # the browser stream starts when GameShare is chosen in the main menu: the game's mode word is 9 (test-90d4c4c)
+    obj = (ROOT / "runtime" / "nvn_api_obj.c").read_text(encoding="utf-8")
+    check("#define STPL_MODE_OFF 0x190edb8u" in net and "#define STPL_MODE_GAMESHARE 9u" in net
+          and "stpl_stream_on();" in body("stpl_frame") and "stpl_frame();" in obj,
+          "gameshare: the stream starts when the game's mode turns to GameShare")
     # motion controls are off in GameShare (the maintainer, 28/12/2026): feature 1 cancels the session
     check("stpl_features);" in net and "stpl_motion, (f & 1) != 0" in body("stpl_features")
           and "ret_x(c, STPL_CANCELED)" in body("stpl_open_session").split("uint64_t t0")[0],
@@ -296,7 +302,8 @@ def test_code() -> None:
     check("input_remote_detach(had);" in gs and "return;" in gs and "input_remote_attach" not in gs,
           "gameshare: a browser's second gamepad plays no one")
     # leaving GameShare stops the stream GameShare started (the maintainer, 28/12/2026), not one started from F1
-    check("stpl_stop_at_ns" in body("stpl_fini") and "webplay_stop();" in body("stpl_watch")
+    check("stpl_stop_at_ns" in body("stpl_frame") and "stpl_stop_at_ns" not in body("stpl_fini")
+          and "webplay_stop();" in body("stpl_watch")
           and "stpl_own_stream, 1" in body("stpl_stream_on") and "stpl_stop_at_ns, 0" in body("stpl_stream_on"),
           "gameshare: leaving it stops the browser stream it started")
     page = src[src.index("static const char k_page[]") : src.index("// ---- the browser's connection")]

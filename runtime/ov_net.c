@@ -376,8 +376,8 @@ static int stpl_say(void) { return plat_xadd32(&stpl_said, 1) < 40; }
 // Guest n is the browser in slot n of the stream (webplay_guest_mask), whose own picture is that guest's window.
 static int32_t stpl_guests_now(void) { return (int32_t)(webplay_guest_mask() & 7); }
 // Leaving GameShare ends the browser stream it started (the maintainer, 28/12/2026: « quand je fais le choix de quitter
-// le gameshare le online par navigateur devrait se couper »): Finalize asks for the stop, which comes 3 s later unless
-// GameShare opens again meanwhile. A stream the host started from F1 stays.
+// le gameshare le online par navigateur devrait se couper »): leaving the mode (stpl_frame) asks for the stop, which
+// comes 1 s later unless GameShare is chosen again meanwhile. A stream the host started from F1 stays.
 static volatile int32_t stpl_own_stream;     // GameShare started the browser stream
 static volatile uint64_t stpl_stop_at_ns;    // 0: no stop asked
 static void stpl_watch(void *arg) {
@@ -423,18 +423,19 @@ static void stpl_conn_state(Cpu *c) {
     if (out) *out = (uint32_t)m;
 }
 // Choosing GameShare starts the browser stream by itself (the maintainer, 28/12/2026: « je devrais choisir gameshare et
-// la partie en ligne dans le navigateur s'active toute seule »): CreateIndividualDisplays is the game's first GameShare
-// call. The link is copied and given by a GameShare notice (UI_NOTICE_GAMESHARE_LINK), at once when already known.
+// la partie en ligne dans le navigateur s'active toute seule »): the game's mode turning to GameShare (stpl_frame), and
+// CreateIndividualDisplays, its first GameShare call, in case. The link is copied and given by a GameShare notice (UI_NOTICE_GAMESHARE_LINK), at once when already known.
 static void stpl_stream_on(void) {
     __atomic_store_n(&stpl_stop_at_ns, 0, __ATOMIC_RELEASE);   // back in GameShare: no stop
     stpl_watch_start();
     input_gameshare(1);   // no Steam guest nor second local gamepad in GameShare (the maintainer, 28/12/2026)
-    static volatile int32_t last_s;
-    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
-    if (was && now_s - was < 10) return;   // the game opens the displays twice in a row: one start, one notice
-    plat_xchg32(&last_s, now_s);
     if (!webplay_available()) return;
     int st = webplay_state();
+    static volatile int32_t last_s;
+    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
+    // the choice of GameShare, then its displays (twice in a row): one start, the link's notice again at most every 10 s
+    if (was && now_s - was < 10 && (st == WEBPLAY_STARTING || st == WEBPLAY_READY)) return;
+    plat_xchg32(&last_s, now_s);
     rt_log("streamplay: GameShare chosen: the browser stream (state %d)", st);
     if (st == WEBPLAY_OFF || st == WEBPLAY_FAILED) plat_xchg32(&stpl_own_stream, 1);
     webplay_start_as(UI_NOTICE_GAMESHARE_LINK);
@@ -447,6 +448,36 @@ static void stpl_wait_notice(void) {
     snprintf(text, sizeof text, menu_text(UI_NOTICE_GAMESHARE_LINK), link);
     menu_notice(text, 22);
 }
+// The main menu's mode (test-90d4c4c, MTF_WATCH_GLOBALS, the maintainer's log and video, 28/12/2026): a 32-bit word at
+// nro+0x190edb8 (the GOT slot nro+0x175fd48; the main menu's entry, nro+0xc192e0, sets it to 0), 9 from the choice of
+// GameShare (its sequence named "shuriken" in the string at nro+0x190ed90) through « en local / via GameChat », the
+// controls and the match until the main menu again, 3 in Jeu libre ("free"), 0 in the main menu. GameShare's first
+// system call only comes after the controls (CreateIndividualDisplays), so this is what starts the browser stream when
+// GameShare is chosen (the maintainer: « je devrais choisir gameshare et la partie en ligne dans le navigateur s'active
+// toute seule »), and leaving the mode is what stops it.
+#define STPL_MODE_OFF 0x190edb8u
+#define STPL_MODE_GAMESHARE 9u
+void stpl_frame(void) {
+    static uint64_t base;
+    static int was = -1;
+    if (!base) {
+        for (int i = 0; i < ldr_count() && !base; i++)
+            if (!strcmp(ldr_module(i)->name, "nro")) base = ldr_module(i)->base;
+        if (!base) return;   // the NRO is not loaded yet
+    }
+    int now = *(const volatile uint32_t *)(uintptr_t)(base + STPL_MODE_OFF) == STPL_MODE_GAMESHARE;
+    if (now == was) return;
+    int first = was < 0;
+    was = now;
+    if (now) {
+        rt_log("streamplay: GameShare chosen in the main menu");
+        stpl_stream_on();
+    } else if (!first) {
+        rt_log("streamplay: GameShare left for another mode or the main menu");
+        __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 1000000000ull, __ATOMIC_RELEASE);   // its gamepads, its stream
+    }
+}
+
 // Motion controls are off in GameShare too (the maintainer, 28/12/2026: « on désactive aussi totalement les commandes
 // dynamiques »; Mode dynamique already is, ov_hid.c). Before opening the session the game sets the guests' features:
 // 1 (six-axis) with Joy-Cons only (styles 0x18 or 0x19) for « Commandes dynamiques », 0 with styles 0x1f for « Commandes
@@ -518,8 +549,7 @@ static void stpl_close(Cpu *c) {
 static void stpl_fini(Cpu *c) {
     (void)c;
     plat_xchg32(&stpl_open, 0);
-    rt_log("streamplay: Finalize");
-    __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 3000000000ull, __ATOMIC_RELEASE);   // GameShare's gamepads, its stream
+    rt_log("streamplay: Finalize");   // also on going back from the controls to « en local / via GameChat »: no stop
 }
 static void stpl_init(Cpu *c) {
     rt_log("streamplay: Initialize(type %llu, mode %llu, %#llx bytes)", (unsigned long long)arg_x(c, 0),

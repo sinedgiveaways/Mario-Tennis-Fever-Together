@@ -825,6 +825,7 @@ NVN_API(nvnQueuePresentTexture) {
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
     diag_globals_frame(o->presents);   // MTF_WATCH_GLOBALS (diag_watch.c)
+    stpl_frame();                      // ov_net.c: the browser stream when GameShare is chosen
     memcpy(g_last_crop, o->crop, sizeof g_last_crop);
     g_last_tex = t, g_last_present_ns = slot > now ? slot : now;
     gfx_backend()->present(t, o->crop, slot);
