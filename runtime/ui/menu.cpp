@@ -881,8 +881,14 @@ static void inet_section(float scale) {
                                                                                          : UI_MENU_INET_STARTING)
                                                                           : UI_MENU_INET_OFF));
     ImGui::TextWrapped("%s", status);
-    if (!hosting && st != INET_STARTING) memset(g_inet_host_pass, 0, sizeof g_inet_host_pass);
-    if (!browsing && st != INET_JOINING) memset(g_inet_join_pass, 0, sizeof g_inet_join_pass);
+    // The passwords are forgotten when their game ends, not while they are typed: the host's was wiped at every frame
+    // before Create a game, so every public game went out without one (the maintainer's test of 28/12/2026, the log's
+    // "create a public game without a password" after one was typed). The player's is kept while the list is open.
+    static bool was_hosting, was_browsing;
+    bool host_session = hosting || st == INET_STARTING, browse_session = browsing || st == INET_JOINING;
+    if (was_hosting && !host_session) memset(g_inet_host_pass, 0, sizeof g_inet_host_pass);
+    if (was_browsing && !browse_session) memset(g_inet_join_pass, 0, sizeof g_inet_join_pass);
+    was_hosting = host_session, was_browsing = browse_session;
 
     // this player's name, shown in the list and to the host (MTF_INET_NAME), saved as it is typed
     static char name[INET_NAME * 2];

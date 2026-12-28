@@ -424,7 +424,7 @@ void inet_line(const char *line) {
         rt_log("inet: %s, this PC is %s in the session", host_role ? "hosting" : "joining", ip);   // no port, no token
         if (host_role && auto_public) {   // the password first, so the announcement already says it asks one
             auto_public = 0;
-            if (auto_password[0]) inet_proc_send(auto_password);
+            if (auto_password[0] && inet_proc_send(auto_password)) rt_log("[RED] inet: the password could not go to the helper");
             memset(auto_password, 0, sizeof auto_password);
             inet_proc_send("public on");
         }
@@ -620,6 +620,8 @@ int inet_host_public(const char *password) {
         notice(UI_NOTICE_INET_PASSWORD_BAD, NULL, 8);
         return 0;
     }
+    // whether one was typed (never the password itself): the maintainer's test of 28/12/2026 hosted with none
+    rt_log("inet: create a public game %s a password", with ? "with" : "without");
     if (!start(1)) return 0;
     plat_mutex_lock(&lock);
     auto_public = 1;

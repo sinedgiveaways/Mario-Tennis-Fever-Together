@@ -57,6 +57,13 @@ def main() -> int:
             out["no_pass"] == "wrong-password" and out["bad_pass"] == "wrong-password" and out["good_pass"] == "joined" and
             out["pass_secret"] and 0 <= out["ping"] < 1000 and 0 <= out["host_ping"] < 1000,
     }
+    # the menu keeps the host's password while it is typed (28/12/2026: it was wiped at every frame, so every public
+    # game went out without one): the buffer is cleared only where a session ends
+    menu = (ROOT / "runtime" / "ui" / "menu.cpp").read_text(encoding="utf-8")
+    sec = menu[menu.index("static void inet_section(float scale) {") :]
+    sec = sec[: sec.index("InputTextWithHint(\"##inet_host_pass\"")]
+    wipes = [l.strip() for l in sec.splitlines() if "memset(g_inet_host_pass" in l]
+    checks["the host's password stays while it is typed"] = bool(wipes) and all(w.startswith("if (was_hosting && !") for w in wipes)
     for name, ok in checks.items():
         print(("ok " if ok else "FAIL ") + name)
     bad = not all(checks.values())
