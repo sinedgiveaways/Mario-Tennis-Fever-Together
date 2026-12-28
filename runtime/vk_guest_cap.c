@@ -96,12 +96,15 @@ static int is_srgb(VkFormat f) {
     return f == VK_FORMAT_R8G8B8A8_SRGB || f == VK_FORMAT_B8G8R8A8_SRGB || f == VK_FORMAT_A8B8G8R8_SRGB_PACK32;
 }
 
+volatile uint64_t vk_guest_target_addr[3];
+
 void vk_guest_picture(const tex_t *t, const int crop[4], int guest, int w, int h) {
     if (guest < 0 || guest >= GUESTS) return;
     VkCtx *c = vk_ctx();
     if (!c) return;
     const VkTexImage *img = vk_texture_get(t);
     if (!img || !(img->aspect & VK_IMAGE_ASPECT_COLOR_BIT)) return;
+    __atomic_store_n(&vk_guest_target_addr[guest], img->addr, __ATOMIC_RELAXED);   // its passes' prompts: that guest's
     int sx = 0, sy = 0, sw = (int)img->width, sh = (int)img->height;
     if (crop && crop[2] > 0 && crop[3] > 0) {
         sx = crop[0] < 0 ? 0 : crop[0], sy = crop[1] < 0 ? 0 : crop[1];

@@ -22,6 +22,7 @@
 #include "nvn_api.h"
 #include "nvn_hmap.h"
 #include "nvn_tex.h"
+#include "pad_icons.h"
 #include "tex.h"
 #include "vk.h"
 #include "vk_dlaa.h"
@@ -65,6 +66,7 @@ typedef struct Tex {
     uint64_t rel_seq;             // while released: use_seq of the newest entry placed before this release; an entry
                                   // with a later use_seq on overlapping storage replaced this one's bytes
     uint64_t gone_ns;             // when upload last found the storage not mapped (0: it was); checked again 1 s later
+    int8_t icon;                  // a button-prompt picture (pad_icons.c), -1 none; known at its first upload
 } Tex;
 
 // A slot keeps what vk_texture_by_id resolved for it, so a draw binding skips the key lookup and the address chain: the
@@ -453,6 +455,7 @@ static Tex *create_tex(const tex_t *t, const TexKey *k, int defer_init) {
                    (usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT));
     if (fb_usage) ci.usage = usage |= VK_IMAGE_USAGE_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
     Tex *e = calloc(1, sizeof *e);
+    if (e) e->icon = -1;
     if (!e) rt_fatal("vk: out of memory for a texture");
     e->key = *k;
     e->t = *t;
@@ -617,6 +620,7 @@ static void unregister_r8_tex(Tex *e);
 
 static void destroy_tex(Tex *e) {
     unregister_r8_tex(e);
+    if (e->icon >= 0) vk_pad_icon_forget(e->pub.image);
     own_remove(e);
     tex_gen_bump(e->key.addr);
     nvn_hm_del(&by_key, &e->key);
@@ -1126,6 +1130,16 @@ static void upload(Tex *e) {
                 log_limited(&n_bad, "texture %#llx fmt %#x target %d: level %u layer %u has no CPU layout; uploaded as zeros",
                             (unsigned long long)e->pub.addr, d->format, d->target, lv, ly);
                 memset(tmp ? tmp : dst, 0, raw);
+            }
+            // a button-prompt picture of the game: noted, so that each draw samples our icon for the controller of
+            // the player whose screen it is on instead (vk_pad_icons.c, vk_exec_draw.c); the game's blocks stay
+            if (e->icon < 0 && !tmp && lv == 0 && ly == 0 && sl == 1 && e->pub.format == VK_FORMAT_BC4_UNORM_BLOCK) {
+                int icon = pad_icon_match(dst, raw, (int)w, (int)h);
+                if (icon >= 0) {
+                    rt_log("tex: button prompt picture %d at %#llx", icon, (unsigned long long)e->pub.addr);
+                    e->icon = (int8_t)icon;
+                    vk_pad_icon_note(e->pub.image, icon);
+                }
             }
             if (agpu) {
                 ar[k] = (VkAstcRegion){.src = rg[k].bufferOffset, .w = w, .h = h, .slices = sl, .level = lv, .layer = ly};

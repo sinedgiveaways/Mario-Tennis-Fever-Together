@@ -39,6 +39,7 @@ void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba);
 // the F1 > Multiplayer frame rate), with the size it wants at most; webplay_push_guest_video hands it over (as
 // webplay_push_video). That browser sees it instead of the host's picture while such pictures keep coming.
 int webplay_guest_mask(void);
+int webplay_guest_player(int guest);   // the player (0-based) of guest n's browser, -1 none
 int webplay_guest_take(int guest, int *w, int *h);
 void webplay_push_guest_video(int guest, const uint8_t *px, int w, int h, int stride, int rgba);
 int webplay_audio_wanted(void);

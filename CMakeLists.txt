@@ -106,6 +106,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ov_audioout.c
     runtime/ov_codec.c
     runtime/ov_font.c
+    runtime/pad_icons.c
     runtime/ov_gfx.c
     runtime/ov_hid.c
     runtime/ov_net.c
@@ -129,6 +130,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/vk_dlaa.c
     runtime/vk_fsr.c
     runtime/vk_guest_cap.c
+    runtime/vk_pad_icons.c
     runtime/vk_smaa.c
     runtime/vk_hdr.c
     runtime/vk_headroom.c

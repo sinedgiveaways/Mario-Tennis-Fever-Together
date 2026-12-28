@@ -20,8 +20,8 @@
 // (first 4 MiB) goes to pass_<seq>_ssbo<k>_<addr>.bin (ssbo_snap).
 // PNGs are opaque (alpha dropped). Integer formats are scaled by the image maximum, depth by its min..max range, SNORM
 // as x/2+1/2, UNORM and sRGB bytes written as stored. Caps: MAX_PASSES passes copied, PNG_CAP bytes of PNGs.
-// MTF_DUMP_TEX=<id>|<w>x<h>[,...]: those texture slots, or 2D textures of that size, are copied where first sampled,
-// whatever their format.
+// MTF_DUMP_TEX=<id>|<w>x<h>|small[,...]: those texture slots, or 2D textures of that size, or (small) every 2D texture
+// up to 256x256 texels, are copied where first sampled, whatever their format; a BC one also as its raw blocks (.bin).
 // MTF_DUMP_UBO=<n>: each listed pipeline also prints the first n vec4 of its user uniform blocks (c3 and up; 1 means 16,
 // the cap is 4096), read from guest memory when the entry is listed. A block the submission rewrites with UpdateUniformBuffer shows its value from
 // before the submission (vk_exec_draw.c upd_note).
@@ -59,6 +59,7 @@ static FILE *passes_f, *images_f;
 static int seq, finished, copied;      // copied: passes and dispatches of the dump frame whose images were copied
 static int skip_runs, dump_ubo;        // MTF_DUMP_SKIP_RUNS, MTF_DUMP_UBO (vec4 per block, 0 for none)
 static uint32_t want_tex[16][2];       // MTF_DUMP_TEX: slot id and 0, or width and height
+static int want_small;                 // MTF_DUMP_TEX=small: every 2D texture up to 256x256 texels, any format
 static int nwant_tex;
 static uint64_t last_targets;          // targets_sig of the last render pass; 0 after a dispatch
 static const char *pass_skip;          // why the current pass copies nothing, or NULL
@@ -265,6 +266,12 @@ static void write_images(const Job *j) {
         char path[600];
         snprintf(path, sizeof path, "%s/%s%s.png", dir, j->name, pass ? "_tm" : "");
         rt_write_png(path, out, pw, ph);
+    }
+    if (strstr(j->name, "_blocks")) {   // a BC texture: its raw blocks too, which a tool can decode
+        char path[600];
+        snprintf(path, sizeof path, "%s/%s.bin", dir, j->name);
+        FILE *f = fopen(path, "wb");
+        if (f) fwrite(j->map, 1, (size_t)j->w * j->h * j->d * j->f->bytes, f), fclose(f);
     }
     uint64_t all = distinct(j, 0, j->h), top = distinct(j, 0, j->h / 4 ? j->h / 4 : 1);
     plat_mutex_lock(&img_lock);
@@ -748,7 +755,7 @@ static void describe_bindings(Str *b, const VkExec *ex, const VkPipeInfo *info) 
                ssw[3]);
             if (hv && v.set_swizzle) sp(b, " view %u%u%u%u", v.swz[0], v.swz[1], v.swz[2], v.swz[3]);
             sp(b, "\n");
-            int wanted = 0;
+            int wanted = want_small && (uint64_t)t->width * t->height <= 65536;
             for (int k = 0; k < nwant_tex; k++)
                 wanted |= want_tex[k][1] ? want_tex[k][0] == t->width && want_tex[k][1] == t->height
                                          : want_tex[k][0] == (uint32_t)NVN_HANDLE_TEX(h);
@@ -1067,6 +1074,8 @@ void vk_dump_init(void) {
     dump_ssbo = ds && *ds && *ds != '0';
     const char *wt = cfg_get("MTF_DUMP_TEX");
     for (char *q = (char *)wt; q && *q && nwant_tex < 16; q += *q == ',') {
+        if (!strncmp(q, "small", 5)) { want_small = 1, q += 5; continue; }
+        if (*q < '0' || *q > '9') break;   // anything else ends the list
         uint32_t *w = want_tex[nwant_tex++];
         w[0] = (uint32_t)strtoul(q, &q, 10);
         w[1] = *q == 'x' ? (uint32_t)strtoul(q + 1, &q, 10) : 0;

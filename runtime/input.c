@@ -205,6 +205,18 @@ static int pad_type_of(SDL_Gamepad *gp) {
                : INPUT_DEV_XBOX;
 }
 
+// The kind of player's controller, for its button prompts (pad_icons.c): a friend's browser sends a standard gamepad
+// (an Xbox layout), -1 when the player has none.
+int input_player_device(int player) {
+    if (player < 0 || player >= INPUT_MAX_PLAYERS) return -1;
+    if (__atomic_load_n(&remote_on[player], __ATOMIC_RELAXED)) return INPUT_DEV_XBOX;
+    if (player >= INPUT_MAX_PADS) return -1;
+    plat_mutex_lock(&lock);
+    int d = pads[player] ? pad_type_of(pads[player]) : -1;
+    plat_mutex_unlock(&lock);
+    return d;
+}
+
 // The players again from devs and remote_on (input_order.h), into pads[], pad_ids[] and pad_names[]; a gamepad that
 // moved is logged, and a guest's gamepad that got a player says which on screen. Under lock.
 static void arrange(void) {

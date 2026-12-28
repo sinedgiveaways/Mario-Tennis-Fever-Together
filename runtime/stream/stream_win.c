@@ -1133,6 +1133,11 @@ void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba) {
     push_frame(0, px, w, h, stride, rgba, now);
 }
 
+int webplay_guest_player(int guest) {
+    if (guest < 0 || guest >= STREAM_GUESTS || guest >= MAX_CLIENTS || !g_running || !g_cl[guest].active) return -1;
+    return g_cl[guest].player;
+}
+
 int webplay_guest_mask(void) {
     int m = 0;
     for (int i = 0; i < MAX_CLIENTS && i < STREAM_GUESTS; i++)

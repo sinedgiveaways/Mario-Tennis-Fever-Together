@@ -490,6 +490,41 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   n'était créée ; ImGui montrait les points de son propre tampon pendant la frappe. **Corrigé** : les deux champs ne
   sont vidés qu'à la fin de leur session. `tests/internet/run.py` échoue sans la correction. Pas le réseau commun.
   **Vérifié** avec `test-e95d61a` (le mainteneur : « ok là c'est bon, tout fonctionne »).
+- **Icônes des boutons du jeu** (28/12/2026, le mainteneur : « il nous manque les prompts des manettes en jeu en
+  fonction des manettes ») : F1 > Commandes > Icônes des boutons ne change que les glyphes privés U+E0A0..E0F2 de la
+  police système (`ov_font.c`, 2 glyphes seulement dans les logs) ; la plupart des invites (salon « ⊕ / ⊖ Commencer »,
+  « Lancer » en match) restent celles de la Switch. Le RomFS est une seule archive Camelot (`romfs/42`, « CRA. »,
+  8 Go, compressée), pas lisible telle quelle. Relevé F12 (`MTF_DUMP=key`, log `logs.7z`, supprimé) : tout le texte
+  de l'interface passe par **un seul cache de glyphes r8 8192x2048** (tex 257, à `0x705f92000`, écrit par le CPU),
+  donc par le moteur de police vectorielle. **Ajouté** : `MTF_FONT_TRACE=1` (polices chargées, points de code au-delà
+  de U+2000 demandés) pour trouver ceux des invites.
+- **Relevé `FONT_TRACE` de `test-486c128`** (28/12/2026, `logs.7z`, supprimé) : le jeu demande à la police
+  vectorielle les glyphes privés U+E0A4/E0A5/E0B5/E0B6/E0E4/E0E5 (L, R), E0AB/E0AD/E0AE (croix), E0EF à E0F2 (+, -),
+  tous dans la table de `ov_font.c` : le titre montre bien LB et RB redessinés (mais flous et mal formés dans le
+  cache, un atlas en champ de distance). Les autres invites sont des **images** : « Servir » en match a le losange
+  des quatre boutons de la Switch, pas un caractère. Probablement des petites textures BC4 (28x28, 86x86, 16x37...).
+  **Ajouté** : `MTF_DUMP_TEX=small` (toutes les textures 2D jusqu'à 256x256) et les blocs bruts `.bin` des
+  textures BC, pour les identifier.
+- **Les images d'invites trouvées** (`test-c58774b`, `DUMP_TEX = small`, `logs.7z`, supprimé ; blocs BC4 décodés hors
+  jeu) : six textures BC4 86x86, reconnues au hachage FNV-1a de leurs blocs : le losange avec le bouton allumé à droite
+  (A), en bas (B), en haut (X), à gauche (Y), puis L et R. **Ajouté** : `pad_icons.c` les remplace à l'envoi
+  (`vk_texture.c upload`) par nos icônes Xbox (A, B, X, Y, LB, RB) ou PlayStation (croix, rond, carré, triangle, L1,
+  R1), et les renvoie quand la manette change ; Nintendo et le clavier gardent celles du jeu. Le bouton suit la
+  disposition : par les inscriptions (défaut) le A de la manette est le A de la Switch, par position (`PAD_LAYOUT =
+  positional`) c'est le bouton à droite. `ov_font.c` suit maintenant la même règle (il dessinait par position).
+  Testé par `tests/padicons/run.py`. Reste : les glyphes LB/RB du titre sont flous (l'atlas des caractères est un champ
+  de distance).
+- **Essai de `test-ef7f69a`** (28/12/2026, 2 PC, `pc1.7z` et `logpc2.7z`, supprimés) : les six images reconnues et
+  remplacées (« Lancer », « Servir », le Guide des commandes en Xbox sur le PC 1). PC 2 : DualSense joueur 1, Xbox
+  joueur 2 en **écran partagé** : les deux moitiés avaient les icônes PlayStation (une seule image, la manette du
+  joueur 1). **Changé** (le mainteneur : « oui » pour l'écran partagé et GameShare) : l'image du jeu garde ses
+  icônes Nintendo ; `vk_pad_icons.c` fait une fois nos 12 images (6 icônes, Xbox et PlayStation) ; à chaque tirage qui
+  échantillonne une image d'invite, `vk_exec_draw.c` prend celle de la manette du joueur de cet endroit : la moitié
+  (ou le quart) de la passe d'après le ciseau (sinon la fenêtre d'affichage), et en GameShare la passe dans l'image de
+  fenêtre d'un invité (`vk_guest_target_addr`) est le joueur de son navigateur (manette Xbox supposée). Les écrans
+  communs (menus, pause) : le joueur 1. La ligne `vk: button prompt picture N for player P (pass, scissor)` (8 fois)
+  dira si le découpage est le bon. Les glyphes de la police (`ov_font.c`) suivent encore le joueur 1.
+  **Vérifié** avec `test-dd6ff6e` (le mainteneur : « ça fonctionne parfaitement »).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).

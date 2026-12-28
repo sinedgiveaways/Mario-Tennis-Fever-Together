@@ -145,6 +145,7 @@ void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int
 // the release frees its images (device idle).
 void vk_guest_picture(const tex_t *t, const int crop[4], int guest, int w, int h);
 void vk_guest_cap_release(void);
+extern volatile uint64_t vk_guest_target_addr[3];   // the storage of each guest's window image last presented, 0 none
 void vk_present_blit_ahead(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]);
 int vk_present_ahead_max(void);
 double vk_present_refresh_hz(void);
@@ -405,6 +406,13 @@ const VkTexImage *vk_texture_get(const tex_t *t);   // created and made current;
 const VkTexImage *vk_texture_by_id(int id, view_t *view, int *has_view);
 // The replay looks up many slots per draw: it takes the texture lock once around them (vk_texture_lock) and uses the
 // _locked lookups; vk_texture_slots_gen changes whenever a slot may resolve to another image or view.
+// The game's button-prompt pictures per player (vk_pad_icons.c, pad_icons.h): note one at its upload, forget it with
+// its image; vk_pad_icon_of gives the icon of an image (-1 none), vk_pad_icon_image our image for a device (NULL: the
+// game's own, Nintendo). Texture lock held.
+void vk_pad_icon_note(VkImage image, int icon);
+void vk_pad_icon_forget(VkImage image);
+int vk_pad_icon_of(VkImage image);
+VkImage vk_pad_icon_image(int icon, int dev);
 void vk_texture_lock(void);
 void vk_texture_unlock(void);
 const VkTexImage *vk_texture_by_id_locked(int id, view_t *view, int *has_view);

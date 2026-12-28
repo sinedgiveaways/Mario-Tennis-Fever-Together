@@ -7,4 +7,5 @@
 | `input/` | Which player each gamepad is (`runtime/input_order.c`): the host's first, then the friends, then the host's others (`python tests/input/run.py`) |
 | `internet/` | Internet play's helper end to end on this PC: the public list, passwords, kick and block, through a Nostr relay on loopback (`python tests/internet/run.py`; needs Node.js with node-datachannel and @noble/curves) |
 | `ldn/` | Jeu en local between two PCs (`runtime/ldn.c`): the host reached where its packets come from, and only games of the same version listed (`python tests/ldn/run.py`) |
+| `padicons/` | The game's button-prompt pictures redrawn for the controller in use (`runtime/pad_icons.c`; `python tests/padicons/run.py`) |
 | `steam/` | Steam Remote Play Together's runtime side (`runtime/steam_rpt.c`) against a mock of Steam (`python tests/steam/run.py`) |
