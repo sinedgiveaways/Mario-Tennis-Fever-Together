@@ -498,6 +498,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   de l'interface passe par **un seul cache de glyphes r8 8192x2048** (tex 257, à `0x705f92000`, écrit par le CPU),
   donc par le moteur de police vectorielle. **Ajouté** : `MTF_FONT_TRACE=1` (polices chargées, points de code au-delà
   de U+2000 demandés) pour trouver ceux des invites.
+- **Relevé `FONT_TRACE` de `test-486c128`** (28/12/2026, `logs.7z`, supprimé) : le jeu demande à la police
+  vectorielle les glyphes privés U+E0A4/E0A5/E0B5/E0B6/E0E4/E0E5 (L, R), E0AB/E0AD/E0AE (croix), E0EF à E0F2 (+, -),
+  tous dans la table de `ov_font.c` : le titre montre bien LB et RB redessinés (mais flous et mal formés dans le
+  cache, un atlas en champ de distance). Les autres invites sont des **images** : « Servir » en match a le losange
+  des quatre boutons de la Switch, pas un caractère. Probablement des petites textures BC4 (28x28, 86x86, 16x37...).
+  **Ajouté** : `MTF_DUMP_TEX=small` (toutes les textures 2D jusqu'à 256x256) et les blocs bruts `.bin` des
+  textures BC, pour les identifier.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
