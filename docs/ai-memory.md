@@ -1098,6 +1098,9 @@ ce qui sert à l'analyse) ; ce dépôt n'a aucune règle ni restriction sur ce q
   propose que ceux-là (`tests/update`). Les releases finales restent dans ce dépôt. La clé du lanceur : un jeton en
   lecture seule sur `Together-analysis`. Un lanceur d'avant cherche encore dans ce dépôt : le premier build du nouveau
   système s'installe à la main. Avant : `test-<commit>` de ce dépôt.
+- **Ménage du 28/12/2026** (le mainteneur : « supprime tout ce qui est inutile ») : la release `test-70d939c` de ce
+  dépôt et son tag, et dans `mtf-analysis` l'image de fond (dans le code depuis), `log1s.7z`, `loglas.7z`,
+  `logs5.7z`, `logs9.7z` supprimés. Gardé : `logo.7z`. L'ancien dépôt reste pour l'instant (le mainteneur).
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
 - **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
