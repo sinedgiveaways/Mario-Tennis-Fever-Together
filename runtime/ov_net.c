@@ -400,6 +400,26 @@ static void stpl_conn_state(Cpu *c) {
     if (plat_xchg32(&last, m) != m) rt_log("streamplay: GetConnectionState -> %#x", (unsigned)m);
     if (out) *out = (uint32_t)m;
 }
+// Choosing GameShare starts the browser stream by itself (the maintainer, 28/12/2026: « je devrais choisir gameshare et
+// la partie en ligne dans le navigateur s'active toute seule »): CreateIndividualDisplays is the game's first GameShare
+// call. The link is copied and given by a GameShare notice (UI_NOTICE_GAMESHARE_LINK), at once when already known.
+static void stpl_stream_on(void) {
+    static volatile int32_t last_s;
+    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
+    if (was && now_s - was < 10) return;   // the game opens the displays twice in a row: one start, one notice
+    plat_xchg32(&last_s, now_s);
+    if (!webplay_available()) return;
+    rt_log("streamplay: GameShare chosen: the browser stream (state %d)", webplay_state());
+    webplay_start_as(UI_NOTICE_GAMESHARE_LINK);
+}
+// The wait's notice: the link once it is known (not copied again), else that it is being made.
+static void stpl_wait_notice(void) {
+    char link[256], text[512];
+    webplay_link(link, sizeof link);
+    if (!link[0]) { menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12); return; }
+    snprintf(text, sizeof text, menu_text(UI_NOTICE_GAMESHARE_LINK), link);
+    menu_notice(text, 22);
+}
 // On the console this call shows the system's wait for a guest and returns once one came (0) or the host canceled
 // (0x3d1f, which the game takes back without an error). Answered at once with no guest, the game read an empty mask and
 // ended the session (test-e197e1b, the maintainer's log, 27/12/2026). Here: a notice, then the call waits until a friend
@@ -414,9 +434,12 @@ static void stpl_open_session(Cpu *c) {
     input_poll_player(0, &b0, &lx, &ly, &rx, &ry);
     int b_was = (b0 & 2) != 0;   // B already held: wait for its release first
     uint32_t r = STPL_CANCELED;
-    if (!stpl_guests_now()) menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12);
+    if (webplay_state() == WEBPLAY_OFF || webplay_state() == WEBPLAY_FAILED) stpl_stream_on();
+    char shown[256] = "";
+    webplay_link(shown, sizeof shown);   // known: its notice was just given (webplay_start_as)
+    if (!stpl_guests_now() && !shown[0]) stpl_wait_notice();
     int away = kern_core_away();
-    for (uint64_t next = t0;;) {
+    for (uint64_t next = t0 + 20000000000ull;;) {
         if (stpl_guests_now()) {
             r = 0;
             break;
@@ -428,7 +451,10 @@ static void stpl_open_session(Cpu *c) {
         b_was = b_now;
         uint64_t now = plat_now_ns();
         if (now - t0 > STPL_WAIT_NS) break;
-        if (now >= next) next = now + 10000000000ull, menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12);
+        char link[256];
+        webplay_link(link, sizeof link);
+        if (link[0] && !shown[0]) snprintf(shown, sizeof shown, "%s", link), next = now + 20000000000ull;   // the stream said it
+        if (now >= next) next = now + 20000000000ull, stpl_wait_notice();
         plat_wait_ns(50000000ull);
     }
     kern_core_back(&away);
@@ -455,7 +481,10 @@ static void stpl_init(Cpu *c) {
            (unsigned long long)arg_x(c, 1), (unsigned long long)arg_x(c, 3));
     ret_x(c, 0);
 }
-static void stpl_displays(Cpu *c) { rt_log("streamplay: CreateIndividualDisplays(%llu)", (unsigned long long)arg_x(c, 0)); }
+static void stpl_displays(Cpu *c) {
+    rt_log("streamplay: CreateIndividualDisplays(%llu)", (unsigned long long)arg_x(c, 0));
+    stpl_stream_on();
+}
 // GetNativeWindowHandle(GuestId) returns the native window of the guest's own picture; the game builds an NVN window
 // on it (nro+0xd35d7c) and presents the guest's view there every frame. A null handle made those presents go to the
 // host's screen, one frame in two the guest's view (test-5ab81d5, the maintainer's video, 28/12/2026). Each guest now

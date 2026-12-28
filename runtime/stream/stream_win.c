@@ -75,6 +75,7 @@ static PlatMutex g_send_lock = PLAT_MUTEX_INIT;  // writes to the client's socke
 static volatile int g_state = WEBPLAY_OFF;
 static char g_link[256], g_reason[200];
 static int g_announce;   // copy the link and say so once it is known
+static int g_link_notice = UI_NOTICE_STREAM_LINK;   // g_lock: the notice that gives the link (webplay_start_as)
 
 static SOCKET g_listen = INVALID_SOCKET;
 static int g_port;
@@ -1242,14 +1243,14 @@ static void announce_link(int gen, const char *link) {
     snprintf(g_link, sizeof g_link, "%s", link);
     g_state = WEBPLAY_READY;
     g_reason[0] = 0;
-    int announce = g_announce;
+    int announce = g_announce, which = g_link_notice;
     plat_mutex_unlock(&g_lock);
     // Not the address: it is the room's secret (whoever has it can take a free player), and the log is what players
     // attach to public issues (Orbitals Together c5c5378). The notice and the clipboard have it.
     rt_log("stream: link ready (the address is not logged: it is the room's secret)");
     if (announce) {
         plat_clipboard_set(link);
-        notice_text(UI_NOTICE_STREAM_LINK, link, 20);
+        notice_text((UiTextId)which, link, 20);
     }
 }
 
@@ -1387,8 +1388,11 @@ static void start_main(void *arg) {
     rt_log("stream: server on 127.0.0.1:%d, waiting for the Cloudflare link", g_port);
 }
 
-int webplay_start(void) {
+int webplay_start(void) { return webplay_start_as(UI_NOTICE_STREAM_LINK); }
+
+int webplay_start_as(int link_notice) {
     plat_mutex_lock(&g_lock);
+    g_link_notice = link_notice;
     int s = g_state;
     char link[256];
     snprintf(link, sizeof link, "%s", g_link);
@@ -1396,7 +1400,7 @@ int webplay_start(void) {
     if (s == WEBPLAY_READY) {
         plat_mutex_unlock(&g_lock);
         plat_clipboard_set(link);
-        notice_text(UI_NOTICE_STREAM_LINK, link, 20);
+        notice_text((UiTextId)link_notice, link, 20);
         return 1;
     }
     g_state = WEBPLAY_STARTING, g_reason[0] = 0, g_link[0] = 0, g_announce = 1, g_gen++;

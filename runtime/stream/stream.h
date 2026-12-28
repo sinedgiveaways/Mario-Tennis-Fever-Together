@@ -18,6 +18,9 @@ enum { WEBPLAY_OFF, WEBPLAY_STARTING, WEBPLAY_READY, WEBPLAY_FAILED };
 void webplay_online(const char *what);
 // The menu's Start / copy the link (1: started or copied) and Stop. Any thread.
 int webplay_start(void);
+// The same for GameShare (ov_net.c): the link's notice is link_notice (a UiTextId whose text has one %s), and it is said
+// at once when the link is already known.
+int webplay_start_as(int link_notice);
 void webplay_stop(void);
 int webplay_state(void);                     // STREAM_*
 int webplay_available(void);                 // 1 where the stream is built (Windows), 0 elsewhere

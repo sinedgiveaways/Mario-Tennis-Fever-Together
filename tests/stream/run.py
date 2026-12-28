@@ -9,7 +9,8 @@
 - log_redact.c: a notice's link (menu_notice logs each notice) reaches the log as "<link>".
 - stream_win.c: the link (the room's secret: whoever has it takes a free player) is never logged, a gamepad refused for
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
-  one). steam_rpt.c: Steam's guest link is never logged either.
+  one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
+  gives its link in a GameShare notice.
 
 The expected values are MKW Together's tests (tests/runtime/stream/, 6d11f17), where this code comes from.
 Usage: python tests/stream/run.py   (CC: a C compiler, default "clang")
@@ -260,6 +261,16 @@ def test_code() -> None:
     block = src[i : src.index("}", i)]
     check("c->pad_told[pad] = 1;" in block and src.count("notice_text(UI_NOTICE_STREAM_FULL, NULL, 6)") == 1,
           "stream: a gamepad refused for want of a free player is told once")
+    # GameShare starts the stream by itself (the maintainer, 28/12/2026) and gives the link in its own notice, which
+    # ov_net.c and stream_win.c format with the link: one %s in every language, nothing else
+    net = (ROOT / "runtime" / "ov_net.c").read_text(encoding="utf-8")
+    disp = net[net.index("static void stpl_displays(Cpu *c) {") :]
+    disp = disp[: disp.index("\n}\n")]
+    texts = re.findall(r"\[UI_NOTICE_GAMESHARE_LINK\] = (\"(?:[^\"\\]|\\.)*\")",
+                       (ROOT / "runtime" / "ui_text.c").read_text(encoding="utf-8"))
+    check("stpl_stream_on();" in disp and "webplay_start_as(UI_NOTICE_GAMESHARE_LINK)" in net and len(texts) >= 2
+          and all(t.count("%") == 1 and "%s" in t for t in texts),
+          "gameshare: choosing it starts the browser stream, its link notice has one %s")
     page = src[src.index("static const char k_page[]") : src.index("// ---- the browser's connection")]
     check("keys." not in page and "'keyup'" not in page and "keyboard" not in page.lower(),
           "stream: the page sends no keyboard")

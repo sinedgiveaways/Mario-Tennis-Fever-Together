@@ -403,6 +403,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   une seule image pour tous). Il joue comme joueur local de l'hôte, choisi à la sélection des joueurs en local qui
   suit GameShare, et voit l'écran de l'hôte. Écartés : l'invité Steam comme invité GameShare avec l'image de l'hôte,
   l'écran partagé chez l'hôte. Le masque de `GetConnectionState` ne compte que les navigateurs (`webplay_guest_mask`).
+- **Le parcours voulu de GameShare** (28/12/2026, le mainteneur) : choisir GameShare dans le jeu suffit, sans passer
+  par F1 ; le partage navigateur démarre seul et un message donne le lien à envoyer ; puis « Commandes par boutons »
+  (**les commandes dynamiques sont à désactiver**) ; Simple = l'hôte contre un ami du lien ; Double = en plus, au
+  choix, une manette locale et/ou un invité Steam. **Fait** : `CreateIndividualDisplays` (le premier appel GameShare)
+  démarre le partage (`webplay_start_as(UI_NOTICE_GAMESHARE_LINK)`), le lien est copié et redit toutes les 20 s
+  pendant l'attente. **À faire** : désactiver « Commandes dynamiques ».
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
   `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
   « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux
