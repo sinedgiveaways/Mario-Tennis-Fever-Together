@@ -80,6 +80,11 @@ In the game, **F1** opens the settings menu ([part 9](#9-the-f1-menu)). New buil
 offers each one, and the setup then redoes only what changed. The start screen also offers to allow the game in
 Windows' firewall, for Jeu en local.
 
+**With [RecompLauncher](https://recomplauncher.com)**: add the game, pick your `.nup` (or the folder) when it asks, and
+it runs the same setup by itself; tick **NVIDIA DLSS** there if you want it. **Play** then opens the game straight
+away, and RecompLauncher installs the new versions. The game, its settings, saves and logs are in the `recompdata`
+folder of the game's folder, which RecompLauncher keeps through updates and backs up.
+
 ## 4. Features
 
 ### Playing together

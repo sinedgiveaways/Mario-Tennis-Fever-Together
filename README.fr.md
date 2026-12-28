@@ -81,6 +81,11 @@ En jeu, **F1** ouvre le menu des réglages ([partie 9](#9-le-menu-f1)). Les nouv
 l'écran de démarrage propose chacun, et la préparation ne refait ensuite que ce qui a changé. L'écran de démarrage
 propose aussi d'autoriser le jeu dans le pare-feu de Windows, pour le Jeu en local.
 
+**Avec [RecompLauncher](https://recomplauncher.com)** : ajoutez le jeu, choisissez votre `.nup` (ou le dossier) quand
+il le demande, et il fait la même préparation tout seul ; cochez **NVIDIA DLSS** si vous le voulez. **Play** ouvre
+ensuite directement le jeu, et RecompLauncher installe les nouvelles versions. Le jeu, ses réglages, sauvegardes et
+logs sont dans le dossier `recompdata` du dossier du jeu, que RecompLauncher garde aux mises à jour et sauvegarde.
+
 ## 4. Fonctionnalités
 
 ### Jouer ensemble

@@ -869,12 +869,10 @@ const char *ov_shared_font_dir(char *buf, size_t n) {
     const char *e = cfg_get("MTF_SHARED_FONTS");
     if (e && *e) snprintf(buf, n, "%s", e);
     else {
-        char exe[PLAT_PATH_MAX], probe[PLAT_PATH_MAX + 40];   // shared-fonts next to mtf-recomp.exe (tools/package_build.py), else the repo's
-        int len = plat_exe_path(exe, sizeof exe);
-        char *cut = len && len < sizeof exe ? plat_last_sep(exe) : NULL;
-        if (cut) *cut = 0;
-        snprintf(probe, sizeof probe, "%s/shared-fonts/0-standard.bfttf", exe);
-        if (cut && plat_file_exists(probe)) snprintf(buf, n, "%s/shared-fonts", exe);
+        // shared-fonts in the game folder (cfg_game_dir: the setup's Fonts step), else the repo's
+        char probe[PLAT_PATH_MAX * 3 + 40];
+        snprintf(probe, sizeof probe, "%s/shared-fonts/0-standard.bfttf", cfg_game_dir());
+        if (plat_file_exists(probe)) snprintf(buf, n, "%s/shared-fonts", cfg_game_dir());
         else snprintf(buf, n, "%s/../../firmware/shared-fonts", rt_config()->romfs);
     }
     return buf;

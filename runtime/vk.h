@@ -601,7 +601,7 @@ PFN_vkUpdateDescriptorSetWithTemplate vk_pipeline_update_tpl_fn(void);
 // the previous mode. 1 needs vk_caps.gpl (the independent-sets flag comes with the extension).
 typedef struct { uint64_t graphics, compute, failures, hits, layouts, push_layouts, async_built, pending_skips; } VkPipeStats;
 void vk_pipeline_stats(VkPipeStats *s);
-void vk_pipeline_save(void);               // writes the VkPipelineCache to pipeline-cache.bin next to mtf-recomp.exe
+void vk_pipeline_save(void);               // writes the VkPipelineCache to pipeline-cache.bin (cfg_cache_path)
 void vk_pipeline_autosave(void);           // vk_pipeline_save at most every 20 s, when pipelines were built since
                                            // cache; before vk_shutdown
 

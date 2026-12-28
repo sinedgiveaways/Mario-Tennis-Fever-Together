@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 28/12/2026 : **RecompLauncher comme MKW, tout dans `{data}`** (le mainteneur : « ok go pour le 2 ») : sous
+  RecompLauncher le jeu construit, lit et écrit tout dans `recompdata` (`RECOMPLAUNCHER_DATA`), comme le demande le
+  guide ; hors RecompLauncher rien ne change (tout à côté du programme). Écarté : tout dans `{install}` comme Orbitals
+  (moins de code, mais contraire au guide et à refaire plus tard avec un déplacement des sauvegardes).
 - 27/12/2026 : **« Jeu en ligne » du jeu = le Jeu en local par Internet de la PR #18** (le mainteneur : « sera
   utilisé quand le joueur choisira jeu en ligne en jeu ») : la liste avec ou sans mot de passe, chaque PC son jeu, le
   même build ; jamais les serveurs de Nintendo (AGENTS.md). Le Jeu en local du jeu reste le LAN de la phase 2. À
@@ -236,6 +240,39 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
+## RecompLauncher (28/12/2026, Kiro, branche `feat/recomplauncher`)
+
+- Statut : **corrigé à vérifier** (pas de build de test avant le « go » du mainteneur). Guide suivi :
+  recomplauncher.com/sdk-files/guide.md (« Where your game writes », « prepare », « opens »).
+- **Dossier du jeu** : `cfg_game_dir()` (`runtime/cfg.c`) = `RECOMPLAUNCHER_DATA` (lu en UTF-8 par `plat_getenv`,
+  créé, sans séparateur final) sinon le dossier du programme. Y vont : `mtf-game.dll` (`game_host.c`, `LoadLibraryW` ;
+  ses DLL importées restent à côté du programme, que Windows cherche en premier), `game/`, `profile/` (chemins
+  relatifs de la glue, `main.c in_game_dir`), `shaders/`, `shared-fonts/`, `mtf.ini`, `logs/`, `inet/`,
+  `nvngx_dlss.dll` (NGX reçoit les deux dossiers par `NVSDK_NGX_FeatureCommonInfo.PathListInfo`, la structure de MKW
+  `vk_temporal.c`). Les caches (`pipeline-cache.bin`, `mesa-cache`, `cloudflared.exe`) passent par `cfg_cache_path` :
+  `{data}/cache/` sous RecompLauncher, que ses sauvegardes ignorent ; hors RecompLauncher à leur place d'avant.
+  `cache/steam-appid` suit le dossier du jeu. Restent à côté du programme : `internet/`, `steam_api64.dll`, `setup/`,
+  `test-builds.key` (canal de test, coupé sous RecompLauncher).
+- **Préparation** : `tools/prepare/prepare.py --recomplauncher` (`RecompLauncherReporter`) écrit
+  `progress <0..1> <texte>`, `wrong-input game <raison>` (dossier sans le jeu, fichier absent, `.nup` refusé par
+  `nup_audit` : sa dernière ligne), `progress 1 Already built` quand aucune étape hors check/finish n'a tourné, la
+  raison d'un échec en dernier. `--game {data} --runtime {install}` ; `--accept-nvidia-license` = DLSS.
+  `recomplauncher-ready` est retiré au début et écrit à la fin. L'installateur ne copie que `mtf-game.dll` dans un
+  dossier du jeu distinct du programme (`separate_game_folder`) et retire les variables `RECOMPLAUNCHER*` de
+  l'environnement de ses outils (sinon le premier build de l'étape capture lirait le `mtf.ini` du joueur et écrirait
+  dans `{data}`).
+- **Manifeste** : `tools/recomplauncher.json`, mis en haut du zip par `make_release.py` avec `"--port", VERSION` à la
+  fin des arguments (lu par `launcher_setup.cpp tools_match`). `start` = `Mtf-together.exe --play`, `opens: game` ;
+  copie vérifiée par `nup_build_id` `104bce6874603701` (le `main` de 1.1.1, `profiles/…/profile.json`) ; `done` sous
+  `{data}` ; `keeps_copy` avec `folders.game` = `{data}/game` ; `saves` `{data}/profile` et `{data}/inet` ; option
+  NVIDIA DLSS avec licence ; réglages : mode fenêtre, résolution, V-Sync, format, upscaling, HDR (clés en majuscules
+  comme les écrit le menu F1). Validé contre le schéma de recomplauncher.com (0 erreur, comme ceux de MKW et Orbitals).
+- Tests : `tests/recomplauncher/run.py` (dossier du jeu, lignes de la préparation, côté installateur, manifeste dont
+  les réglages vérifiés contre `cfg_meta`), `tests/steam` (le cache de l'App ID dans le dossier du jeu, plus à côté du
+  programme). Pas de déplacement depuis l'ancien emplacement : le jeu n'était pas encore installable par RecompLauncher.
+- À vérifier par le mainteneur : installation depuis RecompLauncher (préparation, Play direct en jeu, onglet Developer),
+  puis un lancement hors RecompLauncher qui doit rester comme avant.
 
 ## Steam Remote Play Together (27/12/2026, Kiro, branche `feat/steam-remote-play`)
 

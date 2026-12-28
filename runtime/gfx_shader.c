@@ -398,8 +398,8 @@ static UseMask use_of(const GfxShader *s) {
 }
 
 // ---- NVN2 (Switch 2) shaders, prebuilt: <dir>/<key>.spv and <key>.res.json (tools/shaders/translate.py). Nothing is
-// translated at run time. The directory: MTF_SHADER_DIR, else shaders/ beside mtf-recomp.exe (an installed folder),
-// else ../generated/shaders/spv from it (a developer build in build/bin).
+// translated at run time. The directory: MTF_SHADER_DIR, else shaders/ of the game folder (cfg_game_dir: an installed
+// folder, or RecompLauncher's {data}), else ../generated/shaders/spv from the program (a developer build in build/bin).
 static char nvn2_dir[PATH_CAP];
 static PlatOnce nvn2_once = PLAT_ONCE_INIT;
 static volatile int32_t n_nvn2_loaded, n_nvn2_missing;
@@ -409,11 +409,11 @@ static void nvn2_init(void *unused) {
     const char *e = cfg_get("MTF_SHADER_DIR");
     if (e && *e) snprintf(nvn2_dir, sizeof nvn2_dir, "%s", e);
     else {
+        snprintf(nvn2_dir, sizeof nvn2_dir, "%s/shaders", cfg_game_dir());
         char exe[PLAT_PATH_MAX];
         int len = plat_exe_path(exe, sizeof exe);
         char *cut = len && len < (int)sizeof exe ? plat_last_sep(exe) : NULL;
         if (cut) *cut = 0;
-        snprintf(nvn2_dir, sizeof nvn2_dir, "%s/shaders", cut ? exe : ".");
         if (!plat_dir_exists(nvn2_dir)) snprintf(nvn2_dir, sizeof nvn2_dir, "%s/../generated/shaders/spv", cut ? exe : ".");
     }
     rt_log("gfx_shader: NVN2 shaders from %s (prebuilt; MTF_SHADER_DIR overrides)", nvn2_dir);

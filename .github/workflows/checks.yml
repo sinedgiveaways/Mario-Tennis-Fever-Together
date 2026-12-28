@@ -27,6 +27,8 @@ jobs:
         run: CC=clang python tests/input/run.py
       - name: Jeu en local between two PCs (tests/ldn)
         run: CC=clang python tests/ldn/run.py
+      - name: RecompLauncher's game folder, setup step and manifest (tests/recomplauncher)
+        run: CC=clang python tests/recomplauncher/run.py
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

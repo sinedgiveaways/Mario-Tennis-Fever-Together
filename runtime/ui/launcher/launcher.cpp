@@ -92,14 +92,14 @@ extern "C" int launcher_game_ready(const char *dir) {
 }
 
 static bool ready(void) {
-    return launcher_game_ready(L.exe_dir) && !setup_state().running && update_state().phase != UPDATE_FETCHING;
+    return launcher_game_ready(cfg_game_dir()) && !setup_state().running && update_state().phase != UPDATE_FETCHING;
 }
 
 // The game files were set up by another version than this program (mtf-install.json's "release"): after an update by
 // hand (the zip extracted over the folder) as after the start screen's own.
 static bool setup_from_other_version(void) {
     char path[PLAT_PATH_MAX * 3 + 32];
-    snprintf(path, sizeof path, "%s/mtf-install.json", L.exe_dir);
+    snprintf(path, sizeof path, "%s/mtf-install.json", cfg_game_dir());
     uint64_t size = 0;
     char *json = (char *)plat_file_read(path, &size);
     if (!json) return false;
@@ -455,11 +455,12 @@ static void setup_progress(const SetupState &st) {
 
 // The setup, with what the start screen decided beside the shared setup_start's arguments, in the environment the
 // child inherits (tools/prepare/prepare.py): the language of its error lines and NVIDIA DLSS. source NULL: the last
-// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again).
+// setup's copy, kept in game/ (a folder set up already needs no .nup to be set up again). The program's folder runs it,
+// the game folder (cfg_game_dir: RecompLauncher's {data}, else the same folder) gets the game.
 static void start_setup(const char *source) {
     plat_setenv("MTF_SETUP_LANG", menu_lang());
     plat_setenv("MTF_SETUP_DLSS", cfg_bool("MTF_SETUP_DLSS") ? "1" : "0");
-    setup_start(L.exe_dir, L.exe_dir, source, source ? 0 : -1);
+    setup_start(L.exe_dir, cfg_game_dir(), source, source ? 0 : -1);
 }
 
 static void accent_push(void) {
@@ -484,7 +485,7 @@ static void page_files(float w, float h) {
     ImGui::Dummy(ImVec2(0, 4 * s));
     float bottom = item_height() + ImGui::GetStyle().ItemSpacing.y * 2;
     ImGui::BeginChild("##files_body", ImVec2(0, -bottom), ImGuiChildFlags_NavFlattened);
-    bool ok = launcher_game_ready(L.exe_dir);
+    bool ok = launcher_game_ready(cfg_game_dir());
     SetupState st = setup_state();
     ImGui::BeginDisabled(L.picking != 0);
     state_line(ok, menu_text(ok ? UI_LAUNCH_FILES_READY : UI_LAUNCH_FILES_MISSING));
@@ -500,7 +501,7 @@ static void page_files(float w, float h) {
     ImGui::Spacing();
     ImGui::TextDisabled("%s", menu_text(UI_LAUNCH_FOLDER));
     ImGui::SameLine();
-    ImGui::TextWrapped("%s", L.exe_dir);
+    ImGui::TextWrapped("%s", cfg_game_dir());
     ImGui::Dummy(ImVec2(0, 8 * s));
     ImGui::Separator();
     ImGui::Dummy(ImVec2(0, 8 * s));
@@ -636,10 +637,10 @@ extern "C" int launcher_run(void) {
     L.tools = setup_available(L.exe_dir);
     if (!L.shot_at) firewall_check();
     L.key_note = UI_TEXT_COUNT;
-    L.page = L.shot_at ? L.shot_page : launcher_game_ready(L.exe_dir) ? PAGE_MAIN : PAGE_FILES;
+    L.page = L.shot_at ? L.shot_page : launcher_game_ready(cfg_game_dir()) ? PAGE_MAIN : PAGE_FILES;
     int updated = !L.shot_at && update_just_installed(L.exe_dir, L.updated, sizeof L.updated);
     char state[PLAT_PATH_MAX * 3 + 32];
-    snprintf(state, sizeof state, "%s/mtf-install.json", L.exe_dir);
+    snprintf(state, sizeof state, "%s/mtf-install.json", cfg_game_dir());
     int other = !updated && !L.shot_at && setup_from_other_version();
     if ((updated || other) && L.tools && plat_file_exists(state)) {
         // set up again what the new version changed, from the last setup's copy (prepare.py without --source)
@@ -652,8 +653,8 @@ extern "C" int launcher_run(void) {
     // while the start screen is open (CHECK_EVERY_MS), for a build published meanwhile
     if (!L.shot_at && !updated) update_check_start(L.exe_dir);
     uint64_t checked_ms = plat_now_ms();
-    rt_log("launcher: start screen in %s, game files %s, setup tools %s", L.exe_dir,
-           launcher_game_ready(L.exe_dir) ? "ready" : "not set up", L.tools ? "present" : "missing");
+    rt_log("launcher: start screen in %s, game folder %s, game files %s, setup tools %s", L.exe_dir, cfg_game_dir(),
+           launcher_game_ready(cfg_game_dir()) ? "ready" : "not set up", L.tools ? "present" : "missing");
     for (long frame = 1; L.result < 0; frame++) {
         if (!L.shot_at && plat_now_ms() - checked_ms > CHECK_EVERY_MS) {
             checked_ms = plat_now_ms();
