@@ -391,6 +391,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   attente) ; la plus récente finie part à `webplay_push_guest_video`. Chaque navigateur prend l'image de son invité
   tant qu'il en arrive une depuis moins d'1 s (`stream_source_pick`, testé dans `tests/stream/run.py`), sinon celle de
   l'hôte. Pas encore : les manettes des invités, le son, Steam.
+- **Essai de `test-1277dc3`** (28/12/2026, mainteneur, un ami dans le navigateur, archive sur `mtf-analysis`,
+  supprimée) : **vérifié**. L'écran de l'hôte ne montre que sa vue (plus d'alternance) ; l'ami voit sa propre vue
+  (« 1 oui ») ; le flux à 30 images/s sans perte, l'hôte à 60. **La manette de l'ami joue son personnage** (« la
+  manette fonctionné sans problème ») alors que `GetGuestPadStates` rend encore vide : le jeu lit aussi le joueur 2
+  local, que pilote la manette du navigateur. Rien à changer pour les manettes tant que ça marche. Reste : le son de
+  l'invité (`WriteGuestAudioStream`, le navigateur reçoit le mélange de l'hôte), les invités Steam.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
   `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
   « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux
