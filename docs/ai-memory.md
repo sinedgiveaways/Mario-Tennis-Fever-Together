@@ -32,11 +32,15 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« chacun son jeu » = le Jeu en local** ; **GameShare = l'hôte fait tourner le jeu pour tous** (le
+  mainteneur : « c'est le gameshare qui nous oblige à host pour tous les autres ») : le jeu n'a aucun code d'invité
+  GameShare (la console invitée n'a pas le jeu). Le LAN par Internet de F1 s'appelle **« Jeu en local par Internet »**
+  (PR #18) ; GameShare local et GameChat : l'hôte, et les amis par la liste, Steam ou le navigateur.
 - 27/12/2026 : **les modes à plusieurs PC** (le mainteneur) : **Jeu en local** = le LAN de la phase 2, « on ne touche
   plus à rien » ; **GameShare > Jouer en local** = la liste par Internet (avec ou sans mot de passe) ; **GameShare via
   GameChat** = tout : la liste par Internet, Steam Remote Play Together et le navigateur. L'invité GameShare a **Mario
   Tennis Fever Together sans le jeu** (choix a : un mode invité qui affiche l'image de l'hôte, son son, et envoie sa
-  manette). Le « Jeu par Internet » de F1 (PR #18) n'est pas le comportement voulu pour ce jeu tel quel ; ordre : étape 1
+  manette). Le « Jeu par Internet » de F1 (PR #18) reste le Jeu en local par Internet (entrée ci-dessus) ; ordre : étape 1
   (l'hôte accepte GameShare), 2 (le mode invité), 3 (le transport par la connexion directe), 4 (GameChat). « 1 go ».
 - 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
   (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
