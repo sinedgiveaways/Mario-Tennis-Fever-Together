@@ -39,6 +39,9 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
 - 28/12/2026 : **section « Together games » dans le README de nos trois jeux** (le mainteneur), comme l'onglet du F1 :
   le titre de chaque jeu et, dessous, son lien GitHub. Faite dans Tennis (README.md et README.fr.md, avant la
   licence) ; **à faire dans MKW Together et Orbitals Together**.
+- 28/12/2026 : **quand le faire dans MKW et Orbitals** (le mainteneur) : seulement quand le dépôt de Mario Tennis Fever
+  Together sera passé en public et sa première release publique faite ; alors la section « Together games » des README
+  et l'onglet Together du F1 des deux autres jeux, en même temps. Pas avant.
 - 28/12/2026 : **les profils comme MKW et Orbitals** (le mainteneur : « a1 et b1 »). A1 : l'onglet Sauvegardes du F1
   (les profils de sauvegarde de MTF Recomp, `profile/saves/<nom>`, `MTF_SAVE_PROFILE`) est retiré ; les dossiers
   restent sur le disque, le jeu joue la sauvegarde par défaut du joueur. B1 : le pseudo du jeu est le nom du profil ;
