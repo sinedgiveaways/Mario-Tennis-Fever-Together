@@ -524,6 +524,7 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   fenêtre d'un invité (`vk_guest_target_addr`) est le joueur de son navigateur (manette Xbox supposée). Les écrans
   communs (menus, pause) : le joueur 1. La ligne `vk: button prompt picture N for player P (pass, scissor)` (8 fois)
   dira si le découpage est le bon. Les glyphes de la police (`ov_font.c`) suivent encore le joueur 1.
+  **Vérifié** avec `test-dd6ff6e` (le mainteneur : « ça fonctionne parfaitement »).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
