@@ -387,10 +387,14 @@ static void stpl_watch(void *arg) {
     }
 }
 static void stpl_mem_size(Cpu *c) { ret_x(c, 0x1000); }
+// The game asks for the event right after the session opened and tries it at once (nro+0xd36a70): not signalled, it
+// ends GameShare (Finalize) and the host had to choose it again (test-1277dc3 and test-67a2358, the first session each
+// time; the second worked, its event signalled by the open). A session open with a guest signals it on creation.
 static void stpl_conn_event(Cpu *c) {
     if (!stpl_event) stpl_event = (uint64_t)(uintptr_t)mem_kernel_alloc(0x80, 16);
     kern_bind_system_event(c, stpl_event, 0);
     rt_log("streamplay: GetConnectionStateChangedEvent");
+    if (plat_cas32(&stpl_open, 0, 0) && stpl_mask) kern_signal_system_event(stpl_event);
     ret_x(c, stpl_event);
 }
 static void stpl_conn_state(Cpu *c) {
