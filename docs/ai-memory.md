@@ -417,7 +417,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   (**les commandes dynamiques sont à désactiver**) ; Simple = l'hôte contre un ami du lien ; Double = en plus, au
   choix, une manette locale et/ou un invité Steam. **Fait** : `CreateIndividualDisplays` (le premier appel GameShare)
   démarre le partage (`webplay_start_as(UI_NOTICE_GAMESHARE_LINK)`), le lien est copié et redit toutes les 20 s
-  pendant l'attente. **À faire** : désactiver « Commandes dynamiques ».
+  pendant l'attente. **Commandes dynamiques désactivées** (« on désactive aussi totalement les commandes dynamiques ») :
+  le jeu règle les invités avant la session (`nro+0xd36594` à `0xd365dc`) : « dynamiques » = `SetSupportedHidFeatureSet(1)`
+  et styles 0x18/0x19 (Joy-Con seuls), « par boutons » = 0 et 0x1f. Avec 1, `OpenSessionWithMatchmakeSupport` rend
+  0x3d1f (annulé) avec `UI_NOTICE_GAMESHARE_MOTION`. Le Mode dynamique l'était déjà (`ov_hid.c`).
 - **Essai de `test-6ad0edd`** (28/12/2026, log `logs.7z` sur `mtf-analysis`, supprimé) : le partage démarre seul, le
   lien en 5 s, sa notice part. Mais `OpenSessionWithMatchmakeSupport` bloque le jeu pendant l'attente (sur la console,
   c'est l'écran du système) : aucune image pendant 9 s (« HANG WATCHDOG », pire image 8964 ms), donc l'écran figé et

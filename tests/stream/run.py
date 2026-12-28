@@ -11,7 +11,8 @@
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
   one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
   gives its link in a GameShare notice, the host's screen goes on while the game waits for a friend, the connection
-  event is signalled at once when a friend is there, and leaving GameShare stops the stream it started.
+  event is signalled at once when a friend is there, motion controls cancel the session, and leaving GameShare stops
+  the stream it started.
 
 The expected values are MKW Together's tests (tests/runtime/stream/, 6d11f17), where this code comes from.
 Usage: python tests/stream/run.py   (CC: a C compiler, default "clang")
@@ -285,6 +286,10 @@ def test_code() -> None:
     # the game tries the event once, right after the session opened: not signalled, it left GameShare (28/12/2026)
     check("kern_signal_system_event(stpl_event)" in body("stpl_conn_event"),
           "gameshare: the connection event is signalled when a guest is already there")
+    # motion controls are off in GameShare (the maintainer, 28/12/2026): feature 1 cancels the session
+    check("stpl_features);" in net and "stpl_motion, (f & 1) != 0" in body("stpl_features")
+          and "ret_x(c, STPL_CANCELED)" in body("stpl_open_session").split("uint64_t t0")[0],
+          "gameshare: motion controls cancel the session")
     # leaving GameShare stops the stream GameShare started (the maintainer, 28/12/2026), not one started from F1
     check("stpl_stop_at_ns" in body("stpl_fini") and "webplay_stop();" in body("stpl_watch")
           and "stpl_own_stream, 1" in body("stpl_stream_on") and "stpl_stop_at_ns, 0" in body("stpl_stream_on"),

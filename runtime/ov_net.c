@@ -447,6 +447,17 @@ static void stpl_wait_notice(void) {
     snprintf(text, sizeof text, menu_text(UI_NOTICE_GAMESHARE_LINK), link);
     menu_notice(text, 22);
 }
+// Motion controls are off in GameShare too (the maintainer, 28/12/2026: « on désactive aussi totalement les commandes
+// dynamiques »; Mode dynamique already is, ov_hid.c). Before opening the session the game sets the guests' features:
+// 1 (six-axis) with Joy-Cons only (styles 0x18 or 0x19) for « Commandes dynamiques », 0 with styles 0x1f for « Commandes
+// par boutons » (nro+0xd36594 to 0xd365dc). With motion the session is canceled (0x3d1f, which the game takes back
+// without an error), with a notice.
+static volatile int32_t stpl_motion;
+static void stpl_features(Cpu *c) {
+    uint32_t f = (uint32_t)arg_x(c, 0);
+    plat_xchg32(&stpl_motion, (f & 1) != 0);
+    rt_log("streamplay: SetSupportedHidFeatureSet(%#x)%s", f, f & 1 ? ": motion controls, refused at the session" : "");
+}
 // On the console this call shows the system's wait for a guest and returns once one came (0) or the host canceled
 // (0x3d1f, which the game takes back without an error). Answered at once with no guest, the game read an empty mask and
 // ended the session (test-e197e1b, the maintainer's log, 27/12/2026). Here: a notice, then the call waits until a friend
@@ -455,6 +466,12 @@ static void stpl_wait_notice(void) {
 #define STPL_WAIT_NS (180ull * 1000000000ull)
 static void stpl_open_session(Cpu *c) {
     stpl_watch_start();
+    if (plat_cas32(&stpl_motion, 0, 0)) {
+        rt_log("streamplay: OpenSessionWithMatchmakeSupport -> %#x (motion controls are off)", STPL_CANCELED);
+        menu_notice(menu_text(UI_NOTICE_GAMESHARE_MOTION), 8);
+        ret_x(c, STPL_CANCELED);
+        return;
+    }
     uint64_t t0 = plat_now_ns(), b0 = 0;
     int32_t lx, ly, rx, ry;
     input_poll_player(0, &b0, &lx, &ly, &rx, &ry);
@@ -564,7 +581,7 @@ HOST_OVERRIDE("_ZN2nn10streamplay30GetConnectionStateChangedEventEv", stpl_conn_
 HOST_OVERRIDE("_ZN2nn10streamplay18GetConnectionStateEPNS0_15ConnectionStateE", stpl_conn_state);
 HOST_OVERRIDE("_ZN2nn10streamplay29SetSupportedGuestNpadStyleSetENS_4util10BitFlagSetILi32ENS_3hid12NpadStyleTagEEE", nothing);
 HOST_OVERRIDE("_ZN2nn10streamplay23SetGuestNpadJoyHoldTypeENS_3hid15NpadJoyHoldTypeE", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay25SetSupportedHidFeatureSetENS_4util10BitFlagSetILi32ENS0_13HidFeatureTagEEE", nothing);
+HOST_OVERRIDE("_ZN2nn10streamplay25SetSupportedHidFeatureSetENS_4util10BitFlagSetILi32ENS0_13HidFeatureTagEEE", stpl_features);
 HOST_OVERRIDE("_ZN2nn10streamplay19GetGuestPadStyleSetERKNS0_10GuestPadIdE", stpl_style);
 HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadFullKeyStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
 HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyDualStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
