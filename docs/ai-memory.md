@@ -1079,17 +1079,19 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 
 ## Échanger des données
 
-Le mainteneur dépose ses fichiers (logs, captures, archives, tout ce qui sert à l'analyse) sur la release
-`analysis-data` du dépôt d'analyse **privé**. Ce dépôt n'a aucune règle ni restriction sur ce qu'il reçoit (choix du
-mainteneur, 26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa connexion GitHub.
+**Depuis le 28/12/2026 (décision du mainteneur), le dépôt d'analyse unique de nos trois jeux est
+`sinedgiveaways/Together-analysis` (privé)**, une release par jeu : `tennis-data` pour Mario Tennis Fever Together
+(`mkw-data`, `orbitals-data` pour les deux autres). Le mainteneur y dépose ses fichiers (logs, captures, archives, tout
+ce qui sert à l'analyse) ; ce dépôt n'a aucune règle ni restriction sur ce qu'il reçoit (choix du mainteneur,
+26/12/2026). L'IA doit l'avoir dans les dépôts autorisés de sa connexion GitHub.
 
-- **Dépôt** : `sinedgiveaways/mtf-analysis`, créé par le mainteneur le 26/12/2026 (la création de dépôt est refusée
-  depuis l'environnement de Kiro, HTTP 403). Release `analysis-data` créée par Kiro le même jour :
-  https://github.com/sinedgiveaways/mtf-analysis/releases/tag/analysis-data
-- Lister : `gh api repos/sinedgiveaways/mtf-analysis/releases/tags/analysis-data --jq '.assets[]|"\(.id) \(.name)"'`
-- Télécharger : `gh api -H "Accept: application/octet-stream" repos/sinedgiveaways/mtf-analysis/releases/assets/<id>`
+- Lister : `gh api repos/sinedgiveaways/Together-analysis/releases/tags/tennis-data --jq '.assets[]|"\(.id) \(.name)"'`
+- Télécharger : `gh api -H "Accept: application/octet-stream" repos/sinedgiveaways/Together-analysis/releases/assets/<id>`
   (`gh release download` échoue dans certains environnements).
-- Supprimer : `gh api -X DELETE repos/sinedgiveaways/mtf-analysis/releases/assets/<id>`.
+- Supprimer : `gh api -X DELETE repos/sinedgiveaways/Together-analysis/releases/assets/<id>`.
+- **Avant** : release `analysis-data` de `sinedgiveaways/mtf-analysis` (créé le 26/12/2026). Ses fichiers y restent
+  tant qu'ils ne sont pas copiés ou supprimés ; les mêmes commandes avec `mtf-analysis` et `analysis-data`. Les entrées
+  ci-dessous qui citent `mtf-analysis` parlent de ce dépôt-là.
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
 - **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
