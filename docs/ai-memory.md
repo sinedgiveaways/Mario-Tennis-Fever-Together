@@ -398,6 +398,11 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   local, que pilote la manette du navigateur. Rien à changer pour les manettes tant que ça marche. **Le son aussi est
   bon** (« le son était ok ») : le navigateur reçoit le mélange de l'hôte, `WriteGuestAudioStream` reste ignoré.
   Reste : les invités Steam.
+- **Steam dans GameShare** (28/12/2026, le mainteneur : « steam uniquement à la sélection des joueurs en local après
+  avoir gameshare ») : un invité Steam n'est **pas** un invité GameShare (Steam ne diffuse que la fenêtre de l'hôte,
+  une seule image pour tous). Il joue comme joueur local de l'hôte, choisi à la sélection des joueurs en local qui
+  suit GameShare, et voit l'écran de l'hôte. Écartés : l'invité Steam comme invité GameShare avec l'image de l'hôte,
+  l'écran partagé chez l'hôte. Le masque de `GetConnectionState` ne compte que les navigateurs (`webplay_guest_mask`).
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
   `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
   « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux
