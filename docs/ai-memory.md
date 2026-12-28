@@ -32,6 +32,11 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **GameShare (local et GameChat) = Steam Remote Play Together et le navigateur, rien d'autre** (le
+  mainteneur : « inutile d'ajouter le LAN par Internet, ça n'apporte strictement rien ») : **remplace** les entrées
+  ci-dessous qui parlaient de la liste par Internet et d'un mode invité pour GameShare (étapes 2 et 3 abandonnées).
+  Restent : étape 1 (l'hôte accepte GameShare, les amis du navigateur et les invités Steam comme invités), puis leurs
+  manettes, leur image et le son.
 - 27/12/2026 : **« chacun son jeu » = le Jeu en local** ; **GameShare = l'hôte fait tourner le jeu pour tous** (le
   mainteneur : « c'est le gameshare qui nous oblige à host pour tous les autres ») : le jeu n'a aucun code d'invité
   GameShare (la console invitée n'a pas le jeu). Le LAN par Internet de F1 s'appelle **« Jeu en local par Internet »**
