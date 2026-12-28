@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« chacun son jeu » = le Jeu en local** ; **GameShare = l'hôte fait tourner le jeu pour tous** (le
+  mainteneur : « c'est le gameshare qui nous oblige à host pour tous les autres ») : le jeu n'a aucun code d'invité
+  GameShare (la console invitée n'a pas le jeu). Le LAN par Internet de F1 s'appelle **« Jeu en local par Internet »**
+  (PR #18) ; GameShare local et GameChat : l'hôte, et les amis par la liste, Steam ou le navigateur.
 - 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
   (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
   renvoyer** : une **liste de parties** (Nostr) où l'hôte crée sa partie **avec un mot de passe ou sans** (« partie
