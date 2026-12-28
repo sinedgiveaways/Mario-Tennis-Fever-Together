@@ -34,6 +34,7 @@ This repository holds the full source code: anyone can fork it to improve it ([s
 10. [If something goes wrong](#10-if-something-goes-wrong)
 11. [Fork and improve the project](#11-fork-and-improve-the-project)
 12. [Patch notes](#12-patch-notes)
+- [Together games](#together-games)
 
 ---
 
@@ -296,6 +297,21 @@ No version is published yet. What the test builds bring, newest first:
   Jeu en local; the password of Jeu en local over the internet fixed; the F1 menu's new colours.
 - **27/12/2026**: **Jeu en local** between PCs on one network, then **over the internet** with a public list of games;
   the firewall rule from the start screen; Steam Remote Play Together and online play in a browser.
+
+---
+
+## Together games
+
+Our three games, to play with your friends:
+
+**MKW Together**\
+https://github.com/sinedgiveaways/mkw-remote-together
+
+**Orbitals Together**\
+https://github.com/sinedgiveaways/Orbitals-Together
+
+**Mario Tennis Fever Together**\
+https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together
 
 ---
 

@@ -36,6 +36,9 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   chacun, le lien vers sa page GitHub (une ligne : A ou un clic l'ouvre dans le navigateur ; `menu.cpp tab_together`).
   **À refaire dans MKW Together et Orbitals Together** (le mainteneur : « on fera la même chose pour mario et
   orbitals ») : même onglet, mêmes trois liens, d'après `tab_together` (`b3e0085`).
+- 28/12/2026 : **section « Together games » dans le README de nos trois jeux** (le mainteneur), comme l'onglet du F1 :
+  le titre de chaque jeu et, dessous, son lien GitHub. Faite dans Tennis (README.md et README.fr.md, avant la
+  licence) ; **à faire dans MKW Together et Orbitals Together**.
 - 28/12/2026 : **les profils comme MKW et Orbitals** (le mainteneur : « a1 et b1 »). A1 : l'onglet Sauvegardes du F1
   (les profils de sauvegarde de MTF Recomp, `profile/saves/<nom>`, `MTF_SAVE_PROFILE`) est retiré ; les dossiers
   restent sur le disque, le jeu joue la sauvegarde par défaut du joueur. B1 : le pseudo du jeu est le nom du profil ;

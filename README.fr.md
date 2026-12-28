@@ -34,6 +34,7 @@ besoin, cité dans [docs/research.md](docs/research.md).
 10. [En cas de problème](#10-en-cas-de-problème)
 11. [Forker et améliorer le projet](#11-forker-et-améliorer-le-projet)
 12. [Notes de version](#12-notes-de-version)
+- [Together games](#together-games)
 
 ---
 
@@ -276,6 +277,21 @@ Aucune version n'est encore publiée. Ce qu'apportent les builds de test, du plu
 - **27/12/2026** : le **Jeu en local** entre PC d'un même réseau, puis **par Internet** avec une liste publique de
   parties ; la règle du pare-feu depuis l'écran de démarrage ; Steam Remote Play Together et la partie en ligne dans
   un navigateur.
+
+---
+
+## Together games
+
+Nos trois jeux, pour jouer avec vos amis :
+
+**MKW Together**\
+https://github.com/sinedgiveaways/mkw-remote-together
+
+**Orbitals Together**\
+https://github.com/sinedgiveaways/Orbitals-Together
+
+**Mario Tennis Fever Together**\
+https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together
 
 ---
 
