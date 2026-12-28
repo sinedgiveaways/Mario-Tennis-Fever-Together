@@ -32,6 +32,11 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 28/12/2026 : **les profils comme MKW et Orbitals** (le mainteneur : « a1 et b1 »). A1 : l'onglet Sauvegardes du F1
+  (les profils de sauvegarde de MTF Recomp, `profile/saves/<nom>`, `MTF_SAVE_PROFILE`) est retiré ; les dossiers
+  restent sur le disque, le jeu joue la sauvegarde par défaut du joueur. B1 : le pseudo du jeu est le nom du profil ;
+  un joueur jamais nommé dans Profils garde le nom du jeu par Internet (`inet_game_nickname`), pour que deux PC
+  montrent toujours deux noms (décision du 27/12/2026).
 - 28/12/2026 : **l'image de fond de l'écran de démarrage** est celle du mainteneur
   (`fond-lanceur-mario-tennis-fever-2542x1452.7z` de `mtf-analysis`), comme MKW et Orbitals ont la leur : dans le
   programme (`runtime/ui/launcher/images/background.jpg`, exception ajoutée à AGENTS.md). Ombre légère à gauche comme
@@ -245,6 +250,18 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   page Fichiers du jeu au build suivant) ; DLSS au lanceur ; messages d'erreur de l'installateur en français ; Steam
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
+
+## Profils (28/12/2026, Kiro, branche `feat/recomplauncher`)
+
+- Statut : **corrigé à vérifier** (pas encore de build).
+- `runtime/players.c`/`players.h` repris d'Orbitals (`7b26e5c`, clé `MTF_PLAYER`) ; la page partagée
+  `launcher_players.cpp` est maintenant compilée ; ligne « Profil : nom » sur l'écran de démarrage (`PAGE_PLAYERS`).
+  Le premier joueur est `profile/` (la sauvegarde d'avant reste la sienne), les autres `profile/players/<n>/`, un
+  joueur retiré va dans `players/deleted/`. `main.c` : la partie joue `player_active_dir` ; l'écran de démarrage prend
+  `MTF_PROFILE_DIR` ou `<dossier du jeu>/profile` (sous RecompLauncher dans `{data}/profile`, déjà dans `saves`).
+- `ov_nickname` : `nickname.txt` du joueur, sinon `inet_game_nickname`. Onglet Jeu du F1 : plus de sous-onglets, la
+  ligne des succès (ranked/casual) reste en tête.
+- Test : `tests/players/run.py`. À vérifier : créer un profil, jouer avec, voir son nom en jeu et sa sauvegarde à part.
 
 ## RecompLauncher (28/12/2026, Kiro, branche `feat/recomplauncher`)
 

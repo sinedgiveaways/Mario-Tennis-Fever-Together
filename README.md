@@ -112,6 +112,8 @@ folder of the game's folder, which RecompLauncher keeps through updates and back
 - A frame rate limit from 30 to 120 frames a second, or your monitor's.
 
 ### Comfort
+- **Profiles**, as on a console: **Profile** on the start screen gives each player of the PC their own name and save;
+  the game shows that name.
 - The game's 14 languages; the F1 menu in English or French.
 - **Automatic updates**: the start screen offers the new build and installs it.
 - Mode dynamique and GameShare's Commandes dynamiques are turned off: they need the console's motion controllers.
@@ -221,7 +223,7 @@ PCs. The line under each setting says what it does and when it applies.
 |---|---|
 | **Screen** | window mode and size, graphics card, presentation, frame rate limit, performance overlay |
 | **Graphics** | output resolution, wide screens, field of view, 3D resolution, quality preset, DLAA and DLSS, FSR 1, SMAA, colours, HDR |
-| **Game** | the game's language, TV or handheld mode; **Save Profiles** |
+| **Game** | the game's language, TV or handheld mode; whether this save still earns achievements |
 | **Sound** | volume, speakers (stereo or 5.1) |
 | **Controls** | button layout and icons, rumble, motion, stick dead zone, remapping |
 | **Multiplayer** | **Steam Remote Play Together**; **Online play in a browser**; **Jeu en local over the internet** |

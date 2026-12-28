@@ -49,12 +49,8 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 void res_sizes(unsigned out[2], unsigned scene[2]);   // vk_dlaa.c: the game's output and 3D scene sizes
 const char *rt_log_file(void);                        // main.c: the log of this run, "" when there is none
-const char *fs_save_profile_current(void);
-int fs_save_profile_list(char names[][64], int *tainted, int max_n);
 int fs_save_profile_is_tainted(const char *name);
 void fs_save_profile_mark_tainted(void);
-int fs_save_profile_create(const char *name, int clone_current);
-int fs_save_profile_delete(const char *name);
 extern const char rt_port_version[];
 }
 
@@ -627,95 +623,19 @@ static void tab_graphics(float scale) {
 }
 
 static void tab_game(float scale) {
-    if (ImGui::BeginTabBar("##game_sub", ImGuiTabBarFlags_NoTabListScrollingButtons)) {
-        char settings[64], saves[64];
-        snprintf(settings, sizeof settings, "  %s  ###game_cfg", menu_text(UI_MENU_GAME_SETTINGS));
-        snprintf(saves, sizeof saves, "  %s  ###game_saves", menu_text(UI_MENU_GAME_SAVES));
-        if (ImGui::BeginTabItem(settings)) {
-            opt_begin("##game", scale);
-            opt_toggle("MTF_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
-            row_game_lang();
-            static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
-            opt_choice("MTF_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
-            opt_toggle("MTF_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
-            opt_end();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(saves)) {
-            opt_begin("##game_saves", scale);
-            ImGui::TextWrapped("%s", menu_text(UI_MENU_SAVE_DESC));
-            ImGui::Spacing();
-            bool casual = achievements_is_casual() != 0;
-            ImGui::TextColored(casual ? ImVec4(0.95f, 0.55f, 0.35f, 1) : ImVec4(0.45f, 0.88f, 0.55f, 1),
-                               "%s", menu_text(casual ? UI_MENU_ACH_STATUS_CASUAL : UI_MENU_ACH_STATUS_RANKED));
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            char names[16][64];
-            int tainted[16] = {0};
-            int count = fs_save_profile_list(names, tainted, 16);
-            const char *running = fs_save_profile_current();
-            const char *selected = cfg_value("MTF_SAVE_PROFILE");
-            for (int i = 0; i < count; i++) {
-                ImGui::PushID(i);
-                bool is_running = strcmp(names[i], running) == 0;
-                bool is_sel = strcmp(names[i], selected) == 0;
-                ImGui::AlignTextToFramePadding();
-                ImGui::Text("%s", names[i]);
-                ImGui::SameLine(0, 10 * scale);
-                if (is_running) {
-                    ImGui::TextColored(ImVec4(0.45f, 0.88f, 0.55f, 1), "[%s]", menu_text(UI_MENU_SAVE_ACTIVE));
-                    ImGui::SameLine(0, 8 * scale);
-                } else if (is_sel) {
-                    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "[%s]", menu_text(UI_MENU_SAVE_SELECTED));
-                    ImGui::SameLine(0, 8 * scale);
-                }
-                ImGui::TextColored(tainted[i] ? ImVec4(0.95f, 0.55f, 0.35f, 1) : ImVec4(0.65f, 0.85f, 0.95f, 1),
-                                   "(%s)", menu_text(tainted[i] ? UI_MENU_SAVE_TAINTED : UI_MENU_SAVE_CLEAN));
-                if (!is_sel) {
-                    ImGui::SameLine(0, 12 * scale);
-                    if (ImGui::Button(menu_text(UI_MENU_SAVE_SELECT))) {
-                        cfg_set("MTF_SAVE_PROFILE", names[i]);
-                        opt_save_soon();
-                        opt_note_restart();
-                    }
-                }
-                if (strcmp(names[i], "default") != 0 && !is_running && !is_sel) {
-                    ImGui::SameLine(0, 8 * scale);
-                    if (ImGui::Button(menu_text(UI_MENU_SAVE_DELETE_BTN)))
-                        fs_save_profile_delete(names[i]);
-                }
-                ImGui::PopID();
-            }
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-            static char new_name[48] = "multiplayer";
-            ImGui::SetNextItemWidth(220 * scale);
-            ImGui::InputText(menu_text(UI_MENU_SAVE_NAME_LABEL), new_name, sizeof new_name);
-            ImGui::Spacing();
-            if (ImGui::Button(menu_text(UI_MENU_SAVE_NEW_BTN), ImVec2(170 * scale, 0)) && new_name[0]) {
-                if (fs_save_profile_create(new_name, 0)) {
-                    cfg_set("MTF_SAVE_PROFILE", new_name);
-                    opt_save_soon();
-                    opt_note_restart();
-                }
-            }
-            ImGui::SameLine(0, 10 * scale);
-            if (ImGui::Button(menu_text(UI_MENU_SAVE_CLONE_BTN), ImVec2(170 * scale, 0)) && new_name[0]) {
-                if (fs_save_profile_create(new_name, 1)) {
-                    cfg_set("MTF_SAVE_PROFILE", new_name);
-                    opt_save_soon();
-                    opt_note_restart();
-                }
-            }
-            opt_end();
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
-    }
+    // one tab: the F1 menu's save profiles are gone, each player of the start screen's Profiles page has its own save
+    // (players.h; the maintainer, 28/12/2026: « a1 »). Whether this save may still earn achievements stays shown here.
+    opt_begin("##game", scale);
+    bool casual = achievements_is_casual() != 0;
+    ImGui::TextColored(casual ? ImVec4(0.95f, 0.55f, 0.35f, 1) : ImVec4(0.45f, 0.88f, 0.55f, 1),
+                       "%s", menu_text(casual ? UI_MENU_ACH_STATUS_CASUAL : UI_MENU_ACH_STATUS_RANKED));
+    ImGui::Spacing();
+    opt_toggle("MTF_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
+    row_game_lang();
+    static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
+    opt_choice("MTF_OPERATION_MODE", UI_MENU_OPERATION_MODE, mode, 2, UI_MENU_OPERATION_MODE_DESC);
+    opt_toggle("MTF_ASSUME_FOCUS", UI_MENU_ASSUME_FOCUS, UI_MENU_ASSUME_FOCUS_DESC);
+    opt_end();
 }
 
 static void tab_sound(float scale) {

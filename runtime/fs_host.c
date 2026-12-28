@@ -669,87 +669,15 @@ void fs_save_profile_mark_tainted(void) {
     rt_log("host save: profile '%s' marked as cheats-used (achievements disabled)", save_profile_name);
 }
 
-typedef struct {
-    char (*names)[64];
-    int *tainted;
-    int n, max_n;
-} ProfileListCtx;
-
-static int profile_list_cb(const char *name, int kind, uint64_t size, void *vctx) {
-    (void)size;
-    ProfileListCtx *ctx = vctx;
-    if (ctx->n >= ctx->max_n) return 1;
-    if (kind != PLAT_FS_DIR) return 0;
-    if (!strcmp(name, ".") || !strcmp(name, "..") || !strcasecmp(name, "default")) return 0;
-    snprintf(ctx->names[ctx->n], 64, "%s", name);
-    if (ctx->tainted) ctx->tainted[ctx->n] = fs_save_profile_is_tainted(ctx->names[ctx->n]);
-    ctx->n++;
-    return 0;
-}
-
-int fs_save_profile_list(char names[][64], int *tainted, int max_n) {
-    if (max_n <= 0) return 0;
-    ready();
-    int n = 0;
-    snprintf(names[n], 64, "default");
-    if (tainted) tainted[n] = fs_save_profile_is_tainted("default");
-    n++;
-
-    char saves_dir[PATH_CAP];
-    snprintf(saves_dir, sizeof saves_dir, "%s/saves", profile);
-    ProfileListCtx ctx = {names, tainted, n, max_n};
-    plat_fs_list(saves_dir, profile_list_cb, &ctx);
-    return ctx.n;
-}
-
-int fs_save_profile_create(const char *name, int clone_current) {
-    ready();
-    char clean[64];
-    sanitize_profile_name(name, clean, sizeof clean);
-    if (!strcmp(clean, "default")) return 0;
-    char dst_base[PATH_CAP], dst_save[PATH_CAP], dst_tx[PATH_CAP], dst_bak[PATH_CAP];
-    save_profile_base(profile, clean, dst_base, sizeof dst_base);
-    if (plat_fs_kind(dst_base) != PLAT_FS_MISSING) return 0;
-    snprintf(dst_save, sizeof dst_save, "%s/save", dst_base);
-    snprintf(dst_tx, sizeof dst_tx, "%s/save-tx", dst_base);
-    snprintf(dst_bak, sizeof dst_bak, "%s/save-backup", dst_base);
-    make_dirs(dst_save);
-    make_dirs(dst_tx);
-    make_dirs(dst_bak);
-    if (clone_current) {
-        uint64_t uid[2];
-        account_uid(uid);
-        char dst_uid[PATH_CAP];
-        snprintf(dst_uid, sizeof dst_uid, "%s/%016llx%016llx", dst_save, (unsigned long long)uid[1], (unsigned long long)uid[0]);
-        int nf = 0, nl = 0;
-        uint64_t nb = 0;
-        copy_tree(save_root, dst_uid, NULL, 0, &nf, &nl, &nb);
-        if (fs_save_profile_is_tainted(save_profile_name)) {
-            char mp[PATH_CAP];
-            save_meta_path_for(profile, clean, mp, sizeof mp);
-            FILE *f = fopen(mp, "wb");
-            if (f) { fprintf(f, "cheats_used=1\n"); fclose(f); }
-        }
-    }
-    rt_log("host save: created profile '%s'%s", clean, clone_current ? " (cloned from current)" : "");
-    return 1;
-}
-
-int fs_save_profile_delete(const char *name) {
-    ready();
-    char clean[64];
-    sanitize_profile_name(name, clean, sizeof clean);
-    if (!strcmp(clean, "default") || !strcmp(clean, save_profile_name)) return 0;
-    char dst_base[PATH_CAP];
-    save_profile_base(profile, clean, dst_base, sizeof dst_base);
-    return remove_tree(dst_base) == 0;
-}
-
 static void storage_init(void *param) {
     (void)param;
     if (!*profile)
         need(snprintf(profile, sizeof profile, "%s", rt_config()->profile) < (int)sizeof profile, "profile path");
-    sanitize_profile_name(cfg_value("MTF_SAVE_PROFILE"), save_profile_name, sizeof save_profile_name);
+    // one save per player (players.h, the start screen's Profiles page); the F1 menu's save profiles under saves/ are
+    // gone (the maintainer, 28/12/2026: « a1 »): their folders stay on the disk, the game plays the default one
+    const char *old = cfg_get("MTF_SAVE_PROFILE");
+    if (old && *old && strcasecmp(old, "default"))
+        rt_log("host save: SAVE_PROFILE = %s in mtf.ini is no longer used; that save stays in %s/saves/", old, profile);
     char base[PATH_CAP];
     save_profile_base(profile, save_profile_name, base, sizeof base);
     uint64_t uid[2];

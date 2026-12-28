@@ -113,6 +113,8 @@ logs sont dans le dossier `recompdata` du dossier du jeu, que RecompLauncher gar
 - Une limite d'images par seconde de 30 à 120, ou celle de votre écran.
 
 ### Confort
+- **Profils**, comme sur une console : **Profil** sur l'écran de démarrage donne à chaque joueur du PC son propre nom
+  et sa propre sauvegarde ; le jeu affiche ce nom.
 - Les 14 langues du jeu ; le menu F1 en anglais ou en français.
 - **Mises à jour automatiques** : l'écran de démarrage propose le nouveau build et l'installe.
 - Le Mode dynamique et les Commandes dynamiques de GameShare sont désactivés : ils demandent les manettes à détection
@@ -230,7 +232,7 @@ moins puissants. La ligne sous chaque réglage dit ce qu'il fait et quand il s'a
 |---|---|
 | **Écran** | mode et taille de la fenêtre, carte graphique, présentation, limite d'images par seconde, indicateur de performances |
 | **Graphismes** | résolution de sortie, écrans larges, champ de vision, résolution 3D, préréglage de qualité, DLAA et DLSS, FSR 1, SMAA, couleurs, HDR |
-| **Jeu** | la langue du jeu, le mode TV ou portable ; **Profils de sauvegarde** |
+| **Jeu** | la langue du jeu, le mode TV ou portable ; si cette sauvegarde gagne encore des succès |
 | **Son** | volume, haut-parleurs (stéréo ou 5.1) |
 | **Commandes** | disposition et icônes des boutons, vibration, mouvements, zone morte des sticks, réassignation |
 | **Multiplayer** | **Steam Remote Play Together** ; **Partie en ligne dans un navigateur** ; **Jeu en local par Internet** |

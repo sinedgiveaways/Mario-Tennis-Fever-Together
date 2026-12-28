@@ -23,6 +23,7 @@
 #include "ui/launcher/launcher.h"
 #include "ui/launcher/launcher_firewall.h"
 #include "platform/platform.h"
+#include "players.h"
 #include "sha256.h"
 #include "steam_rpt.h"
 
@@ -556,6 +557,13 @@ static int want_launcher(int argc, char **argv) {
 
 static int run_launcher(void) {
     cfg_init();   // mtf.ini: the menu language
+    // the players (Profiles page) live in the profile folder the game will use: MTF_PROFILE_DIR, else profile/ of the
+    // game folder, as the glue's relative default (no mtf-game.dll is loaded here to ask)
+    static char profile[PLAT_PATH_MAX * 3 + 16];
+    const char *dir = cfg_get("MTF_PROFILE_DIR");
+    if (dir && *dir) snprintf(profile, sizeof profile, "%s", dir);
+    else snprintf(profile, sizeof profile, "%s/profile", cfg_game_dir());
+    launcher_set_profile(profile);
     log_open_as(1, "mtf-together-launcher-");
     rt_log("version: Mario Tennis Fever Together %s (start screen)", rt_port_version);
     if (launcher_run() != LAUNCHER_PLAY) return 0;
@@ -614,6 +622,11 @@ int main(int argc, char **argv) {
     }
     log_open(!mode);
     if (!mode) {
+        // the player the start screen's Profiles page picked (players.h): its account, nickname and save
+        static char player_profile[PLAT_PATH_MAX * 3];
+        player_active_dir(cfg.profile, player_profile, sizeof player_profile);
+        cfg.profile = player_profile;
+        rt_log("players: profile folder %s", cfg.profile);
         // Remote Play Together (MTF_STEAM_APPID): before the boot creates the Vulkan device (the overlay) and scans
         // the gamepads (Steam's virtual ones); a game run only, not the probes or the start screen
         steam_rpt_start();

@@ -16,4 +16,4 @@ with `MTF_LAUNCHED=1`, straight into the game. The game is set up in the program
 | `launcher_look.cpp`, `launcher_look.h` | The start screen's palette and ImGui style. **Shared** with MKW Together and Orbitals Together (`sinedgiveaways/bibliotheque-commune`, copied by `tools/common/sync.py`: edit it there) |
 | `launcher_setup.cpp`, `launcher_setup.h` | The setup: `setup/src/tools/prepare/prepare.py` in a child process with the package's Python, its event lines read into the state the page shows. **Shared** (edit it in the library) |
 | `launcher_lastrun.cpp`, `launcher_lastrun.h` | How the last game ended (`tools/prepare/lastrun.py`). **Shared**; copied, not built yet |
-| `launcher_players.cpp`, `launcher_players.h` | The Profiles page. **Shared**; copied, not built yet |
+| `launcher_players.cpp`, `launcher_players.h` | The Profiles page (the main page's « Profile: name » row): the players of `runtime/players.c`, the one the next start plays. **Shared** |

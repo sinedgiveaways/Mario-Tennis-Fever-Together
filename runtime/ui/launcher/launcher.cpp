@@ -26,6 +26,7 @@
 #include "ui/launcher/launcher.h"
 #include "ui/launcher/launcher_firewall.h"
 #include "ui/launcher/launcher_look.h"
+#include "ui/launcher/launcher_players.h"
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/launcher_update.h"
 
@@ -61,7 +62,7 @@ const unsigned char *menu_roboto_ttf(void);   // ui/menu.cpp: Roboto Medium, bui
 int menu_roboto_ttf_size(void);
 }
 
-enum { PAGE_MAIN, PAGE_FILES };
+enum { PAGE_MAIN, PAGE_FILES, PAGE_PLAYERS };
 enum : uint64_t { CHECK_EVERY_MS = 10 * 60 * 1000 };   // the start screen looks for a newer build again
 
 static struct {
@@ -354,7 +355,7 @@ static void page_main(float w, float h) {
     float s = L.scale, left = 96 * s, cw = 440 * s, lh = ImGui::GetTextLineHeight();
     bool ok = ready();
     float items = item_height(), gap = 12 * s, play_h = fmaxf(52.0f, 76 * s);
-    float title_h = L.big->FontSize + 4 * s + lh, col_h = title_h + 48 * s + play_h + gap * 2 + items * 2;
+    float title_h = L.big->FontSize + 4 * s + lh, col_h = title_h + 48 * s + play_h + gap * 2 + items * 3;
     ImGui::SetNextWindowPos(ImVec2(left - 8 * s, fmaxf(32 * s, (h - col_h) * 0.45f) - 8 * s));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8 * s, 8 * s));   // room for the cursor's ring
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, gap));
@@ -380,6 +381,9 @@ static void page_main(float w, float h) {
     if (play_button(menu_text(UI_LAUNCH_PLAY), ImVec2(cw, play_h), ok)) L.result = LAUNCHER_PLAY;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     ImGui::Dummy(ImVec2(0, gap));
+    char profile[160];   // the player the next start plays, as Orbitals Together's main page
+    snprintf(profile, sizeof profile, menu_text(UI_LAUNCH_PLAYER), launcher_player_name());
+    if (menu_item(profile, cw, true)) L.page = PAGE_PLAYERS;
     if (menu_item(menu_text(UI_LAUNCH_FILES), cw, true)) L.page = PAGE_FILES;
     if (menu_item(menu_text(UI_LAUNCH_QUIT), cw, true)) L.result = LAUNCHER_QUIT;
     ImGui::PopStyleVar();
@@ -611,6 +615,39 @@ static void page_files(float w, float h) {
     }
 }
 
+// ---- the Profiles page (launcher_players.cpp, shared): the players of this install, the one the next start plays
+static void page_players(float w, float h) {
+    float s = L.scale, ww = fminf(w, 1500 * s);
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), LOOK_PANEL);
+    ImGui::SetNextWindowPos(ImVec2(floorf((w - ww) * 0.5f), 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(ww, h), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(64 * s, 44 * s));
+    ImGui::Begin("##players", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    ImGui::PushFont(L.head);
+    ImGui::TextUnformatted(menu_text(UI_LAUNCH_PLAYERS));
+    ImGui::PopFont();
+    ImGui::Dummy(ImVec2(0, 4 * s));
+    const ImGuiStyle &sty = ImGui::GetStyle();
+    launcher_players_page(L.scale, item_height() + sty.ItemSpacing.y * 2);
+    ImGui::Spacing();
+    const char *back = menu_text(UI_LAUNCH_BACK);
+    float bw = ImGui::CalcTextSize(back).x + sty.FramePadding.x * 4;
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - sty.WindowPadding.x - bw);
+    bool leave = ImGui::Button(back, ImVec2(bw, item_height()));
+    // Esc or B goes back too, but not while a name is typed or the removal's question is open (they take it themselves)
+    if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !ImGui::GetIO().WantTextInput && back_pressed())
+        leave = true;
+    ImGui::End();
+    if (leave) {
+        L.page = PAGE_MAIN;
+        L.focus_main = 1;
+    }
+}
+
+extern "C" void launcher_set_profile(const char *profile) { launcher_players_set_base(profile); }
+
 // ---- the window
 static bool open_window(void) {
     SDL_SetHint(SDL_HINT_APP_ID, "mario-tennis-fever-together");
@@ -714,6 +751,7 @@ extern "C" int launcher_run(void) {
         ImGui::NewFrame();
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)pw, (float)ph), LOOK_BG);
         if (L.page == PAGE_MAIN) page_main((float)pw, (float)ph);
+        else if (L.page == PAGE_PLAYERS) page_players((float)pw, (float)ph);
         else page_files((float)pw, (float)ph);
         // a downloaded update goes in place whatever the page: started from the Game files page of a folder not set up
         // yet (which has no way back to the main page), it waited in update/ and was never installed (the maintainer,

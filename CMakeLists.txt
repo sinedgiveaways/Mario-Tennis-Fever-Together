@@ -107,6 +107,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ov_codec.c
     runtime/ov_font.c
     runtime/pad_icons.c
+    runtime/players.c
     runtime/ov_gfx.c
     runtime/ov_hid.c
     runtime/ov_net.c
@@ -153,10 +154,11 @@ set(MTF_RUNTIME_SOURCES
     runtime/ui/menu.cpp
     runtime/ui/binds_page.cpp
     runtime/ui/option_rows.cpp
-    # the start screen before the game (ui/launcher/README.md): launcher_look and launcher_setup are shared with MKW
-    # Together and Orbitals Together (tools/common/sync.py)
+    # the start screen before the game (ui/launcher/README.md): launcher_look, launcher_players and launcher_setup are
+    # shared with MKW Together and Orbitals Together (tools/common/sync.py)
     runtime/ui/launcher/launcher.cpp
     runtime/ui/launcher/launcher_look.cpp
+    runtime/ui/launcher/launcher_players.cpp
     runtime/ui/launcher/launcher_firewall.cpp
     runtime/ui/launcher/launcher_process.cpp
     runtime/ui/launcher/launcher_setup.cpp

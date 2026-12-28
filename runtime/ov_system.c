@@ -25,6 +25,7 @@
 #include "inet.h"
 #include "ov.h"
 #include "platform/platform.h"
+#include "players.h"
 
 #define NFP_R_DEVICE_NOT_FOUND 0x8073u     // nfp: no NFC reader on the host
 #define ACCOUNT_R_INVALID 0x7c67u          // the result for an unknown user handle or uid
@@ -636,7 +637,19 @@ static void ov_nickname(Cpu *c) {
     load_uid();
     int ok = out && same_uid(arg_p(c, 1));
     plat_mutex_unlock(&account_lock);
-    if (ok) inet_game_nickname(out);   // the player name of F1 > Multiplayer (inet.c), so each PC's player is its own
+    // the name the start screen's Profiles page gave the player (players.h), as MKW and Orbitals Together (the
+    // maintainer, 28/12/2026: « b1 »); a player never named there keeps the internet play name (inet_game_nickname), so
+    // two PCs still show two names (« chaque PC donne au jeu son pseudo », 27/12/2026)
+    if (ok) {
+        char name[PLAYER_NAME_BYTES], path[PLAT_PATH_MAX * 3];
+        snprintf(path, sizeof path, "%s/nickname.txt", rt_config()->profile);
+        if (plat_file_exists(path)) player_name(rt_config()->profile, name);
+        else inet_game_nickname(name);
+        static int logged;   // once: the game asks again on every screen that shows it
+        if (!logged++) rt_log("account: nickname '%s' (%s)", name, rt_config()->profile);
+        memset(out, 0, PLAYER_NAME_BYTES);
+        memcpy(out, name, strlen(name));
+    }
     ret_x(c, ok ? 0 : ACCOUNT_R_INVALID);
 }
 
