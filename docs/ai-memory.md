@@ -1092,6 +1092,12 @@ ce qui sert à l'analyse) ; ce dépôt n'a aucune règle ni restriction sur ce q
 - **Avant** : release `analysis-data` de `sinedgiveaways/mtf-analysis` (créé le 26/12/2026). Ses fichiers y restent
   tant qu'ils ne sont pas copiés ou supprimés ; les mêmes commandes avec `mtf-analysis` et `analysis-data`. Les entrées
   ci-dessous qui citent `mtf-analysis` parlent de ce dépôt-là.
+- **Builds de test** (étape 2, 28/12/2026, secret `TEST_BUILDS_TOKEN` mis par le mainteneur : Contents lecture/écriture
+  sur `Together-analysis` seul) : `test-build.yml` publie `tennis-test-<commit>` dans `Together-analysis` (repère
+  `test-builds/tennis-latest.txt`, seul le plus récent de Tennis gardé) ; `update.py` `TEST_REPO`/`TEST_PREFIX` ne
+  propose que ceux-là (`tests/update`). Les releases finales restent dans ce dépôt. La clé du lanceur : un jeton en
+  lecture seule sur `Together-analysis`. Un lanceur d'avant cherche encore dans ce dépôt : le premier build du nouveau
+  système s'installe à la main. Avant : `test-<commit>` de ce dépôt.
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
 - **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
