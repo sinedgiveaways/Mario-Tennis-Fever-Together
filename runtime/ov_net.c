@@ -16,8 +16,11 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "input.h"
 #include "ldn.h"
 #include "stream/stream.h"
+#include "ui_text.h"
+#include "ui/menu.h"
 #include "platform/platform.h"
 
 #define RES_UNAVAILABLE 0x2A2u   // the generic failure of a network feature that is not there
@@ -399,14 +402,44 @@ static void stpl_conn_state(Cpu *c) {
     if (plat_xchg32(&last, m) != m) rt_log("streamplay: GetConnectionState -> %#x", (unsigned)m);
     if (out) *out = (uint32_t)m;
 }
+// On the console this call shows the system's wait for a guest and returns once one came (0) or the host canceled
+// (0x3d1f, which the game takes back without an error). Answered at once with no guest, the game read an empty mask and
+// ended the session (test-e197e1b, the maintainer's log, 27/12/2026). Here: a notice, then the call waits until a friend
+// is connected to the browser stream, or the host presses B, or 3 minutes went by.
+#define STPL_CANCELED 0x3d1fu
+#define STPL_WAIT_NS (180ull * 1000000000ull)
 static void stpl_open_session(Cpu *c) {
     static volatile int32_t watching;
     if (!plat_xchg32(&watching, 1)) plat_thread_spawn(stpl_watch, NULL, "streamplay guests", 0);
-    plat_xchg32(&stpl_open, 1);
-    rt_log("streamplay: OpenSessionWithMatchmakeSupport(%#llx, %#llx) -> 0: the browsers' friends are its guests",
-           (unsigned long long)arg_x(c, 0), (unsigned long long)arg_x(c, 1));
-    if (stpl_event) kern_signal_system_event(stpl_event);   // a guest there already
-    ret_x(c, 0);
+    uint64_t t0 = plat_now_ns(), b0 = 0;
+    int32_t lx, ly, rx, ry;
+    input_poll_player(0, &b0, &lx, &ly, &rx, &ry);
+    int b_was = (b0 & 2) != 0;   // B already held: wait for its release first
+    uint32_t r = STPL_CANCELED;
+    if (!stpl_guests_now()) menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12);
+    int away = kern_core_away();
+    for (uint64_t next = t0;;) {
+        if (stpl_guests_now()) {
+            r = 0;
+            break;
+        }
+        uint64_t b = 0;
+        input_poll_player(0, &b, &lx, &ly, &rx, &ry);
+        int b_now = (b & 2) != 0;   // the host's B (nn::hid's bit 1)
+        if (b_now && !b_was) break;
+        b_was = b_now;
+        uint64_t now = plat_now_ns();
+        if (now - t0 > STPL_WAIT_NS) break;
+        if (now >= next) next = now + 10000000000ull, menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12);
+        plat_wait_ns(50000000ull);
+    }
+    kern_core_back(&away);
+    if (!r) plat_xchg32(&stpl_open, 1), plat_xchg32(&stpl_mask, stpl_guests_now());
+    rt_log("streamplay: OpenSessionWithMatchmakeSupport -> %#x after %.1f s (%s)", r, (double)(plat_now_ns() - t0) / 1e9,
+           r ? "canceled: B or no friend in 3 minutes" : "a friend of the browser stream is the guest");
+    menu_notice(menu_text(r ? UI_NOTICE_GAMESHARE_CANCELED : UI_NOTICE_GAMESHARE_JOINED), 6);
+    if (!r && stpl_event) kern_signal_system_event(stpl_event);
+    ret_x(c, r);
 }
 static void stpl_start(Cpu *c) { rt_log("streamplay: StartStreaming -> 0"); ret_x(c, 0); }
 static void stpl_close(Cpu *c) {

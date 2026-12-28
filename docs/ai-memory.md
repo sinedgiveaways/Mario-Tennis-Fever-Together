@@ -357,6 +357,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - **Étape 1, premier build** : la session s'ouvre (0), chaque navigateur connecté au partage navigateur est un invité
   (masque), un fil signale l'événement quand ça change, `StartStreaming` -> 0 ; chaque appel GameShare est noté.
   Pas encore : les manettes des invités (rendues vides), leur image (`GetNativeWindowHandle` -> 0), le son.
+- **Essai de `test-e197e1b`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mkw-analysis`, supprimé) : plus
+  d'erreur 2162 ; `CreateIndividualDisplays(3)`, `GetNativeWindowHandle(guest 0 à 2)`, `Initialize(type 0, mode 1)`,
+  la session s'ouvre, l'événement, `GetConnectionState -> 0`, puis `Finalize` aussitôt, 6 fois. Aucun navigateur
+  connecté (le partage navigateur démarré, personne sur le lien) : sans invité, le jeu ferme la session. Sur la
+  console, `OpenSessionWithMatchmakeSupport` montre l'attente d'un invité du système et ne revient qu'avec un invité
+  ou une annulation. **Changé** : l'appel attend qu'un ami soit connecté au navigateur (0), ou B de l'hôte, ou 3 min
+  (0x3d1f, annulé), avec un message qui rappelle d'envoyer le lien.
 
 ## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
 
