@@ -505,6 +505,15 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   des quatre boutons de la Switch, pas un caractère. Probablement des petites textures BC4 (28x28, 86x86, 16x37...).
   **Ajouté** : `MTF_DUMP_TEX=small` (toutes les textures 2D jusqu'à 256x256) et les blocs bruts `.bin` des
   textures BC, pour les identifier.
+- **Les images d'invites trouvées** (`test-c58774b`, `DUMP_TEX = small`, `logs.7z`, supprimé ; blocs BC4 décodés hors
+  jeu) : six textures BC4 86x86, reconnues au hachage FNV-1a de leurs blocs : le losange avec le bouton allumé à droite
+  (A), en bas (B), en haut (X), à gauche (Y), puis L et R. **Ajouté** : `pad_icons.c` les remplace à l'envoi
+  (`vk_texture.c upload`) par nos icônes Xbox (A, B, X, Y, LB, RB) ou PlayStation (croix, rond, carré, triangle, L1,
+  R1), et les renvoie quand la manette change ; Nintendo et le clavier gardent celles du jeu. Le bouton suit la
+  disposition : par les inscriptions (défaut) le A de la manette est le A de la Switch, par position (`PAD_LAYOUT =
+  positional`) c'est le bouton à droite. `ov_font.c` suit maintenant la même règle (il dessinait par position).
+  Testé par `tests/padicons/run.py`. Reste : les glyphes LB/RB du titre sont flous (l'atlas des caractères est un champ
+  de distance).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).

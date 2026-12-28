@@ -106,6 +106,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/ov_audioout.c
     runtime/ov_codec.c
     runtime/ov_font.c
+    runtime/pad_icons.c
     runtime/ov_gfx.c
     runtime/ov_hid.c
     runtime/ov_net.c

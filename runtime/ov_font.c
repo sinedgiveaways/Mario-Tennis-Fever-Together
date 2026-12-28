@@ -15,6 +15,7 @@
 #include "glyph_draw.h"
 #include "host.h"
 #include "input.h"
+#include "pad_icons.h"
 #include "platform/platform.h"
 
 const unsigned char *menu_roboto_ttf(void);   // ui/menu.cpp
@@ -185,12 +186,16 @@ static void draw_button_icon(GlyphCanvas *c, int dev, int kind, int arg, int w, 
         glyph_keycap(c, box, lbl, 0);
         return;
     }
+    // the face button that presses this Switch button: by its label, or its mirror by position (pad_icons.c, the same
+    // rule as the game's prompt pictures)
+    const char *lay = cfg_value("MTF_PAD_LAYOUT");
+    int face = pad_icon_face(arg, lay && !strcmp(lay, "positional"));
     if (dev == INPUT_DEV_PLAYSTATION) {
-        switch (arg) {
-        case B_A: glyph_ps_face(c, box, GLYPH_PS_CIRCLE); return;
-        case B_B: glyph_ps_face(c, box, GLYPH_PS_CROSS); return;
-        case B_X: glyph_ps_face(c, box, GLYPH_PS_TRIANGLE); return;
-        case B_Y: glyph_ps_face(c, box, GLYPH_PS_SQUARE); return;
+        switch (face) {
+        case B_A: glyph_ps_face(c, box, GLYPH_PS_CROSS); return;
+        case B_B: glyph_ps_face(c, box, GLYPH_PS_CIRCLE); return;
+        case B_X: glyph_ps_face(c, box, GLYPH_PS_SQUARE); return;
+        case B_Y: glyph_ps_face(c, box, GLYPH_PS_TRIANGLE); return;
         case B_L: glyph_tab(c, box, "L1"); return;
         case B_R: glyph_tab(c, box, "R1"); return;
         case B_ZL: glyph_tab(c, box, "L2"); return;
@@ -203,11 +208,11 @@ static void draw_button_icon(GlyphCanvas *c, int dev, int kind, int arg, int w, 
     }
     if (dev == INPUT_DEV_XBOX) {
         const char *lbl = "?";
-        switch (arg) {
-        case B_A: lbl = "B"; break;
-        case B_B: lbl = "A"; break;
-        case B_X: lbl = "Y"; break;
-        case B_Y: lbl = "X"; break;
+        switch (face) {
+        case B_A: lbl = "A"; break;
+        case B_B: lbl = "B"; break;
+        case B_X: lbl = "X"; break;
+        case B_Y: lbl = "Y"; break;
         case B_L: glyph_tab(c, box, "LB"); return;
         case B_R: glyph_tab(c, box, "RB"); return;
         case B_ZL: glyph_tab(c, box, "LT"); return;

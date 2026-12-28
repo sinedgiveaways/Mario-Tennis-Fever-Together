@@ -84,6 +84,8 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ov_audio.c` | nn::audio on the Switch 2 SDK: the audio renderer runs in the game's own process |
 | `ov_audioout.c` | nn::audio::AudioOut and the audio device queries, on SDL3 |
 | `ov_codec.c` | nn::codec video decoders (the Switch 2 SDK) on the host: VP8 and VP9 through libvpx |
+| `pad_icons.c` | The game's button-prompt pictures (the face-button diamond, L and R) redrawn for the controller in use as vk_texture.c uploads them (pad_icons.h) |
+| `pad_icons.h` | The game's button-prompt pictures for the controller in use (pad_icons.c) |
 | `ov_font.c` | Font engine work memory and dynamic Switch/Xbox/PlayStation/Keyboard button icons (nn::fontll::ScalableFontEngine) |
 | `ov_gfx.c` | Graphics bring-up: the nn::vi display, layers and the NVN device the game opens |
 | `ov_hid.c` | nn::hid for MTF: controller state, six-axis sensor, vibration and the controller applets, answered from the host input (input.c) as one player's controller |
