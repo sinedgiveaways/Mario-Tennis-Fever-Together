@@ -27,3 +27,10 @@ jobs:
         run: CC=clang python tests/input/run.py
       - name: Jeu en local between two PCs (tests/ldn)
         run: CC=clang python tests/ldn/run.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Internet play's helper end to end, with node-datachannel and @noble/curves (tests/internet)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ndc" --no-save --ignore-scripts node-datachannel@0.33.7 @noble/curves@1.9.7
+          MTF_TEST_NODE_PATH="$RUNNER_TEMP/ndc/node_modules" python tests/internet/run.py

@@ -37,6 +37,7 @@ static void sock_set_nonblock(SOCKET s, int nb) {
 
 #include "cfg.h"
 #include "host.h"
+#include "inet.h"
 #include "ldn.h"
 #include "platform/platform.h"
 #include "ui/menu.h"
@@ -119,6 +120,7 @@ typedef struct {
     SOCKET s;
     uint16_t game_port;
     uint16_t real_port;
+    int inet;   // a loopback socket to internet play's helper (inet.h): its real port is its game port there
 } LdnSock;
 
 static LdnSock g_socks[LDN_MAX_SOCKS];
@@ -158,6 +160,80 @@ static void wsa_init_once(void) {
 #endif
 }
 
+// ---- internet play (inet.h): while a session runs, Jeu en local's sockets are loopback sockets that talk to the
+// helper (internet/lan_peer.cjs), which carries each datagram to the PC of its session address (10.77.0.x) over WebRTC.
+// The rest of this file is the same: the "real" address of a PC is its session address, a port its virtual port (each
+// socket registers its own with the helper), and a scan goes to the session's broadcast address.
+#define INET_BCAST 0x0A4D00FFu   // 10.77.0.255 (internet/lan_route.cjs BROADCAST)
+static int g_ctrl_inet;   // the control socket is one of the helper's
+
+static int inet_to(struct sockaddr_in *bridge, uint8_t token[16]) {
+    uint16_t port;
+    if (!inet_bridge(&port, token)) return 0;
+    memset(bridge, 0, sizeof *bridge);
+    bridge->sin_family = AF_INET;
+    bridge->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    bridge->sin_port = port;   // network order already
+    return 1;
+}
+// A loopback socket for the helper (bound to 127.0.0.1, a port of the system's choice)
+static SOCKET inet_socket(void) {
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return s;
+    struct sockaddr_in lo = {0};
+    lo.sin_family = AF_INET;
+    lo.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(s, (const struct sockaddr *)&lo, sizeof lo) != 0) {
+        closesocket(s);
+        return INVALID_SOCKET;
+    }
+    sock_set_nonblock(s, 1);
+    return s;
+}
+// A register or close frame for virtual port vport (host order)
+static int inet_control(SOCKET s, uint8_t type, uint16_t vport) {
+    struct sockaddr_in bridge;
+    uint8_t token[16], b[INET_HEADER];
+    if (!inet_to(&bridge, token)) return -1;
+    inet_frame(b, token, type, htons(vport), 0, 0);
+    return sendto(s, (const char *)b, INET_HEADER, 0, (const struct sockaddr *)&bridge, sizeof bridge) == INET_HEADER ? 0
+                                                                                                                      : -1;
+}
+// A datagram from virtual port vport (host order) to ip_net:port_host, framed for the helper; the bytes sent or -1
+static int inet_send(SOCKET s, uint16_t vport, uint32_t ip_net, uint16_t port_host, const void *buf, size_t len) {
+    static _Thread_local uint8_t frame[INET_HEADER + INET_MAX];
+    struct sockaddr_in bridge;
+    uint8_t token[16];
+    if (len > INET_MAX || !inet_to(&bridge, token)) return -1;
+    inet_frame(frame, token, INET_DATA, htons(vport), ip_net, htons(port_host));
+    memcpy(frame + INET_HEADER, buf, len);
+    int n = sendto(s, (const char *)frame, (int)(INET_HEADER + len), 0, (const struct sockaddr *)&bridge, sizeof bridge);
+    return n == (int)(INET_HEADER + len) ? (int)len : -1;
+}
+// One frame of the helper for virtual port vport (host order): its bytes into buf and who sent them into from; -1 with
+// nothing (EAGAIN) or a frame that is not one for this socket (dropped)
+static int inet_recv(SOCKET s, uint16_t vport, void *buf, size_t cap, struct sockaddr_in *from) {
+    static _Thread_local uint8_t frame[INET_HEADER + INET_MAX];
+    struct sockaddr_in a, bridge;
+    socklen_t al = sizeof a;
+    uint8_t token[16];
+    int n = recvfrom(s, (char *)frame, (int)sizeof frame, 0, (struct sockaddr *)&a, &al);
+    if (n < 0) return -1;
+    uint32_t rip;
+    uint16_t rport;
+    if (!inet_to(&bridge, token) || a.sin_addr.s_addr != bridge.sin_addr.s_addr || a.sin_port != bridge.sin_port ||
+        !inet_unframe(frame, (size_t)n, token, htons(vport), &rip, &rport))
+        return -2;   // not the helper's, or not this socket's
+    size_t got = (size_t)n - INET_HEADER;
+    if (got > cap) got = cap;
+    memcpy(buf, frame + INET_HEADER, got);
+    memset(from, 0, sizeof *from);
+    from->sin_family = AF_INET;
+    from->sin_addr.s_addr = rip;
+    from->sin_port = rport;
+    return (int)got;
+}
+
 static void send_ctrl_to(uint32_t ip_net, uint16_t port_host, uint8_t type, int8_t node_id,
                          uint16_t port_a, uint16_t port_b, const void *payload, uint16_t plen) {
     if (g_ctrl_sock == INVALID_SOCKET) return;
@@ -170,7 +246,8 @@ static void send_ctrl_to(uint32_t ip_net, uint16_t port_host, uint8_t type, int8
     dst.sin_family = AF_INET;
     dst.sin_addr.s_addr = ip_net;
     dst.sin_port = htons(port_host);
-    sendto(g_ctrl_sock, (const char *)buf, (int)(sizeof h + plen), 0, (const struct sockaddr *)&dst, sizeof dst);
+    if (g_ctrl_inet) inet_send(g_ctrl_sock, g_ctrl_port, ip_net, port_host, buf, sizeof h + plen);
+    else sendto(g_ctrl_sock, (const char *)buf, (int)(sizeof h + plen), 0, (const struct sockaddr *)&dst, sizeof dst);
 }
 
 static void broadcast_sync_locked(void) {
@@ -345,7 +422,8 @@ static void ldn_ctrl_thread(void *arg) {
     for (;;) {
         struct sockaddr_in from;
         socklen_t fromlen = sizeof from;
-        int n = recvfrom(g_ctrl_sock, (char *)buf, sizeof buf, 0, (struct sockaddr *)&from, &fromlen);
+        int n = g_ctrl_inet ? inet_recv(g_ctrl_sock, g_ctrl_port, buf, sizeof buf, &from)
+                            : recvfrom(g_ctrl_sock, (char *)buf, sizeof buf, 0, (struct sockaddr *)&from, &fromlen);
         if (n > 0) handle_ctrl_packet(buf, n, &from);
         else plat_wait_ns(5000000);
     }
@@ -366,7 +444,7 @@ static int ctrl_bind(SOCKET s, uint16_t port) {
 
 static void ctrl_move_to_host_port(void) {
     uint16_t want = base_ctrl_port();
-    if (g_ctrl_port == want) return;
+    if (g_ctrl_port == want || g_ctrl_inet) return;   // the helper's socket is on the control port already
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return;
     BOOL bc = TRUE;
@@ -387,10 +465,34 @@ static void ctrl_move_to_host_port(void) {
 static void ensure_ctrl_started(int prefer_host_port) {
     wsa_init_once();
     if (!g_wsa_ok) return;
+    int want_inet = inet_active();
+    if (g_ctrl_sock != INVALID_SOCKET && g_ctrl_inet != want_inet) {   // a session started or ended since
+        SOCKET old = g_ctrl_sock;
+        g_ctrl_sock = INVALID_SOCKET;
+        closesocket(old);
+    }
     if (g_ctrl_sock != INVALID_SOCKET) {
         if (prefer_host_port) ctrl_move_to_host_port();
         return;
     }
+    if (want_inet) {   // the helper's: every PC's control socket at the control port of its session address
+        SOCKET s = inet_socket();
+        if (s == INVALID_SOCKET || inet_control(s, INET_REGISTER, base_ctrl_port()) < 0) {
+            if (s != INVALID_SOCKET) closesocket(s);
+            rt_log("ldn: no control socket for internet play");
+            return;
+        }
+        g_ctrl_inet = 1;
+        g_ctrl_sock = s;
+        g_ctrl_port = base_ctrl_port();
+        if (!g_ctrl_started) {
+            g_ctrl_started = 1;
+            plat_thread_spawn(ldn_ctrl_thread, NULL, "ldn_ctrl", 0);
+        }
+        rt_log("ldn: control socket on internet play's port %u", g_ctrl_port);
+        return;
+    }
+    g_ctrl_inet = 0;
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return;
     BOOL bc = TRUE;
@@ -559,7 +661,8 @@ uint32_t ldn_scan(LdnNetworkInfo *out, int32_t *count, int32_t max_count, const 
     ensure_ctrl_started(0);
     g_scan_n = 0;
     uint16_t p = base_ctrl_port();
-    const char *host = cfg_get("MTF_LDN_HOST");
+    const char *host = g_ctrl_inet ? NULL : cfg_get("MTF_LDN_HOST");
+    if (g_ctrl_inet) send_ctrl_to(htonl(INET_BCAST), p, PKT_SCAN_REQ, -1, g_ctrl_port, 0, NULL, 0);   // the session's PCs
     if (host && *host) {
         struct addrinfo hints = {0}, *res = NULL;
         hints.ai_family = AF_INET;
@@ -570,12 +673,15 @@ uint32_t ldn_scan(LdnNetworkInfo *out, int32_t *count, int32_t max_count, const 
             freeaddrinfo(res);
         }
     }
-    send_ctrl_to(htonl(INADDR_BROADCAST), p, PKT_SCAN_REQ, -1, g_ctrl_port, 0, NULL, 0);
-    send_ctrl_to(htonl(INADDR_LOOPBACK), p, PKT_SCAN_REQ, -1, g_ctrl_port, 0, NULL, 0);
+    if (!g_ctrl_inet) {
+        send_ctrl_to(htonl(INADDR_BROADCAST), p, PKT_SCAN_REQ, -1, g_ctrl_port, 0, NULL, 0);
+        send_ctrl_to(htonl(INADDR_LOOPBACK), p, PKT_SCAN_REQ, -1, g_ctrl_port, 0, NULL, 0);
+    }
     plat_mutex_unlock(&g_lock);
 
+    int over_inet = g_ctrl_inet;
     int away = kern_core_away();
-    plat_wait_ns(200000000ull); // 200ms scan window
+    plat_wait_ns(over_inet ? 600000000ull : 200000000ull);   // scan window: an internet round trip is longer
     kern_core_back(&away);
 
     plat_mutex_lock(&g_lock);
@@ -725,14 +831,16 @@ int ldn_sock_socket(int family, int type, int proto) {
     if (!g_wsa_ok) { g_last_errno = HZ_ENETDOWN; return -1; }
     int wf = (family == 2 || family == 0) ? AF_INET : family;
     int wt = (type == 2) ? SOCK_DGRAM : (type == 1) ? SOCK_STREAM : type;
-    SOCKET s = socket(wf, wt, proto);
+    int inet = wt == SOCK_DGRAM && inet_active();   // internet play: a loopback socket to the helper
+    SOCKET s = inet ? inet_socket() : socket(wf, wt, proto);
     if (s == INVALID_SOCKET) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
     BOOL bc = TRUE;
-    setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char *)&bc, sizeof bc);
+    if (!inet) setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char *)&bc, sizeof bc);
+    else sock_set_nonblock(s, 0);   // the game's socket blocks unless it asks otherwise, as a real one
     plat_mutex_lock(&g_lock);
     int idx = -1;
     for (int i = 0; i < LDN_MAX_SOCKS; i++) if (!g_socks[i].used) { idx = i; break; }
-    if (idx >= 0) g_socks[idx] = (LdnSock){1, s, 0, 0};
+    if (idx >= 0) g_socks[idx] = (LdnSock){1, s, 0, 0, inet};
     plat_mutex_unlock(&g_lock);
     if (idx < 0) { closesocket(s); g_last_errno = 24; return -1; }
     return LDN_SOCK_FD_BASE + idx;
@@ -745,6 +853,29 @@ int ldn_sock_bind(int fd, const void *addr, uint32_t addrlen) {
     const uint8_t *b = addr;
     uint16_t game_port = ntohs(*(const uint16_t *)(b + 2));
     struct sockaddr_in sa = {0};
+    if (sk->inet) {   // the game port is the socket's virtual port with the helper, and its "real" one too
+        uint16_t vport = game_port;
+        while (!vport) plat_random(&vport, sizeof vport), vport = (uint16_t)(49152 + vport % 16384);   // port 0: any
+        if (inet_control(sk->s, INET_REGISTER, vport) < 0) {
+            g_last_errno = HZ_ENETDOWN;
+            return -1;
+        }
+        plat_mutex_lock(&g_lock);
+        sk->game_port = vport;
+        sk->real_port = vport;
+        rt_log("ldn: game socket %d on internet play's port %u (node %d)", fd, vport, g_my_node);
+        if (g_my_node >= 0 && g_my_node < LDN_MAX_NODES) {
+            for (int i = 0; i < LDN_MAX_PORTS; i++) {
+                if (!g_ports[g_my_node][i].game_port || g_ports[g_my_node][i].game_port == vport) {
+                    g_ports[g_my_node][i] = (PortMapping){vport, vport};
+                    break;
+                }
+            }
+            announce_my_ports_locked();
+        }
+        plat_mutex_unlock(&g_lock);
+        return 0;
+    }
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = INADDR_ANY;
     sa.sin_port = htons(game_port);
@@ -812,6 +943,17 @@ static void say_send(int node, uint32_t ip_net, uint16_t port, uint16_t game_por
     rt_log("ldn: game packet to node %d (game port %u) sent to %s:%u -> %lld", node, game_port, ip, port, (long long)r);
 }
 
+// One datagram of a game socket to sa: on the network, or framed for internet play's helper (its source the socket's
+// virtual port; a socket the game never bound gets one first)
+static int sock_send(LdnSock *sk, const struct sockaddr_in *sa, const void *buf, uint64_t len) {
+    if (!sk->inet) return sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)sa, sizeof *sa);
+    if (!sk->real_port) {
+        uint8_t any[16] = {16, 2};
+        if (ldn_sock_bind(LDN_SOCK_FD_BASE + (int)(sk - g_socks), any, sizeof any) < 0) return -1;
+    }
+    return inet_send(sk->s, sk->real_port, sa->sin_addr.s_addr, ntohs(sa->sin_port), buf, (size_t)len);
+}
+
 int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const void *addr, uint32_t addrlen) {
     (void)flags;
     (void)addrlen;
@@ -832,7 +974,7 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_family = AF_INET;
                 sa.sin_addr.s_addr = g_peers[n].real_ip;
                 sa.sin_port = htons(lookup_real_port_locked(n, dst_port));
-                int r = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                int r = sock_send(sk, &sa, buf, len);
                 say_send(n, sa.sin_addr.s_addr, ntohs(sa.sin_port), dst_port, r);
             }
             plat_mutex_unlock(&g_lock);
@@ -850,7 +992,7 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
                 sa.sin_family = AF_INET;
                 sa.sin_addr.s_addr = rip;
                 sa.sin_port = htons(rport);
-                int sent = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+                int sent = sock_send(sk, &sa, buf, len);
                 say_send(node, rip, rport, dst_port, sent);
                 if (sent < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
                 return sent;
@@ -862,7 +1004,7 @@ int64_t ldn_sock_sendto(int fd, const void *buf, uint64_t len, int flags, const 
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = htonl(dst_ip_host);
     sa.sin_port = htons(dst_port);
-    int sent = sendto(sk->s, (const char *)buf, (int)len, 0, (const struct sockaddr *)&sa, sizeof sa);
+    int sent = sock_send(sk, &sa, buf, len);
     if (sent < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
     return sent;
 }
@@ -886,7 +1028,17 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
     }
     struct sockaddr_in sa = {0};
     socklen_t slen = sizeof sa;
-    int got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);
+    int got;
+    if (sk->inet) {   // a frame of the helper: what another PC of the session sent, and from where
+        while ((got = inet_recv(sk->s, sk->real_port, buf, (size_t)len, &sa)) == -2) {   // not this socket's: next one
+            if ((flags & HZ_MSG_DONTWAIT) && !sock_readable_now(sk->s)) {
+                g_last_errno = HZ_EAGAIN;
+                return -1;
+            }
+        }
+    } else {
+        got = recvfrom(sk->s, (char *)buf, (int)len, 0, (struct sockaddr *)&sa, &slen);
+    }
     if (got < 0) { g_last_errno = map_wsa_errno(sock_errno()); return -1; }
     if (__atomic_fetch_add(&g_said_recv, 1, __ATOMIC_RELAXED) < 1) {
         char ip[INET_ADDRSTRLEN] = "?";
@@ -925,6 +1077,7 @@ int64_t ldn_sock_recvfrom(int fd, void *buf, uint64_t len, int flags, void *addr
 int ldn_sock_close(int fd) {
     LdnSock *sk = get_sock(fd);
     if (!sk) return -1;
+    if (sk->inet && sk->real_port) inet_control(sk->s, INET_CLOSE, sk->real_port);   // the helper lets its port go
     closesocket(sk->s);
     plat_mutex_lock(&g_lock);
     sk->used = 0;

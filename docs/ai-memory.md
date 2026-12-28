@@ -32,10 +32,25 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« chacun son jeu » = le Jeu en local** ; **GameShare = l'hôte fait tourner le jeu pour tous** (le
+  mainteneur : « c'est le gameshare qui nous oblige à host pour tous les autres ») : le jeu n'a aucun code d'invité
+  GameShare (la console invitée n'a pas le jeu). Le LAN par Internet de F1 s'appelle **« Jeu en local par Internet »**
+  (PR #18) ; GameShare local et GameChat : l'hôte, et les amis par la liste, Steam ou le navigateur.
+- 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
+  (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
+  renvoyer** : une **liste de parties** (Nostr) où l'hôte crée sa partie **avec un mot de passe ou sans** (« partie
+  sans mot de passe possible »), avec le **pseudo** de MKW (16 caractères).
 - 27/12/2026 : **le lanceur ajoute la règle du pare-feu** (option 2 : « Laisser le lanceur ajouter la règle du
   pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. **Vérifié par le mainteneur
   avec `test-e0a4aa9`** (« ok c'est bon »). Confirmé : un match
   joué entre deux PC, le pare-feu du PC 2 changé entre les deux tentatives.
+- 28/12/2026 : **le Jeu en ligne du jeu = une redirection vers le Jeu en local** (choix 1 du mainteneur parmi :
+  rediriger, un simple message, refaire NPLN et PIA) : choisir « Jeu en ligne » doit ouvrir le Jeu en local, et la
+  liste des parties par Internet (PR #18) sert à se trouver. Le Jeu en ligne passe par NPLN (gRPC chiffré :
+  `nn.npln.matchmaking.v1.GameSessionService/...`, amis, classements) puis PIA (la bibliothèque P2P intégrée), pas
+  par `nn::ldn`. **Match classé : rien** (« on ne fera rien, c'est trop compliqué »). Piste : le menu principal
+  (`nro+0xc192e0`, une grande fonction) écrit le mode (`nro+0x190edb8`, à `nro+0xc1c124`) et demande la séquence par
+  son nom (chaîne à `nro+0x190ed90`).
 - 27/12/2026 : **la PR #17 (« Vibe », `vibe/lan-loopback-451aea`) attend** : l'autre IA du mainteneur va y ajouter des
   choses ; ne pas la fermer ni en reprendre les parties avant.
 - 27/12/2026 : **le Jeu en local sur le port 7777** (« il faut utiliser 7777 comme les autres projets ») : le port
@@ -334,6 +349,38 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
+
+- **Copié de MKW Together** (@ 6d11f17b, MIT, le code du mainteneur) : `internet/lan_peer.cjs`, `lan_route.cjs` (4 PC :
+  l'hôte 10.77.0.1, les amis 10.77.0.2 à .4 ; l'app Nostr `mtf-lan`, à part de MKW et d'Orbitals), `runtime/inet.c`,
+  `inet.h`, `inet_win.c` (depuis `ov_inet*` : sans mods, sans interrupteur LAN, le dossier du programme), Node.js et ses
+  paquets épinglés (`tools/nodelib.py`, les mêmes sha256 que `tools/build/dist.py` de MKW), le test du public
+  (`tests/internet/`).
+- **Branché sur `ldn.c`** : pendant une session, les sockets du Jeu en local (contrôle et jeu) sont des sockets locaux
+  qui parlent au programme d'aide (trames `MKI1` de `inet.h`) ; l'adresse « réelle » d'un PC est son adresse de session,
+  un port son port virtuel (chaque socket enregistre le sien), une recherche part vers 10.77.0.255 et attend 600 ms au
+  lieu de 200. Le reste de `ldn.c` ne change pas. `tests/ldn` (`internet`) : un faux programme d'aide sur la machine.
+- **Le menu** (F1 > Multiplayer > Jeu par Internet, `inet_section` de `ui/menu.cpp`) : pseudo, mot de passe (vide :
+  aucun), **Créer une partie** (`inet_host_public` : la partie va dans la liste dès que le programme d'aide est prêt,
+  avec son mot de passe), **Trouver une partie** (la liste, Rejoindre, le mot de passe d'une partie qui en demande un),
+  les joueurs connectés avec Exclure, Arrêter. Les codes restent dans le programme d'aide, sans bouton.
+- **Vérifié ici** : `tests/internet` (liste, mot de passe jamais affiché, exclure, bloquer, partie pleine à 4 places),
+  `tests/ldn` (dont `internet`), le runtime compile (108 sources). **Pas encore essayé dans le jeu.**
+- **Premier essai, `test-0eef8e0`** (27/12/2026, mainteneur, ses deux PC ; logs supprimés après analyse) : **la
+  session se fait** (l'hôte crée, la partie est dans la liste, le PC 2 la rejoint en 10.77.0.2, le pseudo arrive),
+  mais personne n'entre dans le Jeu en local ensuite (aucune ligne `ldn`) : « les 2 joueurs sont reconnus comme joueur
+  1 », normal hors du Jeu en local (chaque PC sa partie). Expliqué au mainteneur. **Bug trouvé** : taper un pseudo ou
+  un mot de passe avec un E (ou un Q) changeait d'onglet (les touches d'onglet du menu). **Corrigé à vérifier** : Q et
+  E ne changent plus d'onglet pendant la saisie (`WantTextInput`), les gâchettes LB/RB si.
+- **Deuxième essai, `test-0eef8e0`** (27/12/2026, mainteneur, ses deux PC ; logs supprimés après analyse) : **Jeu en
+  local par Internet vérifié jusqu'au salon** : le PC 2 trouve le salon par la session (`found=1`), le rejoint (2
+  joueurs sur 4, « joined from 10.77.0.2:7777 »), paquets de jeu dans les deux sens par le programme d'aide ; ~1 min
+  dans le salon, sans erreur. « Les 2 joueurs sont reconnus comme joueur 1 » : cause pas trouvée dans les logs ; les
+  deux PC donnaient au jeu le même nom de compte, « Local » (`ov_system.c` GetNickname, écrit en dur).
+- 27/12/2026 : **chaque PC donne au jeu son pseudo** (le mainteneur : « c'est une bonne idée ») : GetNickname rend
+  `MTF_INET_NAME` (le pseudo de F1 > Multiplayer), 10 caractères au plus comme sur la console, « Local » sans pseudo
+  (`inet_game_nickname`). À vérifier : que le jeu montre bien deux noms, et si « joueur 1 » venait de là.
 
 ## Phase 2 : Jeu en local entre deux PC (27/12/2026, Kiro, branche `feat/local-play`)
 
