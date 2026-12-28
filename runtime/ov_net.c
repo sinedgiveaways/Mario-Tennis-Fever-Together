@@ -17,6 +17,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "ldn.h"
+#include "stream/stream.h"
 #include "platform/platform.h"
 
 #define RES_UNAVAILABLE 0x2A2u   // the generic failure of a network feature that is not there
@@ -360,39 +361,116 @@ static void nsd_env(Cpu *c) {
 HOST_OVERRIDE("_ZN2nn3nsd24GetEnvironmentIdentifierEPNS0_21EnvironmentIdentifierE", nsd_env);
 HOST_OVERRIDE("_ZN2nn3nsd9ResolveExEPNS0_4FqdnERKS1_", unavailable);
 
-// ---- nn::streamplay (GameShare): ready, with no session and no guest
+// ---- nn::streamplay (GameShare): the host's game, its guests the friends of the browser stream (step 1 of GameShare,
+// the maintainer, 27/12/2026). The game opens a session (OpenSessionWithMatchmakeSupport: 0 open, 0x3d1f canceled,
+// anything else an error dialog, nro+0xd36618), then waits on the connection event and reads GetConnectionState: a mask,
+// bit n set while guest n is there (nro+0xd36a80), and starts streaming. Each browser connected is a guest, at most 3;
+// a thread signals the event when that changes. What the game asks next (the guests' pads, their windows) is logged.
 static uint64_t stpl_event;
+static volatile int32_t stpl_open, stpl_mask, stpl_said;
+static int stpl_say(void) { return plat_xadd32(&stpl_said, 1) < 40; }
+static int32_t stpl_guests_now(void) {
+    int n = webplay_clients();
+    if (n > 3) n = 3;
+    return n > 0 ? (int32_t)((1u << n) - 1) : 0;
+}
+static void stpl_watch(void *arg) {
+    (void)arg;
+    for (;;) {
+        plat_wait_ns(100000000ull);
+        int32_t m = plat_xchg32(&stpl_open, stpl_open) ? stpl_guests_now() : 0;
+        if (plat_xchg32(&stpl_mask, m) != m) {
+            rt_log("streamplay: guests now %#x (browsers connected)", (unsigned)m);
+            if (stpl_event) kern_signal_system_event(stpl_event);
+        }
+    }
+}
 static void stpl_mem_size(Cpu *c) { ret_x(c, 0x1000); }
 static void stpl_conn_event(Cpu *c) {
     if (!stpl_event) stpl_event = (uint64_t)(uintptr_t)mem_kernel_alloc(0x80, 16);
     kern_bind_system_event(c, stpl_event, 0);
+    rt_log("streamplay: GetConnectionStateChangedEvent");
     ret_x(c, stpl_event);
 }
-static void stpl_conn_state(Cpu *c) { *(uint32_t *)arg_p(c, 0) = 0; }
+static void stpl_conn_state(Cpu *c) {
+    uint32_t *out = arg_p(c, 0);
+    int32_t m = stpl_mask;
+    static volatile int32_t last = -1;
+    if (plat_xchg32(&last, m) != m) rt_log("streamplay: GetConnectionState -> %#x", (unsigned)m);
+    if (out) *out = (uint32_t)m;
+}
+static void stpl_open_session(Cpu *c) {
+    static volatile int32_t watching;
+    if (!plat_xchg32(&watching, 1)) plat_thread_spawn(stpl_watch, NULL, "streamplay guests", 0);
+    plat_xchg32(&stpl_open, 1);
+    rt_log("streamplay: OpenSessionWithMatchmakeSupport(%#llx, %#llx) -> 0: the browsers' friends are its guests",
+           (unsigned long long)arg_x(c, 0), (unsigned long long)arg_x(c, 1));
+    if (stpl_event) kern_signal_system_event(stpl_event);   // a guest there already
+    ret_x(c, 0);
+}
+static void stpl_start(Cpu *c) { rt_log("streamplay: StartStreaming -> 0"); ret_x(c, 0); }
+static void stpl_close(Cpu *c) {
+    (void)c;
+    plat_xchg32(&stpl_open, 0);
+    rt_log("streamplay: CloseSession");
+}
+static void stpl_fini(Cpu *c) {
+    (void)c;
+    plat_xchg32(&stpl_open, 0);
+    rt_log("streamplay: Finalize");
+}
+static void stpl_init(Cpu *c) {
+    rt_log("streamplay: Initialize(type %llu, mode %llu, %#llx bytes)", (unsigned long long)arg_x(c, 0),
+           (unsigned long long)arg_x(c, 1), (unsigned long long)arg_x(c, 3));
+    ret_x(c, 0);
+}
+static void stpl_displays(Cpu *c) { rt_log("streamplay: CreateIndividualDisplays(%llu)", (unsigned long long)arg_x(c, 0)); }
+static void stpl_window(Cpu *c) {
+    if (stpl_say()) rt_log("streamplay: GetNativeWindowHandle(guest %llu) -> 0", (unsigned long long)arg_x(c, 0));
+    ret_x(c, 0);
+}
+static void stpl_style(Cpu *c) {
+    const uint8_t *id = arg_p(c, 0);
+    if (stpl_say()) rt_log("streamplay: GetGuestPadStyleSet(id %02x %02x %02x %02x) -> 0", id ? id[0] : 0, id ? id[1] : 0,
+                           id ? id[2] : 0, id ? id[3] : 0);
+    ret_x(c, 0);
+}
+static void stpl_pads(Cpu *c) {
+    const uint8_t *id = arg_p(c, 2);
+    if (stpl_say()) rt_log("streamplay: GetGuestPadStates(%#llx, %lld, id %02x %02x %02x %02x) -> 0",
+                           (unsigned long long)arg_x(c, 0), (long long)(int32_t)arg_x(c, 1), id ? id[0] : 0,
+                           id ? id[1] : 0, id ? id[2] : 0, id ? id[3] : 0);
+    ret_x(c, 0);
+}
+static void stpl_audio(Cpu *c) {
+    if (stpl_say()) rt_log("streamplay: WriteGuestAudioStream(guest %llu, %lld bytes)", (unsigned long long)arg_x(c, 0),
+                           (long long)(int32_t)arg_x(c, 2));
+    ret_x(c, 0);
+}
 HOST_OVERRIDE("_ZN2nn10streamplay21GetRequiredMemorySizeENS0_14StreamPlayTypeENS0_13StreamingModeEi", stpl_mem_size);
-HOST_OVERRIDE("_ZN2nn10streamplay10InitializeENS0_14StreamPlayTypeENS0_13StreamingModeEPvm", ok);
-HOST_OVERRIDE("_ZN2nn10streamplay8FinalizeEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay24CreateIndividualDisplaysEi", nothing);
+HOST_OVERRIDE("_ZN2nn10streamplay10InitializeENS0_14StreamPlayTypeENS0_13StreamingModeEPvm", stpl_init);
+HOST_OVERRIDE("_ZN2nn10streamplay8FinalizeEv", stpl_fini);
+HOST_OVERRIDE("_ZN2nn10streamplay24CreateIndividualDisplaysEi", stpl_displays);
 HOST_OVERRIDE("_ZN2nn10streamplay25DestroyIndividualDisplaysEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay21GetNativeWindowHandleENS0_7GuestIdE", zero);
+HOST_OVERRIDE("_ZN2nn10streamplay21GetNativeWindowHandleENS0_7GuestIdE", stpl_window);
 HOST_OVERRIDE("_ZN2nn10streamplay30GetConnectionStateChangedEventEv", stpl_conn_event);
 HOST_OVERRIDE("_ZN2nn10streamplay18GetConnectionStateEPNS0_15ConnectionStateE", stpl_conn_state);
 HOST_OVERRIDE("_ZN2nn10streamplay29SetSupportedGuestNpadStyleSetENS_4util10BitFlagSetILi32ENS_3hid12NpadStyleTagEEE", nothing);
 HOST_OVERRIDE("_ZN2nn10streamplay23SetGuestNpadJoyHoldTypeENS_3hid15NpadJoyHoldTypeE", nothing);
 HOST_OVERRIDE("_ZN2nn10streamplay25SetSupportedHidFeatureSetENS_4util10BitFlagSetILi32ENS0_13HidFeatureTagEEE", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay19GetGuestPadStyleSetERKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadFullKeyStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyDualStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyLeftStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadHandheldStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadJoyRightStateEEEiRKNS0_10GuestPadIdE", zero);
+HOST_OVERRIDE("_ZN2nn10streamplay19GetGuestPadStyleSetERKNS0_10GuestPadIdE", stpl_style);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadFullKeyStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyDualStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyLeftStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadHandheldStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadJoyRightStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
 HOST_OVERRIDE("_ZN2nn10streamplay28GetGuestSixAxisSensorHandlesEPNS0_24GuestSixAxisSensorHandleEiRKNS0_10GuestPadIdENS_4util10BitFlagSetILi32ENS_3hid12NpadStyleTagEEE",
               zero);
 HOST_OVERRIDE("_ZN2nn10streamplay27GetGuestSixAxisSensorStatesEPNS0_23GuestSixAxisSensorStateEiRKNS0_24GuestSixAxisSensorHandleE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay31OpenSessionWithMatchmakeSupportEPNS0_11SessionInfoERKNS0_15MatchmakeConfigE", unavailable);
-HOST_OVERRIDE("_ZN2nn10streamplay14StartStreamingEv", unavailable);
-HOST_OVERRIDE("_ZN2nn10streamplay12CloseSessionEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay21WriteGuestAudioStreamENS0_7GuestIdEPKvi", unavailable);
+HOST_OVERRIDE("_ZN2nn10streamplay31OpenSessionWithMatchmakeSupportEPNS0_11SessionInfoERKNS0_15MatchmakeConfigE", stpl_open_session);
+HOST_OVERRIDE("_ZN2nn10streamplay14StartStreamingEv", stpl_start);
+HOST_OVERRIDE("_ZN2nn10streamplay12CloseSessionEv", stpl_close);
+HOST_OVERRIDE("_ZN2nn10streamplay21WriteGuestAudioStreamENS0_7GuestIdEPKvi", stpl_audio);
 
 // ---- nn::time: the network clock is never accurate; ensuring it finishes at once and fails. The task's finish event
 // lives on the host, one per task object.

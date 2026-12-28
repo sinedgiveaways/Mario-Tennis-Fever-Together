@@ -32,6 +32,12 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **les modes à plusieurs PC** (le mainteneur) : **Jeu en local** = le LAN de la phase 2, « on ne touche
+  plus à rien » ; **GameShare > Jouer en local** = la liste par Internet (avec ou sans mot de passe) ; **GameShare via
+  GameChat** = tout : la liste par Internet, Steam Remote Play Together et le navigateur. L'invité GameShare a **Mario
+  Tennis Fever Together sans le jeu** (choix a : un mode invité qui affiche l'image de l'hôte, son son, et envoie sa
+  manette). Le « Jeu par Internet » de F1 (PR #18) n'est pas le comportement voulu pour ce jeu tel quel ; ordre : étape 1
+  (l'hôte accepte GameShare), 2 (le mode invité), 3 (le transport par la connexion directe), 4 (GameChat). « 1 go ».
 - 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
   (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
   renvoyer** : une **liste de parties** (Nostr) où l'hôte crée sa partie **avec un mot de passe ou sans** (« partie
@@ -338,6 +344,19 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## GameShare (27/12/2026, Kiro, branche `feat/gameshare`, partie de `feat/internet-play`)
+
+- **Ce que fait le jeu** (log `TRACE = host` du mainteneur, `logsup.7z`, supprimé ; code du jeu) : `CreateIndividualDisplays`,
+  `GetNativeWindowHandle` (une image par invité), `GetRequiredMemorySize`, `Initialize`, `SetSupportedHidFeatureSet`,
+  `SetGuestNpadJoyHoldType`, `SetSupportedGuestNpadStyleSet`, puis `OpenSessionWithMatchmakeSupport` : 0 = ouverte,
+  `0x3d1f` = annulée (retour sans erreur), autre = l'erreur **2162-0001** (`nro+0xd36618`). Le runtime répondait 0x2a2
+  (« indisponible ») : c'était l'erreur. Ensuite (`nro+0xd36a6c`) : l'événement de connexion, puis `GetConnectionState`,
+  un **masque** (bit n = l'invité n, 3 au plus), et `StartStreaming`. Les manettes des invités par `GetGuestPadStates`
+  et `GetGuestPadStyleSet` (`nro+0xd35494` à `0xd35c68`), le son par `WriteGuestAudioStream` (`nro+0xd37258`).
+- **Étape 1, premier build** : la session s'ouvre (0), chaque navigateur connecté au partage navigateur est un invité
+  (masque), un fil signale l'événement quand ça change, `StartStreaming` -> 0 ; chaque appel GameShare est noté.
+  Pas encore : les manettes des invités (rendues vides), leur image (`GetNativeWindowHandle` -> 0), le son.
 
 ## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
 
