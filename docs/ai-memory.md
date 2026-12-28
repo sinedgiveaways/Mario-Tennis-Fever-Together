@@ -409,6 +409,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   choix, une manette locale et/ou un invité Steam. **Fait** : `CreateIndividualDisplays` (le premier appel GameShare)
   démarre le partage (`webplay_start_as(UI_NOTICE_GAMESHARE_LINK)`), le lien est copié et redit toutes les 20 s
   pendant l'attente. **À faire** : désactiver « Commandes dynamiques ».
+- **Essai de `test-6ad0edd`** (28/12/2026, log `logs.7z` sur `mtf-analysis`, supprimé) : le partage démarre seul, le
+  lien en 5 s, sa notice part. Mais `OpenSessionWithMatchmakeSupport` bloque le jeu pendant l'attente (sur la console,
+  c'est l'écran du système) : aucune image pendant 9 s (« HANG WATCHDOG », pire image 8964 ms), donc l'écran figé et
+  les notices invisibles (elles sont dessinées à chaque présentation) ; annulé au bout de 9 s (B). **Changé** :
+  pendant l'attente, `nvn_present_again` (`nvn_api_obj.c`) remontre la dernière image avec l'overlay toutes les
+  33 ms quand le jeu n'a rien présenté depuis 100 ms.
+- Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
+  (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
   `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
   « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux

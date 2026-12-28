@@ -783,6 +783,21 @@ NVN_API(nvnWindowAcquireTexture) {
 // Switch's display flips at vblank), so the present cadence does not follow the replay time; one period later (at that
 // time with the frame queue) the image is free for the next acquire. Added latency: the slack of the frame (period minus
 // its work), as on the Switch, plus up to a period with the frame queue.
+// The host window's last present, shown again while a system wait holds the game (nvn_present_again).
+static const tex_t *volatile g_last_tex;
+static int g_last_crop[4];
+static volatile uint64_t g_last_present_ns;
+
+// While the game waits in a call that is the system's own screen on the console (GameShare's wait for a friend,
+// ov_net.c), nothing is presented: the picture stood still and the notices, drawn over each present, did not show
+// (test-6ad0edd, the maintainer's log, 28/12/2026: 9 s without a frame). The waiting thread shows the last picture
+// again, with the overlay, when the game has presented nothing for 100 ms. Core given up, as the present itself.
+void nvn_present_again(void) {
+    const tex_t *t = g_last_tex;
+    if (!t || kern_now_ns() - g_last_present_ns < 100000000ull) return;
+    gfx_backend()->present(t, g_last_crop, 0);
+}
+
 NVN_API(nvnQueuePresentTexture) {
     win_t *o = arg_p(c, 1);
     int idx = (int)arg_x(c, 2);
@@ -808,6 +823,8 @@ NVN_API(nvnQueuePresentTexture) {
     }
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
+    memcpy(g_last_crop, o->crop, sizeof g_last_crop);
+    g_last_tex = t, g_last_present_ns = slot > now ? slot : now;
     gfx_backend()->present(t, o->crop, slot);
     o->ticket[idx] = o->presents;
     o->avail[idx] = cfg_bool("MTF_FRAME_QUEUE") ? slot : slot + period;

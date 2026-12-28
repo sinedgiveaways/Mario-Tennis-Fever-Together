@@ -455,7 +455,8 @@ static void stpl_open_session(Cpu *c) {
         webplay_link(link, sizeof link);
         if (link[0] && !shown[0]) snprintf(shown, sizeof shown, "%s", link), next = now + 20000000000ull;   // the stream said it
         if (now >= next) next = now + 20000000000ull, stpl_wait_notice();
-        plat_wait_ns(50000000ull);
+        nvn_present_again();   // the host's screen and the notices go on while the game waits here
+        plat_wait_ns(33000000ull);
     }
     kern_core_back(&away);
     if (!r) plat_xchg32(&stpl_open, 1), plat_xchg32(&stpl_mask, stpl_guests_now());

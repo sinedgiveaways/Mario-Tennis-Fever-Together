@@ -10,7 +10,7 @@
 - stream_win.c: the link (the room's secret: whoever has it takes a free player) is never logged, a gamepad refused for
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
   one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
-  gives its link in a GameShare notice.
+  gives its link in a GameShare notice, and the host's screen goes on while the game waits for a friend.
 
 The expected values are MKW Together's tests (tests/runtime/stream/, 6d11f17), where this code comes from.
 Usage: python tests/stream/run.py   (CC: a C compiler, default "clang")
@@ -271,6 +271,11 @@ def test_code() -> None:
     check("stpl_stream_on();" in disp and "webplay_start_as(UI_NOTICE_GAMESHARE_LINK)" in net and len(texts) >= 2
           and all(t.count("%") == 1 and "%s" in t for t in texts),
           "gameshare: choosing it starts the browser stream, its link notice has one %s")
+    # test-6ad0edd: the wait for a friend held the game 9 s without a frame, so its notices never showed
+    wait = net[net.index("static void stpl_open_session(Cpu *c) {") :]
+    wait = wait[: wait.index("\n}\n")]
+    check("nvn_present_again();" in wait[wait.index("for (uint64_t next") :],
+          "gameshare: the host's screen and its notices go on during the wait for a friend")
     page = src[src.index("static const char k_page[]") : src.index("// ---- the browser's connection")]
     check("keys." not in page and "'keyup'" not in page and "keyboard" not in page.lower(),
           "stream: the page sends no keyboard")
