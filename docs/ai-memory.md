@@ -32,6 +32,10 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« Jeu en ligne » du jeu = le Jeu en local par Internet de la PR #18** (le mainteneur : « sera
+  utilisé quand le joueur choisira jeu en ligne en jeu ») : la liste avec ou sans mot de passe, chaque PC son jeu, le
+  même build ; jamais les serveurs de Nintendo (AGENTS.md). Le Jeu en local du jeu reste le LAN de la phase 2. À
+  étudier : ce que le jeu appelle pour Jeu en ligne (ses services en ligne, pas `nn::ldn`).
 - 27/12/2026 : **GameShare (local et GameChat) = Steam Remote Play Together et le navigateur, rien d'autre** (le
   mainteneur : « inutile d'ajouter le LAN par Internet, ça n'apporte strictement rien ») : **remplace** les entrées
   ci-dessous qui parlaient de la liste par Internet et d'un mode invité pour GameShare (étapes 2 et 3 abandonnées).
