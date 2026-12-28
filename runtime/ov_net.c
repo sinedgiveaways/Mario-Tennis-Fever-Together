@@ -375,16 +375,33 @@ static volatile int32_t stpl_open, stpl_mask, stpl_said;
 static int stpl_say(void) { return plat_xadd32(&stpl_said, 1) < 40; }
 // Guest n is the browser in slot n of the stream (webplay_guest_mask), whose own picture is that guest's window.
 static int32_t stpl_guests_now(void) { return (int32_t)(webplay_guest_mask() & 7); }
+// Leaving GameShare ends the browser stream it started (the maintainer, 28/12/2026: « quand je fais le choix de quitter
+// le gameshare le online par navigateur devrait se couper »): Finalize asks for the stop, which comes 3 s later unless
+// GameShare opens again meanwhile. A stream the host started from F1 stays.
+static volatile int32_t stpl_own_stream;     // GameShare started the browser stream
+static volatile uint64_t stpl_stop_at_ns;    // 0: no stop asked
 static void stpl_watch(void *arg) {
     (void)arg;
     for (;;) {
         plat_wait_ns(100000000ull);
+        uint64_t stop = stpl_stop_at_ns;
+        if (stop && plat_now_ns() >= stop && __atomic_compare_exchange_n(&stpl_stop_at_ns, &stop, 0, 0, __ATOMIC_ACQ_REL,
+                                                                          __ATOMIC_RELAXED)) {
+            if (plat_xchg32(&stpl_own_stream, 0)) {
+                rt_log("streamplay: GameShare left: the browser stream it started stops");
+                webplay_stop();
+            }
+        }
         int32_t m = plat_xchg32(&stpl_open, stpl_open) ? stpl_guests_now() : 0;
         if (plat_xchg32(&stpl_mask, m) != m) {
             rt_log("streamplay: guests now %#x (browsers connected)", (unsigned)m);
             if (stpl_event) kern_signal_system_event(stpl_event);
         }
     }
+}
+static void stpl_watch_start(void) {
+    static volatile int32_t watching;
+    if (!plat_xchg32(&watching, 1)) plat_thread_spawn(stpl_watch, NULL, "streamplay guests", 0);
 }
 static void stpl_mem_size(Cpu *c) { ret_x(c, 0x1000); }
 // The game asks for the event right after the session opened and tries it at once (nro+0xd36a70): not signalled, it
@@ -408,12 +425,16 @@ static void stpl_conn_state(Cpu *c) {
 // la partie en ligne dans le navigateur s'active toute seule »): CreateIndividualDisplays is the game's first GameShare
 // call. The link is copied and given by a GameShare notice (UI_NOTICE_GAMESHARE_LINK), at once when already known.
 static void stpl_stream_on(void) {
+    __atomic_store_n(&stpl_stop_at_ns, 0, __ATOMIC_RELEASE);   // back in GameShare: no stop
+    stpl_watch_start();
     static volatile int32_t last_s;
     int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
     if (was && now_s - was < 10) return;   // the game opens the displays twice in a row: one start, one notice
     plat_xchg32(&last_s, now_s);
     if (!webplay_available()) return;
-    rt_log("streamplay: GameShare chosen: the browser stream (state %d)", webplay_state());
+    int st = webplay_state();
+    rt_log("streamplay: GameShare chosen: the browser stream (state %d)", st);
+    if (st == WEBPLAY_OFF || st == WEBPLAY_FAILED) plat_xchg32(&stpl_own_stream, 1);
     webplay_start_as(UI_NOTICE_GAMESHARE_LINK);
 }
 // The wait's notice: the link once it is known (not copied again), else that it is being made.
@@ -431,8 +452,7 @@ static void stpl_wait_notice(void) {
 #define STPL_CANCELED 0x3d1fu
 #define STPL_WAIT_NS (180ull * 1000000000ull)
 static void stpl_open_session(Cpu *c) {
-    static volatile int32_t watching;
-    if (!plat_xchg32(&watching, 1)) plat_thread_spawn(stpl_watch, NULL, "streamplay guests", 0);
+    stpl_watch_start();
     uint64_t t0 = plat_now_ns(), b0 = 0;
     int32_t lx, ly, rx, ry;
     input_poll_player(0, &b0, &lx, &ly, &rx, &ry);
@@ -480,6 +500,7 @@ static void stpl_fini(Cpu *c) {
     (void)c;
     plat_xchg32(&stpl_open, 0);
     rt_log("streamplay: Finalize");
+    if (plat_cas32(&stpl_own_stream, 0, 0)) __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 3000000000ull, __ATOMIC_RELEASE);
 }
 static void stpl_init(Cpu *c) {
     rt_log("streamplay: Initialize(type %llu, mode %llu, %#llx bytes)", (unsigned long long)arg_x(c, 0),

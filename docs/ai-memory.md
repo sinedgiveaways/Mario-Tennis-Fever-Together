@@ -419,7 +419,9 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   l'ami rejoint au bout de 13 s, le match se joue. Deux défauts : (1) la **première** session finit aussitôt
   (`GetConnectionStateChangedEvent` puis `Finalize`, déjà dans `test-1277dc3`) : le jeu essaie l'événement une fois
   (`nro+0xd36a70`) et, non signalé, quitte GameShare ; l'hôte devait le choisir à nouveau. **Changé** : l'événement
-  est signalé dès sa création si la session est ouverte avec un invité.
+  est signalé dès sa création si la session est ouverte avec un invité. (2) Le mainteneur : quitter GameShare doit
+  couper le partage navigateur. **Changé** : `Finalize` demande l'arrêt, fait 3 s plus tard sauf si GameShare
+  rouvre, et seulement si c'est GameShare qui l'avait démarré (pas un partage lancé depuis F1).
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
