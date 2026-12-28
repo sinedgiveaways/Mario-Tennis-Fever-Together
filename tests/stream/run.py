@@ -290,6 +290,11 @@ def test_code() -> None:
     check("stpl_features);" in net and "stpl_motion, (f & 1) != 0" in body("stpl_features")
           and "ret_x(c, STPL_CANCELED)" in body("stpl_open_session").split("uint64_t t0")[0],
           "gameshare: motion controls cancel the session")
+    # one gamepad per browser in GameShare (the maintainer, 28/12/2026: option 1), up to three outside it
+    gs = src[src.index("if (input_gameshare_on()) {", src.index("static void apply_input(")) :]
+    gs = gs[: gs.index("int p = c->pad_player[pad];")]
+    check("input_remote_detach(had);" in gs and "return;" in gs and "input_remote_attach" not in gs,
+          "gameshare: a browser's second gamepad plays no one")
     # leaving GameShare stops the stream GameShare started (the maintainer, 28/12/2026), not one started from F1
     check("stpl_stop_at_ns" in body("stpl_fini") and "webplay_stop();" in body("stpl_watch")
           and "stpl_own_stream, 1" in body("stpl_stream_on") and "stpl_stop_at_ns, 0" in body("stpl_stream_on"),

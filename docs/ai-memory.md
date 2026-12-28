@@ -421,6 +421,8 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   le jeu règle les invités avant la session (`nro+0xd36594` à `0xd365dc`) : « dynamiques » = `SetSupportedHidFeatureSet(1)`
   et styles 0x18/0x19 (Joy-Con seuls), « par boutons » = 0 et 0x1f. Avec 1, `OpenSessionWithMatchmakeSupport` rend
   0x3d1f (annulé) avec `UI_NOTICE_GAMESHARE_MOTION`. Le Mode dynamique l'était déjà (`ov_hid.c`).
+  **Une manette par navigateur en GameShare** (option 1 du mainteneur) : pendant `input_gameshare`, la 2e et la 3e
+  manette d'un navigateur ne jouent personne (une déjà là rend son joueur) ; hors GameShare, jusqu'à 3 comme MKW.
 - **Essai de `test-6ad0edd`** (28/12/2026, log `logs.7z` sur `mtf-analysis`, supprimé) : le partage démarre seul, le
   lien en 5 s, sa notice part. Mais `OpenSessionWithMatchmakeSupport` bloque le jeu pendant l'attente (sur la console,
   c'est l'écran du système) : aucune image pendant 9 s (« HANG WATCHDOG », pire image 8964 ms), donc l'écran figé et

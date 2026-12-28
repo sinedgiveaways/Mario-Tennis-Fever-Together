@@ -1085,6 +1085,8 @@ int input_remote_attach(void) {
     return p;
 }
 
+int input_gameshare_on(void) { return __atomic_load_n(&gameshare_on, __ATOMIC_RELAXED); }
+
 void input_gameshare(int on) {
     plat_mutex_lock(&lock);
     if (gameshare_on != !!on) {

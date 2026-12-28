@@ -119,6 +119,7 @@ typedef struct {
     int pad_player[MAX_PADS];
     uint64_t pad_seen_ns[MAX_PADS], pad_refused_ns[MAX_PADS];
     uint8_t pad_told[MAX_PADS];   // the "no free player" notice given for that gamepad: once, not at every retry
+    uint8_t pad_gs_told[MAX_PADS];   // the "GameShare: one gamepad per browser" log line given for it
 } Client;
 static Client g_cl[MAX_CLIENTS] = {[0 ... MAX_CLIENTS - 1] = {.sock = INVALID_SOCKET}};
 static void video_main(void *arg);   // a browser's own encoder
@@ -479,6 +480,23 @@ static void apply_input(Client *c, const uint8_t *buf, size_t len) {
     uint64_t now = plat_now_ns();
     c->last_input_ns = now;
     if (pad == 0) { input_remote_pad(c->player, b & 0xffffu, v[0], v[1], v[2], v[3]); return; }
+    // GameShare: one gamepad per browser, its guest's (the maintainer, 28/12/2026); a second one already in gives its
+    // player back. Outside GameShare, up to three as in MKW Together.
+    if (input_gameshare_on()) {
+        int had = c->pad_player[pad];
+        if (had >= 0) {
+            input_remote_detach(had);
+            c->pad_player[pad] = -1;
+            pad_tell(c, pad, -1);
+            rt_log("stream: gamepad %d of the browser of player %d left player %d: GameShare takes one gamepad per browser",
+                   pad + 1, c->player + 1, had + 1);
+        } else if (!c->pad_gs_told[pad] && (b & 0xffffu)) {
+            c->pad_gs_told[pad] = 1;
+            rt_log("stream: gamepad %d of the browser of player %d plays no one: GameShare takes one gamepad per browser",
+                   pad + 1, c->player + 1);
+        }
+        return;
+    }
     int p = c->pad_player[pad];
     if (p < 0) {   // a second or third gamepad: a player at its first button, the game's 4 at most
         if (!(b & 0xffffu) || now - c->pad_refused_ns[pad] < PAD_GONE_NS) return;
@@ -706,7 +724,7 @@ static void handle_conn(SOCKET s) {
     c->w_now = c->h_now = c->fps_now = c->kbps_now = 0;
     c->s_enc = c->s_enc_us = c->s_skip = c->s_rx = c->s_kfwait = c->s_dec = c->s_drawn = c->s_queue = c->s_ms = 0;
     add(&c->gen, 1);
-    for (int k = 0; k < MAX_PADS; k++) c->pad_player[k] = -1, c->pad_seen_ns[k] = c->pad_refused_ns[k] = 0, c->pad_told[k] = 0;
+    for (int k = 0; k < MAX_PADS; k++) c->pad_player[k] = -1, c->pad_seen_ns[k] = c->pad_refused_ns[k] = 0, c->pad_told[k] = 0, c->pad_gs_told[k] = 0;
     plat_mutex_unlock(&g_send_lock);
     g_joined_gen = g_gen;
     rt_log("stream: a browser joined as player %d", p + 1);
