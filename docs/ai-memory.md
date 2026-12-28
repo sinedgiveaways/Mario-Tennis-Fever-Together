@@ -514,6 +514,16 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   positional`) c'est le bouton à droite. `ov_font.c` suit maintenant la même règle (il dessinait par position).
   Testé par `tests/padicons/run.py`. Reste : les glyphes LB/RB du titre sont flous (l'atlas des caractères est un champ
   de distance).
+- **Essai de `test-ef7f69a`** (28/12/2026, 2 PC, `pc1.7z` et `logpc2.7z`, supprimés) : les six images reconnues et
+  remplacées (« Lancer », « Servir », le Guide des commandes en Xbox sur le PC 1). PC 2 : DualSense joueur 1, Xbox
+  joueur 2 en **écran partagé** : les deux moitiés avaient les icônes PlayStation (une seule image, la manette du
+  joueur 1). **Changé** (le mainteneur : « oui » pour l'écran partagé et GameShare) : l'image du jeu garde ses
+  icônes Nintendo ; `vk_pad_icons.c` fait une fois nos 12 images (6 icônes, Xbox et PlayStation) ; à chaque tirage qui
+  échantillonne une image d'invite, `vk_exec_draw.c` prend celle de la manette du joueur de cet endroit : la moitié
+  (ou le quart) de la passe d'après le ciseau (sinon la fenêtre d'affichage), et en GameShare la passe dans l'image de
+  fenêtre d'un invité (`vk_guest_target_addr`) est le joueur de son navigateur (manette Xbox supposée). Les écrans
+  communs (menus, pause) : le joueur 1. La ligne `vk: button prompt picture N for player P (pass, scissor)` (8 fois)
+  dira si le découpage est le bon. Les glyphes de la police (`ov_font.c`) suivent encore le joueur 1.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).

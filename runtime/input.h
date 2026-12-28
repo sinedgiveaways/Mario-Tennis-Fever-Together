@@ -32,6 +32,7 @@ void input_remote_detach(int player);
 void input_remote_pad(int player, uint32_t buttons, int lx, int ly, int rx, int ry);
 enum { INPUT_DEV_KEYBOARD, INPUT_DEV_NINTENDO, INPUT_DEV_XBOX, INPUT_DEV_PLAYSTATION };
 int input_last_device(void);    // last active input device (keyboard or connected gamepad type)
+int input_player_device(int player);   // INPUT_DEV_* of player's controller (a browser's: Xbox), -1 none
 #include "input_map.h"
 #ifndef B_LS
 #define B_LS B_STICK_L

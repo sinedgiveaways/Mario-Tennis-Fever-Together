@@ -27,6 +27,8 @@
 #include "tex.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "pad_icons.h"
+#include "stream/stream.h"
 #include "platform/platform.h"
 #include "vk_dlaa.h"
 
@@ -1348,10 +1350,11 @@ static void tex_info_full(VkExec *ex, const GfxShaderRes *r, uint64_t h, int sto
 // not kept. Direct-mapped; texture lock held. MTF_TEX_MEMO=0 turns it off; =check computes every hit again and stops
 // on a difference.
 static void tex_info_lookup(VkExec *ex, const GfxShaderRes *r, uint64_t h, int storage, int separate,
-                            VkDescriptorImageInfo *out) {
+                            VkDescriptorImageInfo *out, VkImage *img_out) {
     int td_on = td_mode();
     VkImage image;
-    if (!h || storage || !td_on) return tex_info_full(ex, r, h, storage, separate, out, &image);
+    *img_out = VK_NULL_HANDLE;
+    if (!h || storage || !td_on) { tex_info_full(ex, r, h, storage, separate, out, img_out); return; }
     uint32_t gen = vk_texture_slots_gen(), ep = vk_texture_epoch(), sg = vk_sampler_gen();   // before any lookup
     typeof(TD[0]) *m = &TD[(h * 0x9E3779B97F4A7C15ull ^ (uint64_t)r->type << 7 ^ (uint64_t)separate) >> 51];
     if (m->valid && m->h == h && m->type == r->type && m->separate == separate && m->sgen == sg &&
@@ -1361,6 +1364,7 @@ static void tex_info_lookup(VkExec *ex, const GfxShaderRes *r, uint64_t h, int s
             m->epoch = ep;
         }
         *out = m->out;
+        *img_out = m->image;
         out->imageLayout = m->image && ex->nfbl && in_fbl(ex, m->image) ? VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT
                                                                           : VK_IMAGE_LAYOUT_GENERAL;
         if (td_on == 2) {
@@ -1374,6 +1378,7 @@ static void tex_info_lookup(VkExec *ex, const GfxShaderRes *r, uint64_t h, int s
     }
     uint64_t tok = token_of(h);   // before the lookup
     tex_info_full(ex, r, h, storage, separate, out, &image);
+    *img_out = image;
     *m = (typeof(*m)){.h = h, .tok = tok, .gen = gen, .epoch = ep, .sgen = sg, .type = r->type,
                       .separate = (uint8_t)separate, .valid = 1, .image = image, .out = *out};
 }
@@ -1559,8 +1564,53 @@ static Twin *twin_update(VkExec *ex, const VkTexImage *img) {
 // The image descriptor of slot h; in a dispatch, a compare-sampled colour image the driver cannot compare is swapped
 // for its depth twin; in a pass larger than it, the scene's light target, once DLSS scaled it this frame, for DLSS's
 // output (vk_dlaa.c).
+// The game's button-prompt pictures per player (vk_pad_icons.c): the player whose screen a draw is on, from its scissor
+// (else its viewport) against the pass: a half of the pass's width or height is a split screen's player, left to right
+// then top to bottom (two players side by side: 1, 2; four in quarters: 1 2 / 3 4); the whole pass is player 1.
+static struct { int used, player; } PI;   // the last descriptor build sampled a prompt picture, for that player
+// A pass into a GameShare guest's window image (vk_guest_cap.c) is that guest's browser player's.
+static int icon_player(const VkExec *ex) {
+    const VkTexImage *t0 = ex->in_pass && ex->color[0].img ? ex->color[0].img : NULL;
+    for (int g = 0; t0 && g < 3; g++)
+        if (t0->addr && t0->addr == __atomic_load_n(&vk_guest_target_addr[g], __ATOMIC_RELAXED)) {
+            int p = webplay_guest_player(g);
+            if (p >= 0) return p;
+        }
+    float x = 0, y = 0, w = (float)ex->pass_w, h = (float)ex->pass_h;
+    if (ex->has_scissor && ex->scissor.w > 0 && ex->scissor.h > 0)
+        x = (float)ex->scissor.x, y = (float)ex->scissor.y, w = (float)ex->scissor.w, h = (float)ex->scissor.h;
+    else if (ex->has_vp && ex->vp[0][2] > 0 && ex->vp[0][3] > 0)
+        x = ex->vp[0][0], y = ex->vp[0][1], w = ex->vp[0][2], h = ex->vp[0][3];
+    if (ex->pass_scale > 1) x *= (float)ex->pass_scale, y *= (float)ex->pass_scale, w *= (float)ex->pass_scale,
+                            h *= (float)ex->pass_scale;
+    float pw = (float)ex->pass_w, ph = (float)ex->pass_h;
+    if (pw <= 0 || ph <= 0) return 0;
+    int col = w <= pw * 0.55f && x + w * 0.5f > pw * 0.5f, row = h <= ph * 0.55f && y + h * 0.5f > ph * 0.5f;
+    return row * 2 + col;
+}
+
 static void tex_info(VkExec *ex, const GfxShaderRes *r, uint64_t h, int storage, int separate, VkDescriptorImageInfo *out) {
-    tex_info_lookup(ex, r, h, storage, separate, out);
+    VkImage image;
+    tex_info_lookup(ex, r, h, storage, separate, out, &image);
+    int icon = h && !storage && image ? vk_pad_icon_of(image) : -1;
+    if (icon >= 0) {   // a prompt picture: our icon for this player's controller, with the game's view of it
+        int player = icon_player(ex);
+        PI.used = 1, PI.player = player;
+        VkImage alt = vk_pad_icon_image(icon, pad_icon_device_for(player));
+        view_t v;
+        int hv;
+        const VkTexImage *img = alt ? vk_texture_by_id_locked((int)(h & 0xfffff), &v, &hv) : NULL;
+        if (img) {
+            VkTexImage f = *img;
+            f.image = alt, f.block_views = 0, f.gone = 0;
+            VkImageView av = get_view(ex, &f, &v, hv, r->type, r->format, 0);
+            if (av) out->imageView = av;
+        }
+        static volatile int32_t said;
+        if (plat_inc32(&said) <= 8)
+            rt_log("vk: button prompt picture %d for player %d (pass %ux%u, scissor %d,%d %dx%d)", icon, player + 1,
+                   ex->pass_w, ex->pass_h, ex->scissor.x, ex->scissor.y, ex->scissor.w, ex->scissor.h);
+    }
     if (h && !storage && vk_dlaa_swap_img && ex->in_pass && ex->pass_w > vk_dlaa_swap_img->width + 1 &&
         vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL) == vk_dlaa_swap_img)
         out->imageView = vk_dlaa_swap_view, out->imageLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -1919,6 +1969,7 @@ static void bind_resources(VkExec *ex, const VkPipeInfo *info) {
     int skip = gfx ? bind_skip_on() : 0, same = 0, was_valid = B.res_valid;
     if (skip) {
         same = bind_sig(ex, info);
+        if (same && PI.used && icon_player(ex) != PI.player) same = 0;   // a prompt picture for another player now
         if (same && was_valid && skip == 1) {
             for (int i = 0; i < RS.ncnt; i++) vk_mem_count(RS.cnt[i].cls, RS.cnt[i].use, RS.cnt[i].bytes);
             BS.bind_skip++;
@@ -1929,6 +1980,7 @@ static void bind_resources(VkExec *ex, const VkPipeInfo *info) {
         if (skip == 2) memcpy(RS.pcnt, RS.cnt, sizeof RS.cnt), RS.pncnt = RS.ncnt;
         RS.rec = 1, RS.ncnt = 0, RS.cnt_over = 0, RS.volatile_ = 0, RS.cmds = 0;
     }
+    PI.used = 0;   // tex_info sets it again when this build samples a prompt picture
     uint32_t n_sets = info->n_sets ? info->n_sets : 1;
     uint32_t lo[2] = {0, 0}, hi[2] = {0, 0}, d0[2] = {0, 0};   // bindings [lo, hi) and first descriptor per set
     int need_w = 0;                                             // a set without a template: fill the write structs

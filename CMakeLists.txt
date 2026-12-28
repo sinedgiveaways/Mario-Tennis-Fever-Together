@@ -130,6 +130,7 @@ set(MTF_RUNTIME_SOURCES
     runtime/vk_dlaa.c
     runtime/vk_fsr.c
     runtime/vk_guest_cap.c
+    runtime/vk_pad_icons.c
     runtime/vk_smaa.c
     runtime/vk_hdr.c
     runtime/vk_headroom.c

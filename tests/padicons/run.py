@@ -1,6 +1,6 @@
 """The game's button-prompt pictures for the controller in use (runtime/pad_icons.c): the six pictures are known by the
-FNV-1a hash of their deswizzled BC4 blocks, our icon replaces them for Xbox and PlayStation controllers and not for
-Nintendo ones, its BC4 encoding decodes back to the drawing, and the face button follows the button layout setting.
+FNV-1a hash of their deswizzled BC4 blocks, our icon is drawn for Xbox and PlayStation controllers and not for
+Nintendo ones, each player gets their own controller's (the setting can force one kind), its BC4 encoding decodes back to the drawing, and the face button follows the button layout setting.
 
 Why: most of the game's prompts stayed Nintendo's with an Xbox controller (the maintainer, 28/12/2026): "Servir" in a
 match shows the Switch's face-button diamond, a picture of the game, not a font glyph.
@@ -28,6 +28,8 @@ static const char *icons = "auto", *layout = "auto";
 static int dev = INPUT_DEV_XBOX;
 const char *cfg_value(const char *n) { return !strcmp(n, "MTF_BUTTON_ICONS") ? icons : !strcmp(n, "MTF_PAD_LAYOUT") ? layout : ""; }
 int input_last_device(void) { return dev; }
+static int pdev[4] = {INPUT_DEV_PLAYSTATION, INPUT_DEV_XBOX, -1, -1};
+int input_player_device(int p) { return p >= 0 && p < 4 ? pdev[p] : -1; }
 static unsigned char *ttf;
 const unsigned char *menu_roboto_ttf(void) { return ttf; }
 /* BC4 back to 86x86 bytes */
@@ -60,6 +62,10 @@ int main(int argc, char **argv) {
            pad_icon_face(B_Y, 0), pad_icon_face(B_A, 1) == B_B, pad_icon_face(B_B, 1) == B_A,
            pad_icon_face(B_X, 1) == B_Y, pad_icon_face(B_L, 1) == B_L);
     printf("ids %d %d %d %d\n", B_A, B_B, B_X, B_Y);
+    /* the maintainer's PC 2 (28/12/2026): a DualSense as player 1, an Xbox controller as player 2 */
+    printf("players %d %d %d %d | %d %d\n", pad_icon_device_for(1), INPUT_DEV_XBOX, pad_icon_device_for(2), dev,
+           pad_icon_device_for(0) == dev, INPUT_DEV_PLAYSTATION);
+    icons = "playstation"; printf("forced %d %d\n", pad_icon_device_for(1), INPUT_DEV_PLAYSTATION); icons = "auto";
     icons = "nintendo"; printf("dev %d", pad_icon_device()); icons = "auto"; dev = INPUT_DEV_KEYBOARD;
     printf(" %d %d\n", pad_icon_device(), INPUT_DEV_NINTENDO);
     return 0;
@@ -99,6 +105,11 @@ def main() -> int:
         face = kv["face"][0].split("|")
         check(list(map(int, face[0].split())) == ids, "by the labels, Switch A is the controller's A")
         check(face[1].split() == ["1", "1", "1", "1"], "by position, Switch A is the east button (Xbox B)")
+        pl = kv["players"][0].split("|")
+        a = pl[0].split()
+        check(a[0] == a[1] and a[2] == a[3], "each player gets their own controller's icons, player 1's last device without one")
+        f = kv["forced"][0].split()
+        check(f[0] == f[1], "the Button icons setting picks one kind for every player")
         d = kv["dev"][0].split()
         check(d[0] == d[2] and d[1] == d[2], "the Nintendo setting and the keyboard keep the game's pictures")
     finally:

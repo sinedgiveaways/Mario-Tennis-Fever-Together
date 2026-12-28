@@ -67,7 +67,6 @@ typedef struct Tex {
                                   // with a later use_seq on overlapping storage replaced this one's bytes
     uint64_t gone_ns;             // when upload last found the storage not mapped (0: it was); checked again 1 s later
     int8_t icon;                  // a button-prompt picture (pad_icons.c), -1 none; known at its first upload
-    int8_t icon_dev;              // the device it was drawn for: uploaded again when that changes
 } Tex;
 
 // A slot keeps what vk_texture_by_id resolved for it, so a draw binding skips the key lookup and the address chain: the
@@ -621,6 +620,7 @@ static void unregister_r8_tex(Tex *e);
 
 static void destroy_tex(Tex *e) {
     unregister_r8_tex(e);
+    if (e->icon >= 0) vk_pad_icon_forget(e->pub.image);
     own_remove(e);
     tex_gen_bump(e->key.addr);
     nvn_hm_del(&by_key, &e->key);
@@ -1131,14 +1131,14 @@ static void upload(Tex *e) {
                             (unsigned long long)e->pub.addr, d->format, d->target, lv, ly);
                 memset(tmp ? tmp : dst, 0, raw);
             }
-            // a button-prompt picture of the game: our icon for the controller in use instead (pad_icons.c)
-            if (!tmp && lv == 0 && ly == 0 && sl == 1 && e->pub.format == VK_FORMAT_BC4_UNORM_BLOCK) {
+            // a button-prompt picture of the game: noted, so that each draw samples our icon for the controller of
+            // the player whose screen it is on instead (vk_pad_icons.c, vk_exec_draw.c); the game's blocks stay
+            if (e->icon < 0 && !tmp && lv == 0 && ly == 0 && sl == 1 && e->pub.format == VK_FORMAT_BC4_UNORM_BLOCK) {
                 int icon = pad_icon_match(dst, raw, (int)w, (int)h);
                 if (icon >= 0) {
-                    int dev = pad_icon_device();
-                    if (e->icon < 0) rt_log("tex: button prompt picture %d at %#llx", icon, (unsigned long long)e->pub.addr);
-                    e->icon = (int8_t)icon, e->icon_dev = (int8_t)dev;
-                    pad_icon_bc4(icon, dev, dst, raw);
+                    rt_log("tex: button prompt picture %d at %#llx", icon, (unsigned long long)e->pub.addr);
+                    e->icon = (int8_t)icon;
+                    vk_pad_icon_note(e->pub.image, icon);
                 }
             }
             if (agpu) {
@@ -1242,12 +1242,8 @@ static int storage_rewritten(const Tex *e, uint32_t since, uint32_t *now) {
 }
 
 // A mirrored texture is uploaded on first use and again when its storage pages carry a newer write generation.
-// A button-prompt picture drawn for another device than the one in use now (pad_icons.c).
-static int icon_stale(const Tex *e) { return e->icon >= 0 && e->icon_dev != pad_icon_device(); }
-
 static void make_fresh(Tex *e) {
     if (!e->pub.mirrored || e->pub.gpu_owned) return;
-    if (e->uploaded && icon_stale(e)) { upload(e); return; }
     uint64_t size = e->t.L.size;
     if (!e->uploaded) {
         vk_mem_changed(e->pub.addr, size, 0, &e->wgen);   // resets the write bits before the storage is read
@@ -1272,7 +1268,7 @@ static void make_fresh_snap(Tex *e) {
     e->wgen = now;
     if (!e->uploaded) { upload(e); return; }
     e->last_ch = ch;
-    if (ch || icon_stale(e)) upload(e);
+    if (ch) upload(e);
 }
 
 // ---------------------------------------------------------------- aliases (MTF_TEX_ALIAS)

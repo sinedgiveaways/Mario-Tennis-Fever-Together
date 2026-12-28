@@ -3,9 +3,9 @@
 // Besides the font's private-use glyphs (ov_font.c), Mario Tennis Fever draws its prompts with small BC4 pictures of the
 // Switch's buttons: the face-button diamond with one button lit ("Servir" in a match) and the L and R buttons, 86x86
 // texels each. They were found with MTF_DUMP_TEX=small and their raw blocks (the maintainer's dumps of 28/12/2026,
-// test-c58774b): each is known by the FNV-1a hash of its blocks once deswizzled. When vk_texture.c uploads one, its
-// blocks are replaced by our own icon for the device in use, drawn with glyph_draw.c and encoded as BC4; a device
-// change uploads them again. Nothing of Nintendo's ships: the Nintendo device keeps the game's own pictures.
+// test-c58774b): each is known by the FNV-1a hash of its blocks once deswizzled. Our own icon for a device is drawn
+// with glyph_draw.c and encoded as BC4 (vk_pad_icons.c keeps one image per icon and device, and each draw samples the
+// one of its player). Nothing of Nintendo's ships: the Nintendo device keeps the game's own pictures.
 #include <string.h>
 
 #include "cfg.h"
@@ -36,14 +36,20 @@ int pad_icon_match(const uint8_t *blocks, size_t n, int w, int h) {
     return -1;
 }
 
-int pad_icon_device(void) {
+// MTF_BUTTON_ICONS picks one kind for every player; automatic: each player's own controller (the maintainer,
+// 28/12/2026: player 2 with an Xbox controller had player 1's PlayStation icons), player 1's last used one when the
+// player has none.
+int pad_icon_device_for(int player) {
     const char *v = cfg_value("MTF_BUTTON_ICONS");
     if (!strcmp(v, "nintendo")) return INPUT_DEV_NINTENDO;
     if (!strcmp(v, "xbox")) return INPUT_DEV_XBOX;
     if (!strcmp(v, "playstation")) return INPUT_DEV_PLAYSTATION;
-    int d = input_last_device();
+    int d = player > 0 ? input_player_device(player) : -1;
+    if (d < 0) d = input_last_device();
     return d == INPUT_DEV_KEYBOARD ? INPUT_DEV_NINTENDO : d;   // the keyboard plays no one: the game's own pictures
 }
+
+int pad_icon_device(void) { return pad_icon_device_for(0); }
 
 // The face button of the controller that presses Switch button b: by its label by default (the Xbox pad's A is
 // Switch A), by position with MTF_PAD_LAYOUT=positional (the east button is Switch A), as input.c maps them.

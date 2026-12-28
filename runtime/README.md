@@ -84,7 +84,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `ov_audio.c` | nn::audio on the Switch 2 SDK: the audio renderer runs in the game's own process |
 | `ov_audioout.c` | nn::audio::AudioOut and the audio device queries, on SDL3 |
 | `ov_codec.c` | nn::codec video decoders (the Switch 2 SDK) on the host: VP8 and VP9 through libvpx |
-| `pad_icons.c` | The game's button-prompt pictures (the face-button diamond, L and R) redrawn for the controller in use as vk_texture.c uploads them (pad_icons.h) |
+| `pad_icons.c` | The game's button-prompt pictures (the face-button diamond, L and R): which textures they are, and our icon for a controller, drawn and encoded as BC4 (pad_icons.h) |
 | `pad_icons.h` | The game's button-prompt pictures for the controller in use (pad_icons.c) |
 | `ov_font.c` | Font engine work memory and dynamic Switch/Xbox/PlayStation/Keyboard button icons (nn::fontll::ScalableFontEngine) |
 | `ov_gfx.c` | Graphics bring-up: the nn::vi display, layers and the NVN device the game opens |
@@ -136,6 +136,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `vk_exec_xfer.c` | Transfers of the Vulkan op-stream replay: buffer and texture copies, texture clears, event signals, counter reports and conditional rendering |
 | `vk_formats.c` | NVN format -> VkFormat for the textures of the graphics layer |
 | `vk_fsr.c` | AMD FidelityFX Super Resolution 1 on the present path (gfx_present.c present_image) |
+| `vk_pad_icons.c` | The game's button-prompt pictures per player: our Xbox and PlayStation icons as images, swapped in at each draw for the player whose screen it is on (pad_icons.h) |
 | `vk_guest_cap.c` | GameShare: each guest's own picture read back for that guest's browser (stream/stream.h) |
 | `vk_hdr.c` | HDR output (MTF_HDR=1, read at start): an HDR10 swapchain (Rec |
 | `vk_headroom.c` | VRAM headroom: the next VMA block of a memory type is allocated on a background thread, not on the render thread |
