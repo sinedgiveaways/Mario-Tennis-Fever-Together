@@ -11,9 +11,9 @@ again. The offer at start follows hookshot's host/hos_update.c (GPL-3.0, idea on
 offline. Only published releases count (releases/latest: never drafts or prereleases).
 
 The test channel (--channel test, the start screen's Test builds option): the maintainer's test builds as well, published
-by .github/workflows/test-build.yml as pre-releases test-<commit> of sinedgiveaways/Mario-Tennis-Fever-Together (public
-since 28/12/2026; the key still reads it). The final releases (v1.0.0 first) come from the same workflow with release
-ticked.
+by .github/workflows/test-build.yml as pre-releases tennis-test-<commit> of the private sinedgiveaways/Together-analysis,
+shared with our other two games (from 28/12/2026; before: test-<commit> of this repository). The final releases (v1.0.0
+first) come from the same workflow with release ticked, in this repository.
 The key (a GitHub token that reads that repository) comes on stdin, one line, never on the command line, in the
 environment or in an output line. A test build is offered when it is the newest test build, is not this build, and is
 newer than this build when that is known (the test release of this build's commit, else the final release of its
@@ -53,8 +53,10 @@ from pathlib import Path
 
 # never offer the earlier project's releases as an update of this package
 REPO = os.environ.get("MTF_UPDATE_REPO") or "sinedgiveaways/Mario-Tennis-Fever-Together"
-TEST_REPO = REPO  # private: the key reads it (test-build.yml writes it)
-TEST_PREFIX = "test-"
+# the test builds: private, the key reads it (test-build.yml writes it), shared with MKW Together and Orbitals Together,
+# whose mkw-test- and orbitals-test- builds are never offered here (before 28/12/2026: test-<commit> of REPO)
+TEST_REPO = "sinedgiveaways/Together-analysis"
+TEST_PREFIX = "tennis-test-"
 CHECK_TIMEOUT = 5  # s: the start screen waits for nothing, but a hung request should not linger
 FETCH_TIMEOUT = 30
 ASSET_SUFFIX = {  # tools/build/release.py's names

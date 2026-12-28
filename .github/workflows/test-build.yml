@@ -1,7 +1,8 @@
 # A test build for the maintainer: the program (its start screen sets the game up), the runtime built from this commit
 # and the tools the setup needs, in one zip (tools/make_release.py make_windows_zip),
-# published as the pre-release test-<commit> of this repository. Started by hand only (the maintainer's « top »), never on
-# push. With release ticked, the public release v<VERSION> instead: VERSION as it is in the program and the zip's name,
+# published as the pre-release tennis-test-<commit> of the private sinedgiveaways/Together-analysis, the analysis
+# repository of our three games since 28/12/2026 (secret TEST_BUILDS_TOKEN; before: test-<commit> of this repository).
+# Started by hand only (the maintainer's « top »), never on push. With release ticked, the public release v<VERSION> instead: VERSION as it is in the program and the zip's name,
 # its notes from docs/releases/<VERSION>.md, the latest release (what the start screen's update and RecompLauncher take).
 #
 # The compiler, Python, Ninja, the libraries and the shader translator come from MTF Recomp's v1.0.2 Windows zip,
@@ -21,6 +22,8 @@ permissions:
   contents: write
 
 env:
+  TEST_REPO: sinedgiveaways/Together-analysis
+  TEST_PREFIX: tennis-test-   # tools/prepare/update.py TEST_PREFIX: this game's test builds in the shared repository
   SEED_URL: https://github.com/rafael-fj/mtf-recompiled/releases/download/v1.0.2/MTF-Recomp-v1.0.2-Windows-x64.zip
   SEED_SHA256: c3c10c75dd7070350c744bbf4ab2fdc08d6926d04e6a926cdf0147afd3040e5f
   # The full llvm-mingw for compiling the runtime here: the seed's llvm/ is trimmed for the players' build of the game
@@ -100,31 +103,41 @@ jobs:
           gh release create $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --target (git rev-parse HEAD) `
             --latest --title "Mario Tennis Fever Together $ver" --notes-file $notes
 
-      - name: Publish test-<commit>
+      - name: Publish tennis-test-<commit> to Together-analysis
         if: ${{ !inputs.release }}
-        shell: pwsh
+        shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # a fine-grained token with Contents read and write on Together-analysis only (the maintainer's)
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_TOKEN }}
         run: |
-          $sha = (git rev-parse --short=7 HEAD).Trim()
-          $tag = "test-$sha"
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --target (git rev-parse HEAD) --prerelease --latest=false `
-              --title "Test build $sha" --notes "Test build ${sha}: $(git log -1 --format=%s). Not a release."
-          }
-          gh release upload $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --clobber
+          sha=$(git rev-parse --short=7 HEAD)
+          tag="$TEST_PREFIX$sha"
+          notes="Test build $sha: $(git log -1 --format=%s). Not a release."
+          # the release needs a commit of Together-analysis to point at: this game's own marker file there, one commit
+          # per test build (as MKW and Orbitals Together do)
+          if ! gh release view "$tag" -R "$TEST_REPO" >/dev/null 2>&1; then
+            path=test-builds/tennis-latest.txt
+            args=(-f message="test build $tag" -f content="$(printf '%s\n' "$notes" | base64 -w0)")
+            old=$(gh api "repos/$TEST_REPO/contents/$path" --jq .sha 2>/dev/null || true)
+            if [[ "$old" =~ ^[0-9a-f]{40}$ ]]; then args+=(-f sha="$old"); fi
+            commit=$(gh api -X PUT "repos/$TEST_REPO/contents/$path" "${args[@]}" --jq .commit.sha)
+            gh release create "$tag" -R "$TEST_REPO" --target "$commit" --prerelease --latest=false \
+              --title "Test build $sha (Mario Tennis Fever Together)" --notes "$notes"
+          fi
+          gh release upload "$tag" build/release/*-windows-x64.zip -R "$TEST_REPO" --clobber
+          echo "published $tag"
 
       - name: Keep the newest test build only
         if: ${{ !inputs.release }}
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_TOKEN }}
         run: |
-          tag="test-$(git rev-parse --short=7 HEAD)"
-          gh release list --limit 100 --json tagName --jq '.[] | select(.tagName | startswith("test-")) | .tagName' |
+          tag="$TEST_PREFIX$(git rev-parse --short=7 HEAD)"
+          # this game's only: Together-analysis holds the three games' test builds
+          gh release list -R "$TEST_REPO" --limit 100 --json tagName --jq '.[] | select(.tagName | startswith(env.TEST_PREFIX)) | .tagName' |
           while read -r old; do
             [ "$old" = "$tag" ] && continue
             echo "removing $old"
-            gh release delete "$old" --cleanup-tag -y
+            gh release delete "$old" -R "$TEST_REPO" --cleanup-tag -y
           done
