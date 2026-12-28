@@ -403,6 +403,11 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   une seule image pour tous). Il joue comme joueur local de l'hôte, choisi à la sélection des joueurs en local qui
   suit GameShare, et voit l'écran de l'hôte. Écartés : l'invité Steam comme invité GameShare avec l'image de l'hôte,
   l'écran partagé chez l'hôte. Le masque de `GetConnectionState` ne compte que les navigateurs (`webplay_guest_mask`).
+- **GameShare, la règle simple** (28/12/2026, le mainteneur : « quand on choisit le gameshare, quel que soit le choix
+  après local/gamechat > individuel/joueurs en équipe > simple/double, ça fonctionnera que si 1, 2 ou 3 joueurs
+  rejoignent le gameshare via l'invitation du online par navigateur ») : les invités GameShare sont **uniquement** les
+  1 à 3 amis du lien du navigateur, pour toutes les variantes ; sans ami du lien, pas de GameShare. C'est ce que fait
+  `stpl_open_session` (attente d'un navigateur, B ou 3 min : annulé).
 - **Le parcours voulu de GameShare** (28/12/2026, le mainteneur) : choisir GameShare dans le jeu suffit, sans passer
   par F1 ; le partage navigateur démarre seul et un message donne le lien à envoyer ; puis « Commandes par boutons »
   (**les commandes dynamiques sont à désactiver**) ; Simple = l'hôte contre un ami du lien ; Double = en plus, au
