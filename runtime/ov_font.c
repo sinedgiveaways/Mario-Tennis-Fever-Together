@@ -5,6 +5,7 @@
 // 2. Dynamic button icons: without firmware shared-fonts (5-nintendo-extension.bfttf), PUA codepoints (U+E0A0..U+E0FF)
 //    render as '?'. We intercept CheckGlyphExist / AcquireGlyphmap / ReleasesGlyph for button PUA codepoints and
 //    synthesize crisp 8-bit SDF icons (glyph_draw.c) matching MTF_BUTTON_ICONS or input_last_device().
+// 3. MTF_FONT_TRACE=1: the fonts loaded and the symbol codepoints asked for (font_trace).
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -62,10 +63,40 @@ static void obs_font_work_buffer(Cpu *c) {
     else rt_original(c);
 }
 
+// MTF_FONT_TRACE=1: each font a font engine loads (its size and first bytes), and each distinct codepoint it is asked
+// for above U+2000 (symbols, private use: the button prompts), once, with the engine and the font engine's current
+// font. For finding the codepoints of the game's button prompts (28/12/2026: most prompts stay Nintendo's).
+static int font_trace(void) {
+    static int on = -1;
+    if (on < 0) on = cfg_bool("MTF_FONT_TRACE");
+    return on;
+}
+static void trace_codepoint(uint64_t engine, uint32_t cp, const char *what) {
+    if (!font_trace() || cp < 0x2000) return;
+    enum { SEEN = 1024 };
+    static uint64_t seen[SEEN];
+    static int n;
+    uint64_t key = engine << 21 ^ cp;
+    plat_mutex_lock(&lock);
+    for (int i = 0; i < n; i++)
+        if (seen[i] == key) { plat_mutex_unlock(&lock); return; }
+    if (n < SEEN) seen[n++] = key;
+    plat_mutex_unlock(&lock);
+    rt_log("font: %s U+%04X (engine %#llx)", what, cp, (unsigned long long)engine);
+}
+
 // uint32_t nn::fontll::ScalableFontEngine::LoadFont(char *name, const void *data, uint32_t index, uint32_t capacity)
 #define BFTTF_MAGIC 0x7f9a0218u
 static void obs_font_load(Cpu *c) {
     const uint8_t *p = (const uint8_t *)(uintptr_t)c->x[2];
+    if (font_trace() && p && mem_guest_readable(c->x[2], 16)) {
+        const char *name = (const char *)(uintptr_t)c->x[1];
+        char nm[40] = "";
+        if (name && mem_guest_readable(c->x[1], 1)) snprintf(nm, sizeof nm, "%.32s", name);
+        rt_log("font: engine %#llx LoadFont \"%s\" index %u at %#llx: %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x",
+               (unsigned long long)c->x[0], nm, (unsigned)c->x[3], (unsigned long long)c->x[2], p[0], p[1], p[2], p[3],
+               p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]);
+    }
     if (p && mem_guest_readable(c->x[2], 12)) {
         uint32_t w0 = (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
         uint32_t w2 = (uint32_t)p[8] << 24 | (uint32_t)p[9] << 16 | (uint32_t)p[10] << 8 | p[11];
@@ -208,6 +239,7 @@ static void draw_button_icon(GlyphCanvas *c, int dev, int kind, int arg, int w, 
 
 static void obs_check_glyph(Cpu *c) {
     uint32_t cp = (uint32_t)c->x[1];
+    trace_codepoint(c->x[0], cp, "CheckGlyphExist");
     int kind = 0, arg = 0;
     if (map_pua(cp, &kind, &arg)) {
         ret_x(c, 1);
@@ -345,6 +377,7 @@ void ov_font_tick(void) {
 
 static void obs_acquire_glyph(Cpu *c) {
     uint32_t cp = (uint32_t)c->x[1];
+    trace_codepoint(c->x[0], cp, "AcquireGlyphmap");
     int kind = 0, arg = 0;
     if (!map_pua(cp, &kind, &arg)) {
         rt_original(c);
