@@ -59,6 +59,13 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   pare-feu ») : `launcher_firewall.cpp`, bouton « Autoriser dans le pare-feu » tant qu'elle manque. **Vérifié par le mainteneur
   avec `test-e0a4aa9`** (« ok c'est bon »). Confirmé : un match
   joué entre deux PC, le pare-feu du PC 2 changé entre les deux tentatives.
+- 28/12/2026 : **le Jeu en ligne du jeu = une redirection vers le Jeu en local** (choix 1 du mainteneur parmi :
+  rediriger, un simple message, refaire NPLN et PIA) : choisir « Jeu en ligne » doit ouvrir le Jeu en local, et la
+  liste des parties par Internet (PR #18) sert à se trouver. Le Jeu en ligne passe par NPLN (gRPC chiffré :
+  `nn.npln.matchmaking.v1.GameSessionService/...`, amis, classements) puis PIA (la bibliothèque P2P intégrée), pas
+  par `nn::ldn`. **Match classé : rien** (« on ne fera rien, c'est trop compliqué »). Piste : le menu principal
+  (`nro+0xc192e0`, une grande fonction) écrit le mode (`nro+0x190edb8`, à `nro+0xc1c124`) et demande la séquence par
+  son nom (chaîne à `nro+0x190ed90`).
 - 27/12/2026 : **la PR #17 (« Vibe », `vibe/lan-loopback-451aea`) attend** : l'autre IA du mainteneur va y ajouter des
   choses ; ne pas la fermer ni en reprendre les parties avant.
 - 27/12/2026 : **le Jeu en local sur le port 7777** (« il faut utiliser 7777 comme les autres projets ») : le port
