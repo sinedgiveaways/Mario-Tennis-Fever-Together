@@ -1,6 +1,7 @@
 // Mario Tennis Fever Together's settings for the files it shares with MKW Together and Orbitals Together
-// (sinedgiveaways/bibliotheque-commune, copied by tools/common/sync.py: launcher_look and launcher_setup are built;
-// launcher_lastrun and launcher_players are copied, not built yet). The library's launcher/README.md lists each name.
+// (sinedgiveaways/bibliotheque-commune, copied by tools/common/sync.py: launcher_look, launcher_setup and
+// launcher_players are built; launcher_lastrun is copied, not built yet). The library's launcher/README.md lists each
+// name.
 // Not shared: each project writes its own. The shared launcher_setup.h includes this file, so it declares what this
 // project alone has beside it.
 #pragma once
