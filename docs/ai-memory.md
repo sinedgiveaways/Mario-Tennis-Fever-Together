@@ -403,6 +403,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   une seule image pour tous). Il joue comme joueur local de l'hôte, choisi à la sélection des joueurs en local qui
   suit GameShare, et voit l'écran de l'hôte. Écartés : l'invité Steam comme invité GameShare avec l'image de l'hôte,
   l'écran partagé chez l'hôte. Le masque de `GetConnectionState` ne compte que les navigateurs (`webplay_guest_mask`).
+- **La couleur du menu F1** (28/12/2026, le mainteneur : « la couleur du menu F1 est la même que dans le menu F1 de
+  Mario Kart, il en faut une autre » ; Orbitals est bleu) : **choix B, « Fever (feu) »** parmi quatre maquettes (actuel
+  vert et or, A balle de tennis, B feu, C court et balle) : fond brun-rouge sombre, titres et valeurs orange doré
+  (#FFB12E), sélection rouge-orangé (#FF5A2A), boutons rouges (`menu.cpp` `style_init`, `option_rows.cpp`).
 - **GameShare, la règle simple** (28/12/2026, le mainteneur : « quand on choisit le gameshare, quel que soit le choix
   après local/gamechat > individuel/joueurs en équipe > simple/double, ça fonctionnera que si 1, 2 ou 3 joueurs
   rejoignent le gameshare via l'invitation du online par navigateur ») : les invités GameShare sont **uniquement** les

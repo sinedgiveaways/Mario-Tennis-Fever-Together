@@ -211,7 +211,8 @@ static float menu_scale(uint32_t h) {
     return ((float)h >= least ? (float)h : least) / 1080.0f;
 }
 
-// Dark green panels with gold accents.
+// « Fever »: dark ember panels, orange-gold titles and values, red-orange for the selection (the maintainer's choice B,
+// 28/12/2026: the game's fire balls; MKW Together's F1 menu is green and gold, Orbitals Together's blue).
 static void style_init(ImGuiStyle &s) {
     ImGui::StyleColorsDark(&s);
     s.WindowRounding = 14; s.FrameRounding = 8; s.GrabRounding = 8; s.TabRounding = 8; s.ChildRounding = 10;
@@ -219,24 +220,24 @@ static void style_init(ImGuiStyle &s) {
     s.WindowPadding = ImVec2(28, 22); s.FramePadding = ImVec2(14, 8); s.ItemSpacing = ImVec2(14, 12);
     s.WindowBorderSize = 0; s.PopupBorderSize = 0; s.ScrollbarSize = 18;
     ImVec4 *c = s.Colors;
-    ImVec4 gold(0.93f, 0.76f, 0.33f, 1), green(0.15f, 0.36f, 0.25f, 1);
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.09f, 0.08f, 0.94f);
-    c[ImGuiCol_PopupBg] = ImVec4(0.07f, 0.11f, 0.09f, 0.98f);
+    ImVec4 flame(1.00f, 0.35f, 0.16f, 1), ember(0.48f, 0.17f, 0.08f, 1);
+    c[ImGuiCol_WindowBg] = ImVec4(0.11f, 0.05f, 0.04f, 0.94f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.13f, 0.06f, 0.04f, 0.98f);
     c[ImGuiCol_ModalWindowDimBg] = ImVec4(0, 0, 0, 0.45f);
     c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-    c[ImGuiCol_Text] = ImVec4(0.96f, 0.94f, 0.88f, 1);
-    c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.64f, 0.58f, 1);
-    c[ImGuiCol_Button] = ImVec4(0.14f, 0.22f, 0.18f, 1);
-    c[ImGuiCol_ButtonHovered] = green;
-    c[ImGuiCol_ButtonActive] = ImVec4(0.21f, 0.50f, 0.34f, 1);
-    c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.15f, 1);
-    c[ImGuiCol_TabHovered] = green;
-    c[ImGuiCol_TabSelected] = ImVec4(0.21f, 0.44f, 0.31f, 1);
-    c[ImGuiCol_TabSelectedOverline] = gold;
-    c[ImGuiCol_NavCursor] = gold;
-    c[ImGuiCol_Separator] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+    c[ImGuiCol_Text] = ImVec4(1.00f, 0.95f, 0.90f, 1);
+    c[ImGuiCol_TextDisabled] = ImVec4(0.66f, 0.58f, 0.54f, 1);
+    c[ImGuiCol_Button] = ImVec4(0.23f, 0.10f, 0.07f, 1);
+    c[ImGuiCol_ButtonHovered] = ember;
+    c[ImGuiCol_ButtonActive] = ImVec4(0.62f, 0.22f, 0.10f, 1);
+    c[ImGuiCol_Tab] = ImVec4(0.18f, 0.08f, 0.055f, 1);
+    c[ImGuiCol_TabHovered] = ember;
+    c[ImGuiCol_TabSelected] = ImVec4(0.58f, 0.20f, 0.10f, 1);
+    c[ImGuiCol_TabSelectedOverline] = flame;
+    c[ImGuiCol_NavCursor] = flame;
+    c[ImGuiCol_Separator] = ImVec4(0.40f, 0.24f, 0.18f, 1);
     c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0.15f);
-    c[ImGuiCol_ScrollbarGrab] = ImVec4(0.30f, 0.36f, 0.30f, 1);
+    c[ImGuiCol_ScrollbarGrab] = ImVec4(0.40f, 0.24f, 0.18f, 1);
 }
 
 static void make_context(void) {
@@ -667,7 +668,7 @@ static void tab_game(float scale) {
                     ImGui::TextColored(ImVec4(0.45f, 0.88f, 0.55f, 1), "[%s]", menu_text(UI_MENU_SAVE_ACTIVE));
                     ImGui::SameLine(0, 8 * scale);
                 } else if (is_sel) {
-                    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "[%s]", menu_text(UI_MENU_SAVE_SELECTED));
+                    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "[%s]", menu_text(UI_MENU_SAVE_SELECTED));
                     ImGui::SameLine(0, 8 * scale);
                 }
                 ImGui::TextColored(tainted[i] ? ImVec4(0.95f, 0.55f, 0.35f, 1) : ImVec4(0.65f, 0.85f, 0.95f, 1),
@@ -861,7 +862,7 @@ static void inet_section(float scale) {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_INET_TITLE));
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(UI_MENU_INET_TITLE));
     ImGui::TextWrapped("%s", menu_text(UI_MENU_INET_INTRO));
     ImGui::Spacing();
     int st = inet_state();
@@ -1024,7 +1025,7 @@ static void tab_multiplayer(float scale) {
     };
 
     // ---- Online play in a browser (stream/stream.h, from MKW Together): Start copies the link again once it is known
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_STREAM_TITLE));
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(UI_MENU_STREAM_TITLE));
     ImGui::TextWrapped("%s", menu_text(UI_MENU_STREAM_INTRO));
     ImGui::Spacing();
     {
@@ -1062,7 +1063,7 @@ static void tab_multiplayer(float scale) {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_RPT_TITLE));
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(UI_MENU_RPT_TITLE));
     ImGui::TextWrapped("%s", menu_text(UI_MENU_RPT_INTRO));
     ImGui::Spacing();
     {
@@ -1338,7 +1339,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
     ImGui::Begin("##menu", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_TITLE));
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(UI_MENU_TITLE));
     // the port version and the game update, right-aligned on the title line: what a bug report needs first
     char version[96];
     snprintf(version, sizeof version, menu_text(UI_MENU_VERSION), rt_port_version, "1.1.1");
@@ -1395,7 +1396,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
         ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", menu_text(UI_MENU_SAVE_FAILED));
     } else if (restart) {
         ImGui::SetCursorPosY(y + st.FramePadding.y);
-        ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(UI_MENU_RESTART_PENDING));
+        ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(UI_MENU_RESTART_PENDING));
     }
     const char *cont = menu_text(UI_MENU_CONTINUE), *quit = menu_text(UI_MENU_QUIT), *now = menu_text(UI_MENU_RESTART);
     float bw = fmaxf(fmaxf(ImGui::CalcTextSize(cont).x, ImGui::CalcTextSize(quit).x), ImGui::CalcTextSize(now).x) +
