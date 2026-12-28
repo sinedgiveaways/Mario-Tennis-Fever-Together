@@ -973,6 +973,7 @@ void gfx_window_release_vk(void) {
         free_capture();
         free_thumbs();
         free_stream_cap();
+        vk_guest_cap_release();
         for (int i = 0; i < FRAMES; i++) {
             vkDestroySemaphore(c->device, g_acquire[i], NULL);
             vkDestroyFence(c->device, g_fence[i], NULL);

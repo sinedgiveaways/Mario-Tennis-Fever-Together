@@ -15,8 +15,13 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "gfx.h"
 #include "host.h"
+#include "input.h"
 #include "ldn.h"
+#include "stream/stream.h"
+#include "ui_text.h"
+#include "ui/menu.h"
 #include "platform/platform.h"
 
 #define RES_UNAVAILABLE 0x2A2u   // the generic failure of a network feature that is not there
@@ -360,39 +365,290 @@ static void nsd_env(Cpu *c) {
 HOST_OVERRIDE("_ZN2nn3nsd24GetEnvironmentIdentifierEPNS0_21EnvironmentIdentifierE", nsd_env);
 HOST_OVERRIDE("_ZN2nn3nsd9ResolveExEPNS0_4FqdnERKS1_", unavailable);
 
-// ---- nn::streamplay (GameShare): ready, with no session and no guest
+// ---- nn::streamplay (GameShare): the host's game, its guests the friends of the browser stream (step 1 of GameShare,
+// the maintainer, 27/12/2026). The game opens a session (OpenSessionWithMatchmakeSupport: 0 open, 0x3d1f canceled,
+// anything else an error dialog, nro+0xd36618), then waits on the connection event and reads GetConnectionState: a mask,
+// bit n set while guest n is there (nro+0xd36a80), and starts streaming. Each browser connected is a guest, at most 3;
+// a thread signals the event when that changes. What the game asks next (the guests' pads, their windows) is logged.
 static uint64_t stpl_event;
+static volatile int32_t stpl_open, stpl_mask, stpl_said;
+static int stpl_say(void) { return plat_xadd32(&stpl_said, 1) < 40; }
+// Guest n is the browser in slot n of the stream (webplay_guest_mask), whose own picture is that guest's window.
+static int32_t stpl_guests_now(void) { return (int32_t)(webplay_guest_mask() & 7); }
+// Leaving GameShare ends the browser stream it started (the maintainer, 28/12/2026: « quand je fais le choix de quitter
+// le gameshare le online par navigateur devrait se couper »): leaving the mode (stpl_frame) asks for the stop, which
+// comes 1 s later unless GameShare is chosen again meanwhile. A stream the host started from F1 stays.
+static volatile int32_t stpl_own_stream;     // GameShare started the browser stream
+static volatile uint64_t stpl_stop_at_ns;    // 0: no stop asked
+static void stpl_watch(void *arg) {
+    (void)arg;
+    for (;;) {
+        plat_wait_ns(100000000ull);
+        uint64_t stop = stpl_stop_at_ns;
+        if (stop && plat_now_ns() >= stop && __atomic_compare_exchange_n(&stpl_stop_at_ns, &stop, 0, 0, __ATOMIC_ACQ_REL,
+                                                                          __ATOMIC_RELAXED)) {
+            input_gameshare(0);
+            if (plat_xchg32(&stpl_own_stream, 0)) {
+                rt_log("streamplay: GameShare left: the browser stream it started stops");
+                webplay_stop();
+            }
+        }
+        int32_t m = plat_xchg32(&stpl_open, stpl_open) ? stpl_guests_now() : 0;
+        if (plat_xchg32(&stpl_mask, m) != m) {
+            rt_log("streamplay: guests now %#x (browsers connected)", (unsigned)m);
+            if (stpl_event) kern_signal_system_event(stpl_event);
+        }
+    }
+}
+static void stpl_watch_start(void) {
+    static volatile int32_t watching;
+    if (!plat_xchg32(&watching, 1)) plat_thread_spawn(stpl_watch, NULL, "streamplay guests", 0);
+}
 static void stpl_mem_size(Cpu *c) { ret_x(c, 0x1000); }
+// The game asks for the event right after the session opened and tries it at once (nro+0xd36a70): not signalled, it
+// ends GameShare (Finalize) and the host had to choose it again (test-1277dc3 and test-67a2358, the first session each
+// time; the second worked, its event signalled by the open). A session open with a guest signals it on creation.
 static void stpl_conn_event(Cpu *c) {
     if (!stpl_event) stpl_event = (uint64_t)(uintptr_t)mem_kernel_alloc(0x80, 16);
     kern_bind_system_event(c, stpl_event, 0);
+    rt_log("streamplay: GetConnectionStateChangedEvent");
+    if (plat_cas32(&stpl_open, 0, 0) && stpl_mask) kern_signal_system_event(stpl_event);
     ret_x(c, stpl_event);
 }
-static void stpl_conn_state(Cpu *c) { *(uint32_t *)arg_p(c, 0) = 0; }
+static void stpl_conn_state(Cpu *c) {
+    uint32_t *out = arg_p(c, 0);
+    int32_t m = stpl_mask;
+    static volatile int32_t last = -1;
+    if (plat_xchg32(&last, m) != m) rt_log("streamplay: GetConnectionState -> %#x", (unsigned)m);
+    if (out) *out = (uint32_t)m;
+}
+// Choosing GameShare starts the browser stream by itself (the maintainer, 28/12/2026: « je devrais choisir gameshare et
+// la partie en ligne dans le navigateur s'active toute seule »): the game's mode turning to GameShare (stpl_frame), and
+// CreateIndividualDisplays, its first GameShare call, in case. The link is copied and given by a GameShare notice (UI_NOTICE_GAMESHARE_LINK), at once when already known.
+static void stpl_stream_on(void) {
+    __atomic_store_n(&stpl_stop_at_ns, 0, __ATOMIC_RELEASE);   // back in GameShare: no stop
+    stpl_watch_start();
+    input_gameshare(1);   // no Steam guest nor second local gamepad in GameShare (the maintainer, 28/12/2026)
+    if (!webplay_available()) return;
+    int st = webplay_state();
+    static volatile int32_t last_s;
+    int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
+    // the choice of GameShare, then its displays (twice in a row): one start, the link's notice again at most every 10 s
+    if (was && now_s - was < 10 && (st == WEBPLAY_STARTING || st == WEBPLAY_READY)) return;
+    plat_xchg32(&last_s, now_s);
+    rt_log("streamplay: GameShare chosen: the browser stream (state %d)", st);
+    if (st == WEBPLAY_OFF || st == WEBPLAY_FAILED) plat_xchg32(&stpl_own_stream, 1);
+    webplay_start_as(UI_NOTICE_GAMESHARE_LINK);
+}
+// The wait's notice: the link once it is known (not copied again), else that it is being made.
+static void stpl_wait_notice(void) {
+    char link[256], text[512];
+    webplay_link(link, sizeof link);
+    if (!link[0]) { menu_notice(menu_text(UI_NOTICE_GAMESHARE_WAIT), 12); return; }
+    snprintf(text, sizeof text, menu_text(UI_NOTICE_GAMESHARE_LINK), link);
+    menu_notice(text, 22);
+}
+// Jeu en ligne opens Jeu en local (the maintainer, 28/12/2026: choice 1; nothing for Match classé). Jeu en ligne goes
+// through Nintendo's NPLN and PIA, never ours; Jeu en local's nn::ldn goes over the internet with F1 > Jeu en local par
+// Internet (inet.c). The main menu (nro+0xc192e0) dispatches on the chosen tile at nro+0xc1b4dc, ldr w19, [x25,
+// #0xe0]: 7 Jeu en ligne (its sequence "room", the mode word 7), 8 Jeu en local ("local", 8) (test-b69b6ac,
+// MTF_WATCH_GLOBALS, the maintainer's log, 28/12/2026). The patch (profiles/.../patches.txt, set online_local, index
+// 2) calls this in that load's place. MTF_ONLINE_AS_LOCAL=0: the game's own Jeu en ligne.
+#define ONLINE_TILE 7u
+#define LOCAL_TILE 8u
+#define PATCH_ONLINE_LOCAL 2
+void ov_online_as_local(Cpu *c) {
+    uint32_t tile = *(const volatile uint32_t *)(uintptr_t)(c->x[25] + 0xe0);
+    if (tile == ONLINE_TILE) {
+        tile = LOCAL_TILE;
+        rt_log("menu: Jeu en ligne chosen: Jeu en local opens instead (MTF_ONLINE_AS_LOCAL)");
+        menu_notice(menu_text(UI_NOTICE_ONLINE_AS_LOCAL), 10);
+    }
+    c->x[19] = tile;   // a 32-bit load: the upper half is 0
+}
+static void online_patch_sync(void) {
+    extern uint8_t rt_patch_on[];
+    rt_patch_on[PATCH_ONLINE_LOCAL] = (uint8_t)cfg_bool("MTF_ONLINE_AS_LOCAL");
+}
+
+// The main menu's mode (test-90d4c4c, MTF_WATCH_GLOBALS, the maintainer's log and video, 28/12/2026): a 32-bit word at
+// nro+0x190edb8 (the GOT slot nro+0x175fd48; the main menu's entry, nro+0xc192e0, sets it to 0), 9 from the choice of
+// GameShare (its sequence named "shuriken" in the string at nro+0x190ed90) through « en local / via GameChat », the
+// controls and the match until the main menu again, 3 in Jeu libre ("free"), 0 in the main menu. GameShare's first
+// system call only comes after the controls (CreateIndividualDisplays), so this is what starts the browser stream when
+// GameShare is chosen (the maintainer: « je devrais choisir gameshare et la partie en ligne dans le navigateur s'active
+// toute seule »), and leaving the mode is what stops it.
+#define STPL_MODE_OFF 0x190edb8u
+#define STPL_MODE_GAMESHARE 9u
+void stpl_frame(void) {
+    online_patch_sync();
+    static uint64_t base;
+    static int was = -1;
+    if (!base) {
+        for (int i = 0; i < ldr_count() && !base; i++)
+            if (!strcmp(ldr_module(i)->name, "nro")) base = ldr_module(i)->base;
+        if (!base) return;   // the NRO is not loaded yet
+    }
+    int now = *(const volatile uint32_t *)(uintptr_t)(base + STPL_MODE_OFF) == STPL_MODE_GAMESHARE;
+    if (now == was) return;
+    int first = was < 0;
+    was = now;
+    if (now) {
+        rt_log("streamplay: GameShare chosen in the main menu");
+        stpl_stream_on();
+    } else if (!first) {
+        rt_log("streamplay: GameShare left for another mode or the main menu");
+        __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 1000000000ull, __ATOMIC_RELEASE);   // its gamepads, its stream
+    }
+}
+
+// Motion controls are off in GameShare too (the maintainer, 28/12/2026: « on désactive aussi totalement les commandes
+// dynamiques »; Mode dynamique already is, ov_hid.c). Before opening the session the game sets the guests' features:
+// 1 (six-axis) with Joy-Cons only (styles 0x18 or 0x19) for « Commandes dynamiques », 0 with styles 0x1f for « Commandes
+// par boutons » (nro+0xd36594 to 0xd365dc). With motion the session is canceled (0x3d1f, which the game takes back
+// without an error), with a notice.
+static volatile int32_t stpl_motion;
+static void stpl_features(Cpu *c) {
+    uint32_t f = (uint32_t)arg_x(c, 0);
+    plat_xchg32(&stpl_motion, (f & 1) != 0);
+    rt_log("streamplay: SetSupportedHidFeatureSet(%#x)%s", f, f & 1 ? ": motion controls, refused at the session" : "");
+}
+// On the console this call shows the system's wait for a guest and returns once one came (0) or the host canceled
+// (0x3d1f, which the game takes back without an error). Answered at once with no guest, the game read an empty mask and
+// ended the session (test-e197e1b, the maintainer's log, 27/12/2026). Here: a notice, then the call waits until a friend
+// is connected to the browser stream, or the host presses B, or 3 minutes went by.
+#define STPL_CANCELED 0x3d1fu
+#define STPL_WAIT_NS (180ull * 1000000000ull)
+static void stpl_open_session(Cpu *c) {
+    stpl_watch_start();
+    if (plat_cas32(&stpl_motion, 0, 0)) {
+        rt_log("streamplay: OpenSessionWithMatchmakeSupport -> %#x (motion controls are off)", STPL_CANCELED);
+        menu_notice(menu_text(UI_NOTICE_GAMESHARE_MOTION), 8);
+        ret_x(c, STPL_CANCELED);
+        return;
+    }
+    uint64_t t0 = plat_now_ns(), b0 = 0;
+    int32_t lx, ly, rx, ry;
+    input_poll_player(0, &b0, &lx, &ly, &rx, &ry);
+    int b_was = (b0 & 2) != 0;   // B already held: wait for its release first
+    uint32_t r = STPL_CANCELED;
+    if (webplay_state() == WEBPLAY_OFF || webplay_state() == WEBPLAY_FAILED) stpl_stream_on();
+    char shown[256] = "";
+    webplay_link(shown, sizeof shown);   // known: its notice was just given (webplay_start_as)
+    if (!stpl_guests_now() && !shown[0]) stpl_wait_notice();
+    int away = kern_core_away();
+    for (uint64_t next = t0 + 20000000000ull;;) {
+        if (stpl_guests_now()) {
+            r = 0;
+            break;
+        }
+        uint64_t b = 0;
+        input_poll_player(0, &b, &lx, &ly, &rx, &ry);
+        int b_now = (b & 2) != 0;   // the host's B (nn::hid's bit 1)
+        if (b_now && !b_was) break;
+        b_was = b_now;
+        uint64_t now = plat_now_ns();
+        if (now - t0 > STPL_WAIT_NS) break;
+        char link[256];
+        webplay_link(link, sizeof link);
+        if (link[0] && !shown[0]) snprintf(shown, sizeof shown, "%s", link), next = now + 20000000000ull;   // the stream said it
+        if (now >= next) next = now + 20000000000ull, stpl_wait_notice();
+        nvn_present_again();   // the host's screen and the notices go on while the game waits here
+        plat_wait_ns(33000000ull);
+    }
+    kern_core_back(&away);
+    if (!r) plat_xchg32(&stpl_open, 1), plat_xchg32(&stpl_mask, stpl_guests_now());
+    rt_log("streamplay: OpenSessionWithMatchmakeSupport -> %#x after %.1f s (%s)", r, (double)(plat_now_ns() - t0) / 1e9,
+           r ? "canceled: B or no friend in 3 minutes" : "a friend of the browser stream is the guest");
+    menu_notice(menu_text(r ? UI_NOTICE_GAMESHARE_CANCELED : UI_NOTICE_GAMESHARE_JOINED), 6);
+    if (!r && stpl_event) kern_signal_system_event(stpl_event);
+    ret_x(c, r);
+}
+static void stpl_start(Cpu *c) { rt_log("streamplay: StartStreaming -> 0"); ret_x(c, 0); }
+static void stpl_close(Cpu *c) {
+    (void)c;
+    plat_xchg32(&stpl_open, 0);
+    rt_log("streamplay: CloseSession");
+}
+static void stpl_fini(Cpu *c) {
+    (void)c;
+    plat_xchg32(&stpl_open, 0);
+    rt_log("streamplay: Finalize");   // also on going back from the controls to « en local / via GameChat »: no stop
+}
+static void stpl_init(Cpu *c) {
+    rt_log("streamplay: Initialize(type %llu, mode %llu, %#llx bytes)", (unsigned long long)arg_x(c, 0),
+           (unsigned long long)arg_x(c, 1), (unsigned long long)arg_x(c, 3));
+    ret_x(c, 0);
+}
+static void stpl_displays(Cpu *c) {
+    rt_log("streamplay: CreateIndividualDisplays(%llu)", (unsigned long long)arg_x(c, 0));
+    stpl_stream_on();
+}
+// GetNativeWindowHandle(GuestId) returns the native window of the guest's own picture; the game builds an NVN window
+// on it (nro+0xd35d7c) and presents the guest's view there every frame. A null handle made those presents go to the
+// host's screen, one frame in two the guest's view (test-5ab81d5, the maintainer's video, 28/12/2026). Each guest now
+// has its own handle; nvnQueuePresentTexture (nvn_api_obj.c) keeps the presents on it off the host's screen and sends
+// them to that guest's browser (vk_guest_cap.c).
+#define STPL_GUESTS 3
+static void *volatile stpl_win[STPL_GUESTS];
+int stpl_guest_window(const void *native) {
+    if (!native) return -1;
+    for (int i = 0; i < STPL_GUESTS; i++)
+        if (stpl_win[i] == native) return i;
+    return -1;
+}
+static void stpl_window(Cpu *c) {
+    uint64_t g = arg_x(c, 0);
+    void *w = NULL;
+    if (g < STPL_GUESTS) {
+        if (!stpl_win[g]) stpl_win[g] = mem_kernel_alloc(64, 16);   // the game thread asks, one call at a time
+        w = stpl_win[g];
+    }
+    if (stpl_say()) rt_log("streamplay: GetNativeWindowHandle(guest %llu) -> %p", (unsigned long long)g, w);
+    ret_x(c, (uint64_t)(uintptr_t)w);
+}
+static void stpl_style(Cpu *c) {
+    const uint8_t *id = arg_p(c, 0);
+    if (stpl_say()) rt_log("streamplay: GetGuestPadStyleSet(id %02x %02x %02x %02x) -> 0", id ? id[0] : 0, id ? id[1] : 0,
+                           id ? id[2] : 0, id ? id[3] : 0);
+    ret_x(c, 0);
+}
+static void stpl_pads(Cpu *c) {
+    const uint8_t *id = arg_p(c, 2);
+    if (stpl_say()) rt_log("streamplay: GetGuestPadStates(%#llx, %lld, id %02x %02x %02x %02x) -> 0",
+                           (unsigned long long)arg_x(c, 0), (long long)(int32_t)arg_x(c, 1), id ? id[0] : 0,
+                           id ? id[1] : 0, id ? id[2] : 0, id ? id[3] : 0);
+    ret_x(c, 0);
+}
+static void stpl_audio(Cpu *c) {
+    if (stpl_say()) rt_log("streamplay: WriteGuestAudioStream(guest %llu, %lld bytes)", (unsigned long long)arg_x(c, 0),
+                           (long long)(int32_t)arg_x(c, 2));
+    ret_x(c, 0);
+}
 HOST_OVERRIDE("_ZN2nn10streamplay21GetRequiredMemorySizeENS0_14StreamPlayTypeENS0_13StreamingModeEi", stpl_mem_size);
-HOST_OVERRIDE("_ZN2nn10streamplay10InitializeENS0_14StreamPlayTypeENS0_13StreamingModeEPvm", ok);
-HOST_OVERRIDE("_ZN2nn10streamplay8FinalizeEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay24CreateIndividualDisplaysEi", nothing);
+HOST_OVERRIDE("_ZN2nn10streamplay10InitializeENS0_14StreamPlayTypeENS0_13StreamingModeEPvm", stpl_init);
+HOST_OVERRIDE("_ZN2nn10streamplay8FinalizeEv", stpl_fini);
+HOST_OVERRIDE("_ZN2nn10streamplay24CreateIndividualDisplaysEi", stpl_displays);
 HOST_OVERRIDE("_ZN2nn10streamplay25DestroyIndividualDisplaysEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay21GetNativeWindowHandleENS0_7GuestIdE", zero);
+HOST_OVERRIDE("_ZN2nn10streamplay21GetNativeWindowHandleENS0_7GuestIdE", stpl_window);
 HOST_OVERRIDE("_ZN2nn10streamplay30GetConnectionStateChangedEventEv", stpl_conn_event);
 HOST_OVERRIDE("_ZN2nn10streamplay18GetConnectionStateEPNS0_15ConnectionStateE", stpl_conn_state);
 HOST_OVERRIDE("_ZN2nn10streamplay29SetSupportedGuestNpadStyleSetENS_4util10BitFlagSetILi32ENS_3hid12NpadStyleTagEEE", nothing);
 HOST_OVERRIDE("_ZN2nn10streamplay23SetGuestNpadJoyHoldTypeENS_3hid15NpadJoyHoldTypeE", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay25SetSupportedHidFeatureSetENS_4util10BitFlagSetILi32ENS0_13HidFeatureTagEEE", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay19GetGuestPadStyleSetERKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadFullKeyStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyDualStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyLeftStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadHandheldStateEEEiRKNS0_10GuestPadIdE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadJoyRightStateEEEiRKNS0_10GuestPadIdE", zero);
+HOST_OVERRIDE("_ZN2nn10streamplay25SetSupportedHidFeatureSetENS_4util10BitFlagSetILi32ENS0_13HidFeatureTagEEE", stpl_features);
+HOST_OVERRIDE("_ZN2nn10streamplay19GetGuestPadStyleSetERKNS0_10GuestPadIdE", stpl_style);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadFullKeyStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyDualStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid16NpadJoyLeftStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadHandheldStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
+HOST_OVERRIDE("_ZN2nn10streamplay17GetGuestPadStatesEPNS0_13GuestPadStateINS_3hid17NpadJoyRightStateEEEiRKNS0_10GuestPadIdE", stpl_pads);
 HOST_OVERRIDE("_ZN2nn10streamplay28GetGuestSixAxisSensorHandlesEPNS0_24GuestSixAxisSensorHandleEiRKNS0_10GuestPadIdENS_4util10BitFlagSetILi32ENS_3hid12NpadStyleTagEEE",
               zero);
 HOST_OVERRIDE("_ZN2nn10streamplay27GetGuestSixAxisSensorStatesEPNS0_23GuestSixAxisSensorStateEiRKNS0_24GuestSixAxisSensorHandleE", zero);
-HOST_OVERRIDE("_ZN2nn10streamplay31OpenSessionWithMatchmakeSupportEPNS0_11SessionInfoERKNS0_15MatchmakeConfigE", unavailable);
-HOST_OVERRIDE("_ZN2nn10streamplay14StartStreamingEv", unavailable);
-HOST_OVERRIDE("_ZN2nn10streamplay12CloseSessionEv", nothing);
-HOST_OVERRIDE("_ZN2nn10streamplay21WriteGuestAudioStreamENS0_7GuestIdEPKvi", unavailable);
+HOST_OVERRIDE("_ZN2nn10streamplay31OpenSessionWithMatchmakeSupportEPNS0_11SessionInfoERKNS0_15MatchmakeConfigE", stpl_open_session);
+HOST_OVERRIDE("_ZN2nn10streamplay14StartStreamingEv", stpl_start);
+HOST_OVERRIDE("_ZN2nn10streamplay12CloseSessionEv", stpl_close);
+HOST_OVERRIDE("_ZN2nn10streamplay21WriteGuestAudioStreamENS0_7GuestIdEPKvi", stpl_audio);
 
 // ---- nn::time: the network clock is never accurate; ensuring it finishes at once and fails. The task's finish event
 // lives on the host, one per task object.

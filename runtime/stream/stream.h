@@ -18,6 +18,9 @@ enum { WEBPLAY_OFF, WEBPLAY_STARTING, WEBPLAY_READY, WEBPLAY_FAILED };
 void webplay_online(const char *what);
 // The menu's Start / copy the link (1: started or copied) and Stop. Any thread.
 int webplay_start(void);
+// The same for GameShare (ov_net.c): the link's notice is link_notice (a UiTextId whose text has one %s), and it is said
+// at once when the link is already known.
+int webplay_start_as(int link_notice);
 void webplay_stop(void);
 int webplay_state(void);                     // STREAM_*
 int webplay_available(void);                 // 1 where the stream is built (Windows), 0 elsewhere
@@ -31,6 +34,13 @@ const char *webplay_reason(void);            // why it failed (English, for the 
 int webplay_video_wanted(int *w, int *h);
 void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba);
 // The mixer's output (audio_mixer.c): interleaved float samples; only 48 kHz is sent (Opus, stereo).
+// GameShare (ov_net.c, nvn_api_obj.c, vk_guest_cap.c): the browser in slot n is the game's guest n. webplay_guest_mask:
+// bit n set while that browser is in. webplay_guest_take: 1 when a picture of guest n is due now (its browser is in, at
+// the F1 > Multiplayer frame rate), with the size it wants at most; webplay_push_guest_video hands it over (as
+// webplay_push_video). That browser sees it instead of the host's picture while such pictures keep coming.
+int webplay_guest_mask(void);
+int webplay_guest_take(int guest, int *w, int *h);
+void webplay_push_guest_video(int guest, const uint8_t *px, int w, int h, int stride, int rgba);
 int webplay_audio_wanted(void);
 void webplay_push_audio(const float *pcm, uint32_t frames, int channels, int rate);
 

@@ -24,6 +24,10 @@ uint64_t input_idle_ns(void);   // since a button was last held or a stick last 
 // order, sticks -32767..32767, up positive), held until the next call and read as released 500 ms after the last (a
 // dropped link leaves nothing held); input_remote_detach frees the player. Any thread.
 int input_remote_attach(void);
+// GameShare on (ov_net.c, from its choice to 3 s after it ended): player 1 is the host's first gamepad and the others
+// are only friends' browsers (input_order_gameshare). Any thread.
+void input_gameshare(int on);
+int input_gameshare_on(void);
 void input_remote_detach(int player);
 void input_remote_pad(int player, uint32_t buttons, int lx, int ly, int rx, int ry);
 enum { INPUT_DEV_KEYBOARD, INPUT_DEV_NINTENDO, INPUT_DEV_XBOX, INPUT_DEV_PLAYSTATION };

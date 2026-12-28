@@ -16,7 +16,9 @@
 #include "nvn2_ctl.h"
 #include "nvn_hmap.h"
 #include "nvn_tex.h"
+#include "diag_watch.h"
 #include "sha256.h"
+#include "stream/stream.h"
 #include <stdio.h>
 #include "platform/platform.h"
 #include "platform/platform.h"
@@ -782,6 +784,21 @@ NVN_API(nvnWindowAcquireTexture) {
 // Switch's display flips at vblank), so the present cadence does not follow the replay time; one period later (at that
 // time with the frame queue) the image is free for the next acquire. Added latency: the slack of the frame (period minus
 // its work), as on the Switch, plus up to a period with the frame queue.
+// The host window's last present, shown again while a system wait holds the game (nvn_present_again).
+static const tex_t *volatile g_last_tex;
+static int g_last_crop[4];
+static volatile uint64_t g_last_present_ns;
+
+// While the game waits in a call that is the system's own screen on the console (GameShare's wait for a friend,
+// ov_net.c), nothing is presented: the picture stood still and the notices, drawn over each present, did not show
+// (test-6ad0edd, the maintainer's log, 28/12/2026: 9 s without a frame). The waiting thread shows the last picture
+// again, with the overlay, when the game has presented nothing for 100 ms. Core given up, as the present itself.
+void nvn_present_again(void) {
+    const tex_t *t = g_last_tex;
+    if (!t || kern_now_ns() - g_last_present_ns < 100000000ull) return;
+    gfx_backend()->present(t, g_last_crop, 0);
+}
+
 NVN_API(nvnQueuePresentTexture) {
     win_t *o = arg_p(c, 1);
     int idx = (int)arg_x(c, 2);
@@ -792,8 +809,25 @@ NVN_API(nvnQueuePresentTexture) {
         rt_fatal("nvn: QueuePresentTexture of image %d on window %p", idx, (void *)o);
     o->presents++;
     const tex_t *t = (const tex_t *)o->tex[idx];
+    // A GameShare guest's window (ov_net.c): its picture is not the host's, so it stays off the host's screen and out of
+    // the pacing and the frame step, and goes to that guest's browser when one is due; the image is free again at once
+    // (the copy is queued behind the game's work on it).
+    int guest = stpl_guest_window(o->native);
+    if (guest >= 0) {
+        if (o->presents == 1) rt_log("nvn: present on the window of GameShare guest %d kept off the host's screen", guest);
+        int gw, gh;
+        if (gfx_backend()->guest_picture && webplay_guest_take(guest, &gw, &gh))
+            gfx_backend()->guest_picture(t, o->crop, guest, gw, gh);
+        o->ticket[idx] = o->presents;
+        o->avail[idx] = 0;
+        return;
+    }
     uint64_t period = present_period(o), now = kern_now_ns();
     uint64_t slot = now + pace(&o->pace, now, period);
+    diag_globals_frame(o->presents);   // MTF_WATCH_GLOBALS (diag_watch.c)
+    stpl_frame();                      // ov_net.c: the browser stream when GameShare is chosen
+    memcpy(g_last_crop, o->crop, sizeof g_last_crop);
+    g_last_tex = t, g_last_present_ns = slot > now ? slot : now;
     gfx_backend()->present(t, o->crop, slot);
     o->ticket[idx] = o->presents;
     o->avail[idx] = cfg_bool("MTF_FRAME_QUEUE") ? slot : slot + period;

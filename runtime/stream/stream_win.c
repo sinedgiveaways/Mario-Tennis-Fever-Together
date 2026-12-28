@@ -75,6 +75,7 @@ static PlatMutex g_send_lock = PLAT_MUTEX_INIT;  // writes to the client's socke
 static volatile int g_state = WEBPLAY_OFF;
 static char g_link[256], g_reason[200];
 static int g_announce;   // copy the link and say so once it is known
+static int g_link_notice = UI_NOTICE_STREAM_LINK;   // g_lock: the notice that gives the link (webplay_start_as)
 
 static SOCKET g_listen = INVALID_SOCKET;
 static int g_port;
@@ -118,6 +119,7 @@ typedef struct {
     int pad_player[MAX_PADS];
     uint64_t pad_seen_ns[MAX_PADS], pad_refused_ns[MAX_PADS];
     uint8_t pad_told[MAX_PADS];   // the "no free player" notice given for that gamepad: once, not at every retry
+    uint8_t pad_gs_told[MAX_PADS];   // the "GameShare: one gamepad per browser" log line given for it
 } Client;
 static Client g_cl[MAX_CLIENTS] = {[0 ... MAX_CLIENTS - 1] = {.sock = INVALID_SOCKET}};
 static void video_main(void *arg);   // a browser's own encoder
@@ -144,14 +146,17 @@ static HANDLE g_cf_proc, g_cf_job, g_cf_pipe;
 static PlatEvent g_wake;
 static int g_wake_init;
 static PlatMutex g_in_lock = PLAT_MUTEX_INIT;
-// The captured pictures, shared by the browsers' encoders: the newest (g_vf_new) and those an encoder still reads
-// (refs); the present writes into another (writing). One per browser and two more: a capture never waits.
-enum { VBUF = MAX_CLIENTS + 2 };
-typedef struct { uint8_t *px; size_t cap; int w, h, stride, rgba, refs, writing; uint64_t seq, at_ns; } VFrame;
+// The captured pictures, shared by the browsers' encoders: the newest of each source (g_vf_new: 0 the host's screen,
+// n + 1 GameShare guest n's own picture) and those an encoder still reads (refs); a capture writes into another
+// (writing). One per browser, two more, and one newest per guest source: a capture never waits.
+enum { SOURCES = 1 + STREAM_GUESTS, VBUF = MAX_CLIENTS + 2 + STREAM_GUESTS };
+typedef struct { uint8_t *px; size_t cap; int w, h, stride, rgba, refs, writing, src; uint64_t seq, at_ns; } VFrame;
 static VFrame g_vf[VBUF];   // g_in_lock
-static int g_vf_new = -1;   // g_in_lock
-static uint64_t g_vf_seq;   // g_in_lock
+static int g_vf_new[SOURCES] = {-1, -1, -1, -1};   // g_in_lock
+static uint64_t g_vf_seq;   // g_in_lock; one count for all sources
 static uint64_t g_vid_due_ns;   // when the next capture is due (stream_cadence_take), the present's thread
+static uint64_t g_guest_due_ns[STREAM_GUESTS];        // the same for each guest's picture (webplay_guest_take)
+static volatile uint64_t g_guest_at_ns[STREAM_GUESTS];   // the last picture of each guest (stream_source_pick)
 static float g_aring[AUDIO_RING];
 static uint64_t g_awr, g_ard;
 
@@ -475,6 +480,23 @@ static void apply_input(Client *c, const uint8_t *buf, size_t len) {
     uint64_t now = plat_now_ns();
     c->last_input_ns = now;
     if (pad == 0) { input_remote_pad(c->player, b & 0xffffu, v[0], v[1], v[2], v[3]); return; }
+    // GameShare: one gamepad per browser, its guest's (the maintainer, 28/12/2026); a second one already in gives its
+    // player back. Outside GameShare, up to three as in MKW Together.
+    if (input_gameshare_on()) {
+        int had = c->pad_player[pad];
+        if (had >= 0) {
+            input_remote_detach(had);
+            c->pad_player[pad] = -1;
+            pad_tell(c, pad, -1);
+            rt_log("stream: gamepad %d of the browser of player %d left player %d: GameShare takes one gamepad per browser",
+                   pad + 1, c->player + 1, had + 1);
+        } else if (!c->pad_gs_told[pad] && (b & 0xffffu)) {
+            c->pad_gs_told[pad] = 1;
+            rt_log("stream: gamepad %d of the browser of player %d plays no one: GameShare takes one gamepad per browser",
+                   pad + 1, c->player + 1);
+        }
+        return;
+    }
     int p = c->pad_player[pad];
     if (p < 0) {   // a second or third gamepad: a player at its first button, the game's 4 at most
         if (!(b & 0xffffu) || now - c->pad_refused_ns[pad] < PAD_GONE_NS) return;
@@ -702,7 +724,7 @@ static void handle_conn(SOCKET s) {
     c->w_now = c->h_now = c->fps_now = c->kbps_now = 0;
     c->s_enc = c->s_enc_us = c->s_skip = c->s_rx = c->s_kfwait = c->s_dec = c->s_drawn = c->s_queue = c->s_ms = 0;
     add(&c->gen, 1);
-    for (int k = 0; k < MAX_PADS; k++) c->pad_player[k] = -1, c->pad_seen_ns[k] = c->pad_refused_ns[k] = 0, c->pad_told[k] = 0;
+    for (int k = 0; k < MAX_PADS; k++) c->pad_player[k] = -1, c->pad_seen_ns[k] = c->pad_refused_ns[k] = 0, c->pad_told[k] = 0, c->pad_gs_told[k] = 0;
     plat_mutex_unlock(&g_send_lock);
     g_joined_gen = g_gen;
     rt_log("stream: a browser joined as player %d", p + 1);
@@ -816,10 +838,10 @@ static void h264_send(void *user, int key, const uint8_t *data, size_t size) {
     send_video_to(hs->c, key, hs->w, hs->h, data, size, 1);
 }
 
-// The newest capture, held (refs) while an encoder reads it; -1 when there is none newer than seq.
-static int frame_take(uint64_t seq) {
+// The newest capture of a source, held (refs) while an encoder reads it; -1 when there is none newer than seq.
+static int frame_take(int src, uint64_t seq) {
     plat_mutex_lock(&g_in_lock);
-    int i = g_vf_new;
+    int i = g_vf_new[src];
     if (i >= 0 && g_vf[i].seq > seq) g_vf[i].refs++;
     else i = -1;
     plat_mutex_unlock(&g_in_lock);
@@ -849,7 +871,7 @@ static void video_main(void *arg) {
     uint8_t *nv12 = NULL, *small = NULL;
     size_t nv12_cap = 0, small_cap = 0;
     StreamRate st = {0};
-    int last_drops = 0, tick = 0, tick_drops = 0, logged = 0;
+    int last_drops = 0, tick = 0, tick_drops = 0, logged = 0, src_now = -1;
     while (g_running && c->active) {
         plat_event_wait_ns(&c->wake, 100000000ull);
         StreamQuality top = quality();
@@ -861,7 +883,15 @@ static void video_main(void *arg) {
         }
         asked_w = top.w, asked_h = top.h;
         StreamQuality q = stream_level(top, c->level);
-        int fi = frame_take(seq);
+        uint64_t guest_at[STREAM_GUESTS];
+        for (int g = 0; g < STREAM_GUESTS; g++) guest_at[g] = __atomic_load_n(&g_guest_at_ns[g], __ATOMIC_RELAXED);
+        int src = stream_source_pick((int)(c - g_cl), guest_at, plat_now_ns());
+        if (src != src_now) {
+            if (src) rt_log("stream: the browser of player %d now sees GameShare guest %d's own picture", c->player + 1, src - 1);
+            else if (src_now >= 0) rt_log("stream: the browser of player %d sees the host's picture again", c->player + 1);
+            src_now = src;
+        }
+        int fi = frame_take(src, seq);
         if (fi < 0) continue;
         VFrame f = g_vf[fi];   // its size and buffer stay while it is held
         seq = f.seq;
@@ -1063,15 +1093,17 @@ int webplay_video_wanted(int *w, int *h) {
 // A present's picture for the browsers: kept at the F1 > Multiplayer frame rate (a cadence: the rule before, at least
 // 0.9 / fps since the last capture, refused a frame presented soon after a late one; Orbitals Together b68d334), copied
 // into a buffer no encoder reads, made the newest, and each browser's encoder woken (each takes it at its own rate).
-void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba) {
-    if (!g_running || !any_active() || !px || w <= 0 || h <= 0) return;
-    uint64_t now = plat_now_ns();
-    if (!stream_cadence_take(&g_vid_due_ns, now, quality().fps == 60 ? 60 : 30)) return;
+// A picture of a source into a buffer no encoder reads, made that source's newest, and each browser's encoder woken
+// (each takes the newest of its source at its own rate).
+static void push_frame(int src, const uint8_t *px, int w, int h, int stride, int rgba, uint64_t now) {
     size_t need = (size_t)stride * h;
     plat_mutex_lock(&g_in_lock);
     int slot = -1;
-    for (int i = 0; i < VBUF && slot < 0; i++)
-        if (i != g_vf_new && !g_vf[i].refs && !g_vf[i].writing) slot = i;
+    for (int i = 0; i < VBUF && slot < 0; i++) {
+        int newest = 0;
+        for (int k = 0; k < SOURCES; k++) newest |= i == g_vf_new[k];
+        if (!newest && !g_vf[i].refs && !g_vf[i].writing) slot = i;
+    }
     if (slot >= 0) g_vf[slot].writing = 1;
     plat_mutex_unlock(&g_in_lock);
     add(&s_cap, 1);
@@ -1082,14 +1114,46 @@ void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba) {
         if (nb) f->px = nb, f->cap = need;
     }
     int ok = f->cap >= need;
-    if (ok) memcpy(f->px, px, need), f->w = w, f->h = h, f->stride = stride, f->rgba = rgba, f->at_ns = now;
+    if (ok) memcpy(f->px, px, need), f->w = w, f->h = h, f->stride = stride, f->rgba = rgba, f->at_ns = now, f->src = src;
     plat_mutex_lock(&g_in_lock);
     f->writing = 0;
-    if (ok) f->seq = ++g_vf_seq, g_vf_new = slot;
+    if (ok) f->seq = ++g_vf_seq, g_vf_new[src] = slot;
     plat_mutex_unlock(&g_in_lock);
     if (!ok) { add(&s_over, 1); return; }
     for (int i = 0; i < MAX_CLIENTS; i++)
         if (g_cl[i].active) plat_event_set(&g_cl[i].wake);
+}
+
+// A present's picture for the browsers: kept at the F1 > Multiplayer frame rate (a cadence: the rule before, at least
+// 0.9 / fps since the last capture, refused a frame presented soon after a late one; Orbitals Together b68d334).
+void webplay_push_video(const uint8_t *px, int w, int h, int stride, int rgba) {
+    if (!g_running || !any_active() || !px || w <= 0 || h <= 0) return;
+    uint64_t now = plat_now_ns();
+    if (!stream_cadence_take(&g_vid_due_ns, now, quality().fps == 60 ? 60 : 30)) return;
+    push_frame(0, px, w, h, stride, rgba, now);
+}
+
+int webplay_guest_mask(void) {
+    int m = 0;
+    for (int i = 0; i < MAX_CLIENTS && i < STREAM_GUESTS; i++)
+        if (g_running && g_cl[i].active) m |= 1 << i;
+    return m;
+}
+
+// Asked by the game's thread at each present of guest n's window: the GPU copy is made only when this says so.
+int webplay_guest_take(int guest, int *w, int *h) {
+    if (guest < 0 || guest >= STREAM_GUESTS || guest >= MAX_CLIENTS || !g_running || !g_cl[guest].active) return 0;
+    StreamQuality q = quality();
+    if (!stream_cadence_take(&g_guest_due_ns[guest], plat_now_ns(), q.fps == 60 ? 60 : 30)) return 0;
+    *w = q.w, *h = q.h;
+    return 1;
+}
+
+void webplay_push_guest_video(int guest, const uint8_t *px, int w, int h, int stride, int rgba) {
+    if (guest < 0 || guest >= STREAM_GUESTS || !g_running || !any_active() || !px || w <= 0 || h <= 0) return;
+    uint64_t now = plat_now_ns();
+    __atomic_store_n(&g_guest_at_ns[guest], now, __ATOMIC_RELAXED);
+    push_frame(1 + guest, px, w, h, stride, rgba, now);
 }
 
 int webplay_audio_wanted(void) { return g_running && any_active(); }
@@ -1197,14 +1261,14 @@ static void announce_link(int gen, const char *link) {
     snprintf(g_link, sizeof g_link, "%s", link);
     g_state = WEBPLAY_READY;
     g_reason[0] = 0;
-    int announce = g_announce;
+    int announce = g_announce, which = g_link_notice;
     plat_mutex_unlock(&g_lock);
     // Not the address: it is the room's secret (whoever has it can take a free player), and the log is what players
     // attach to public issues (Orbitals Together c5c5378). The notice and the clipboard have it.
     rt_log("stream: link ready (the address is not logged: it is the room's secret)");
     if (announce) {
         plat_clipboard_set(link);
-        notice_text(UI_NOTICE_STREAM_LINK, link, 20);
+        notice_text((UiTextId)which, link, 20);
     }
 }
 
@@ -1342,8 +1406,11 @@ static void start_main(void *arg) {
     rt_log("stream: server on 127.0.0.1:%d, waiting for the Cloudflare link", g_port);
 }
 
-int webplay_start(void) {
+int webplay_start(void) { return webplay_start_as(UI_NOTICE_STREAM_LINK); }
+
+int webplay_start_as(int link_notice) {
     plat_mutex_lock(&g_lock);
+    g_link_notice = link_notice;
     int s = g_state;
     char link[256];
     snprintf(link, sizeof link, "%s", g_link);
@@ -1351,7 +1418,7 @@ int webplay_start(void) {
     if (s == WEBPLAY_READY) {
         plat_mutex_unlock(&g_lock);
         plat_clipboard_set(link);
-        notice_text(UI_NOTICE_STREAM_LINK, link, 20);
+        notice_text((UiTextId)link_notice, link, 20);
         return 1;
     }
     g_state = WEBPLAY_STARTING, g_reason[0] = 0, g_link[0] = 0, g_announce = 1, g_gen++;

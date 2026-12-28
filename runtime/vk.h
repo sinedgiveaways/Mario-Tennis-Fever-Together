@@ -141,6 +141,10 @@ void vk_pass_marks_report(void);    // vk_device_fault_report: the AMD words and
 // vk_present_image split in two: vk_present_blit submits the blit and leaves the present waiting, vk_present_flip
 // queues it. The next blit or a swapchain rebuild queues a waiting present first.
 void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]);
+// GameShare (vk_guest_cap.c): a guest's picture, scaled to w x h at most, read back for its browser without waiting;
+// the release frees its images (device idle).
+void vk_guest_picture(const tex_t *t, const int crop[4], int guest, int w, int h);
+void vk_guest_cap_release(void);
 void vk_present_blit_ahead(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int h, const int crop[4]);
 int vk_present_ahead_max(void);
 double vk_present_refresh_hz(void);

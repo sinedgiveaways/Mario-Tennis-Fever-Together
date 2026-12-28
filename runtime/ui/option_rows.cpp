@@ -21,7 +21,7 @@ extern "C" {
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
-static const ImU32 kGold = IM_COL32(236, 194, 84, 255);
+static const ImU32 kGold = IM_COL32(255, 177, 46, 255);
 static const ImU32 kDim = IM_COL32(150, 150, 140, 255);
 static const ImU32 kGrey = IM_COL32(110, 110, 102, 255);
 
@@ -88,7 +88,7 @@ void opt_end(void) {
     avail.y -= g_bottom;
     float gap = 24 * g_scale;
     ImGui::GetWindowDrawList()->AddLine(ImVec2(p.x + gap * 0.5f, p.y), ImVec2(p.x + gap * 0.5f, p.y + avail.y),
-                                        IM_COL32(236, 194, 84, 110), 1.0f);
+                                        IM_COL32(255, 177, 46, 110), 1.0f);
     ImGui::SetCursorScreenPos(ImVec2(p.x + gap, p.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * g_scale, 6 * g_scale));
     ImGui::BeginChild("##desc", ImVec2(0, avail.y), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNav);
@@ -165,7 +165,7 @@ static int row_text(const char *key, const char *label, const char *desc, const 
     float r = 9 * g_scale, pad = 16 * g_scale, small = fs * 0.72f;
     dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hov || foc ? IM_COL32(255, 255, 255, 22) : IM_COL32(0, 0, 0, 40), r);
     dl->AddRect(p, ImVec2(p.x + w, p.y + h),
-                hov || foc ? (off ? IM_COL32(236, 194, 84, 120) : kGold) : IM_COL32(255, 255, 255, off ? 18 : 38), r, 0,
+                hov || foc ? (off ? IM_COL32(255, 177, 46, 120) : kGold) : IM_COL32(255, 255, 255, off ? 18 : 38), r, 0,
                 hov || foc ? 2.0f : 1.0f);
     float ty = p.y + fs * 0.25f, ny = p.y + fs * 1.3f;   // the label line and the note line under it
     float right = p.x + w - pad;                         // the value's right edge
@@ -289,7 +289,7 @@ bool opt_toggle_text(const char *id, const char *label, const char *desc, bool o
 void opt_group_text(const char *title) {
     ImGui::Dummy(ImVec2(0, 6 * g_scale));
     ImGui::PushTextWrapPos(0);
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", title);
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", title);
     ImGui::PopTextWrapPos();
 }
 
@@ -302,7 +302,7 @@ void opt_text_str(const char *text, bool warn) {
 
 void opt_group(UiTextId title) {
     ImGui::Dummy(ImVec2(0, 6 * g_scale));
-    ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), "%s", menu_text(title));
+    ImGui::TextColored(ImVec4(1.00f, 0.69f, 0.18f, 1), "%s", menu_text(title));
 }
 
 void opt_text(UiTextId text, bool warn) {
@@ -333,10 +333,10 @@ bool opt_choice_list(const char *key, UiTextId label, const char *const *values,
         int nv = cur < 0 ? 0 : cur + step < 0 ? 0 : cur + step >= n ? n - 1 : cur + step;
         if (nv != cur) { apply(key, values[nv]); changed = true; }
     }
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, IM_COL32(28, 22, 14, 246));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, IM_COL32(34, 14, 10, 246));
     ImGui::PushStyleColor(ImGuiCol_Border, kGold);
-    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(160, 118, 42, 200));
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(190, 145, 56, 220));
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(147, 52, 26, 200));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(180, 70, 34, 220));
     if (ImGui::BeginPopup(pop)) {
         for (int i = 0; i < n; i++) {
             if (ImGui::Selectable(names[i], i == cur)) {
@@ -390,9 +390,9 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     ImGui::PushItemWidth(sw);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.12f, 0.12f, 0.14f, 0.90f));
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.20f, 0.20f, 0.24f, 0.95f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.25f, 0.22f, 0.14f, 0.95f));
-    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0.92f, 0.76f, 0.33f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(1.0f, 0.85f, 0.42f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.30f, 0.13f, 0.08f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(1.00f, 0.69f, 0.18f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(1.0f, 0.80f, 0.40f, 1.0f));
     float fv = (float)v;
     bool slid = ImGui::SliderFloat("##s", &fv, lo, hi, fmt);
     ImGui::PopStyleColor(5);

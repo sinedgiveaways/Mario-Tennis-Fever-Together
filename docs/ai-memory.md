@@ -32,10 +32,25 @@ toute seule, lui donner cette consigne :
 
 Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni ne le contredise.
 
+- 27/12/2026 : **« Jeu en ligne » du jeu = le Jeu en local par Internet de la PR #18** (le mainteneur : « sera
+  utilisé quand le joueur choisira jeu en ligne en jeu ») : la liste avec ou sans mot de passe, chaque PC son jeu, le
+  même build ; jamais les serveurs de Nintendo (AGENTS.md). Le Jeu en local du jeu reste le LAN de la phase 2. À
+  étudier : ce que le jeu appelle pour Jeu en ligne (ses services en ligne, pas `nn::ldn`).
+- 27/12/2026 : **GameShare (local et GameChat) = Steam Remote Play Together et le navigateur, rien d'autre** (le
+  mainteneur : « inutile d'ajouter le LAN par Internet, ça n'apporte strictement rien ») : **remplace** les entrées
+  ci-dessous qui parlaient de la liste par Internet et d'un mode invité pour GameShare (étapes 2 et 3 abandonnées).
+  Restent : étape 1 (l'hôte accepte GameShare, les amis du navigateur et les invités Steam comme invités), puis leurs
+  manettes, leur image et le son.
 - 27/12/2026 : **« chacun son jeu » = le Jeu en local** ; **GameShare = l'hôte fait tourner le jeu pour tous** (le
   mainteneur : « c'est le gameshare qui nous oblige à host pour tous les autres ») : le jeu n'a aucun code d'invité
   GameShare (la console invitée n'a pas le jeu). Le LAN par Internet de F1 s'appelle **« Jeu en local par Internet »**
   (PR #18) ; GameShare local et GameChat : l'hôte, et les amis par la liste, Steam ou le navigateur.
+- 27/12/2026 : **les modes à plusieurs PC** (le mainteneur) : **Jeu en local** = le LAN de la phase 2, « on ne touche
+  plus à rien » ; **GameShare > Jouer en local** = la liste par Internet (avec ou sans mot de passe) ; **GameShare via
+  GameChat** = tout : la liste par Internet, Steam Remote Play Together et le navigateur. L'invité GameShare a **Mario
+  Tennis Fever Together sans le jeu** (choix a : un mode invité qui affiche l'image de l'hôte, son son, et envoie sa
+  manette). Le « Jeu par Internet » de F1 (PR #18) reste le Jeu en local par Internet (entrée ci-dessus) ; ordre : étape 1
+  (l'hôte accepte GameShare), 2 (le mode invité), 3 (le transport par la connexion directe), 4 (GameChat). « 1 go ».
 - 27/12/2026 : **phase 3, le jeu par Internet** (« ok on fait ça ») : 1. **copier** le LAN par Internet de MKW Together
   (pas de partage par `bibliotheque-commune`) ; 2. les boutons dans **F1 > Multiplayer** ; 3. **pas de codes à se
   renvoyer** : une **liste de parties** (Nostr) où l'hôte crée sa partie **avec un mot de passe ou sans** (« partie
@@ -349,6 +364,131 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Build de test **`test-b3dd5ca`** (« top », run 52122472142, SHA-256 du zip
   `e2c52c208650eb288fc35abe35ec2badd025083b557db69f54aad621eab74cb3`) : le navigateur, la question (aussi avec toutes
   les manettes) et « Multiplayer ».
+
+## GameShare (27/12/2026, Kiro, branche `feat/gameshare`, partie de `feat/internet-play`)
+
+- **Ce que fait le jeu** (log `TRACE = host` du mainteneur, `logsup.7z`, supprimé ; code du jeu) : `CreateIndividualDisplays`,
+  `GetNativeWindowHandle` (une image par invité), `GetRequiredMemorySize`, `Initialize`, `SetSupportedHidFeatureSet`,
+  `SetGuestNpadJoyHoldType`, `SetSupportedGuestNpadStyleSet`, puis `OpenSessionWithMatchmakeSupport` : 0 = ouverte,
+  `0x3d1f` = annulée (retour sans erreur), autre = l'erreur **2162-0001** (`nro+0xd36618`). Le runtime répondait 0x2a2
+  (« indisponible ») : c'était l'erreur. Ensuite (`nro+0xd36a6c`) : l'événement de connexion, puis `GetConnectionState`,
+  un **masque** (bit n = l'invité n, 3 au plus), et `StartStreaming`. Les manettes des invités par `GetGuestPadStates`
+  et `GetGuestPadStyleSet` (`nro+0xd35494` à `0xd35c68`), le son par `WriteGuestAudioStream` (`nro+0xd37258`).
+- **Étape 1, premier build** : la session s'ouvre (0), chaque navigateur connecté au partage navigateur est un invité
+  (masque), un fil signale l'événement quand ça change, `StartStreaming` -> 0 ; chaque appel GameShare est noté.
+  Pas encore : les manettes des invités (rendues vides), leur image (`GetNativeWindowHandle` -> 0), le son.
+- **Essai de `test-e197e1b`** (27/12/2026, mainteneur, un PC, `logs.7z` sur `mkw-analysis`, supprimé) : plus
+  d'erreur 2162 ; `CreateIndividualDisplays(3)`, `GetNativeWindowHandle(guest 0 à 2)`, `Initialize(type 0, mode 1)`,
+  la session s'ouvre, l'événement, `GetConnectionState -> 0`, puis `Finalize` aussitôt, 6 fois. Aucun navigateur
+  connecté (le partage navigateur démarré, personne sur le lien) : sans invité, le jeu ferme la session. Sur la
+  console, `OpenSessionWithMatchmakeSupport` montre l'attente d'un invité du système et ne revient qu'avec un invité
+  ou une annulation. **Changé** : l'appel attend qu'un ami soit connecté au navigateur (0), ou B de l'hôte, ou 3 min
+  (0x3d1f, annulé), avec un message qui rappelle d'envoyer le lien.
+- **Essai 1 de `test-5ab81d5`** (28/12/2026, mainteneur, `try1.zip` sur `mkw-analysis`) : on arrive en match (Mario
+  contre Luigi), mais l'écran de l'hôte alterne d'une image à l'autre entre sa vue et celle de l'invité (« Au service »).
+  Le jeu crée une fenêtre NVN 1280x720 par invité sur le handle de `GetNativeWindowHandle` et y présente la vue de
+  l'invité ; le handle nul envoyait ces images à l'écran de l'hôte. **Changé** : un handle par invité
+  (`stpl_guest_window`, `ov_net.c`) ; `nvnQueuePresentTexture` garde ces images hors de l'écran de l'hôte, du rythme et
+  du pas de temps. Pas encore : envoyer la vue de chaque invité à son navigateur (aujourd'hui une seule image, celle de
+  l'hôte, pour tous les navigateurs ; il faut une capture et un encodeur par invité).
+- **Vue propre à chaque invité** (28/12/2026, choix du mainteneur : « d'abord la vue propre à chaque invité dans son
+  navigateur ») : le navigateur de la place n du partage est l'invité n (`webplay_guest_mask`, le masque de
+  `GetConnectionState`). À chaque présentation sur la fenêtre de l'invité n, quand une image est due (cadence F1 >
+  Multijoueur, `webplay_guest_take`), `vk_guest_cap.c` la réduit et la copie dans un tampon lisible (anneau de 3, sans
+  attente) ; la plus récente finie part à `webplay_push_guest_video`. Chaque navigateur prend l'image de son invité
+  tant qu'il en arrive une depuis moins d'1 s (`stream_source_pick`, testé dans `tests/stream/run.py`), sinon celle de
+  l'hôte. Pas encore : les manettes des invités, le son, Steam.
+- **Essai de `test-1277dc3`** (28/12/2026, mainteneur, un ami dans le navigateur, archive sur `mtf-analysis`,
+  supprimée) : **vérifié**. L'écran de l'hôte ne montre que sa vue (plus d'alternance) ; l'ami voit sa propre vue
+  (« 1 oui ») ; le flux à 30 images/s sans perte, l'hôte à 60. **La manette de l'ami joue son personnage** (« la
+  manette fonctionné sans problème ») alors que `GetGuestPadStates` rend encore vide : le jeu lit aussi le joueur 2
+  local, que pilote la manette du navigateur. Rien à changer pour les manettes tant que ça marche. **Le son aussi est
+  bon** (« le son était ok ») : le navigateur reçoit le mélange de l'hôte, `WriteGuestAudioStream` reste ignoré.
+  Reste : les invités Steam.
+- **Steam dans GameShare** (28/12/2026, le mainteneur : « steam uniquement à la sélection des joueurs en local après
+  avoir gameshare ») : un invité Steam n'est **pas** un invité GameShare (Steam ne diffuse que la fenêtre de l'hôte,
+  une seule image pour tous). Il joue comme joueur local de l'hôte, choisi à la sélection des joueurs en local qui
+  suit GameShare, et voit l'écran de l'hôte. Écartés : l'invité Steam comme invité GameShare avec l'image de l'hôte,
+  l'écran partagé chez l'hôte. Le masque de `GetConnectionState` ne compte que les navigateurs (`webplay_guest_mask`).
+- **La couleur du menu F1** (28/12/2026, le mainteneur : « la couleur du menu F1 est la même que dans le menu F1 de
+  Mario Kart, il en faut une autre » ; Orbitals est bleu) : **choix B, « Fever (feu) »** parmi quatre maquettes (actuel
+  vert et or, A balle de tennis, B feu, C court et balle) : fond brun-rouge sombre, titres et valeurs orange doré
+  (#FFB12E), sélection rouge-orangé (#FF5A2A), boutons rouges (`menu.cpp` `style_init`, `option_rows.cpp`).
+- **GameShare, la règle simple** (28/12/2026, le mainteneur : « quand on choisit le gameshare, quel que soit le choix
+  après local/gamechat > individuel/joueurs en équipe > simple/double, ça fonctionnera que si 1, 2 ou 3 joueurs
+  rejoignent le gameshare via l'invitation du online par navigateur ») : les invités GameShare sont **uniquement** les
+  1 à 3 amis du lien du navigateur, pour toutes les variantes ; sans ami du lien, pas de GameShare. C'est ce que fait
+  `stpl_open_session` (attente d'un navigateur, B ou 3 min : annulé).
+- **En GameShare, ni Steam ni 2e manette locale** (28/12/2026, le mainteneur : « en gameshare on oublie steam et on
+  désactive la 2e manette branchée en local ») : de son choix à 3 s après sa fin, `input_gameshare(1)` : seul le
+  1er gamepad de l'hôte garde son joueur (`input_order_gameshare`, testé dans `tests/input/run.py`), les joueurs
+  suivants sont seulement les navigateurs. Remplace l'entrée « Steam dans GameShare » ci-dessus.
+- **Le parcours voulu de GameShare** (28/12/2026, le mainteneur) : choisir GameShare dans le jeu suffit, sans passer
+  par F1 ; le partage navigateur démarre seul et un message donne le lien à envoyer ; puis « Commandes par boutons »
+  (**les commandes dynamiques sont à désactiver**) ; Simple = l'hôte contre un ami du lien ; Double = en plus, au
+  choix, une manette locale et/ou un invité Steam. **Fait** : `CreateIndividualDisplays` (le premier appel GameShare)
+  démarre le partage (`webplay_start_as(UI_NOTICE_GAMESHARE_LINK)`), le lien est copié et redit toutes les 20 s
+  pendant l'attente. **Commandes dynamiques désactivées** (« on désactive aussi totalement les commandes dynamiques ») :
+  le jeu règle les invités avant la session (`nro+0xd36594` à `0xd365dc`) : « dynamiques » = `SetSupportedHidFeatureSet(1)`
+  et styles 0x18/0x19 (Joy-Con seuls), « par boutons » = 0 et 0x1f. Avec 1, `OpenSessionWithMatchmakeSupport` rend
+  0x3d1f (annulé) avec `UI_NOTICE_GAMESHARE_MOTION`. Le Mode dynamique l'était déjà (`ov_hid.c`).
+  **Une manette par navigateur en GameShare** (option 1 du mainteneur) : pendant `input_gameshare`, la 2e et la 3e
+  manette d'un navigateur ne jouent personne (une déjà là rend son joueur) ; hors GameShare, jusqu'à 3 comme MKW.
+- **Essai de `test-6ad0edd`** (28/12/2026, log `logs.7z` sur `mtf-analysis`, supprimé) : le partage démarre seul, le
+  lien en 5 s, sa notice part. Mais `OpenSessionWithMatchmakeSupport` bloque le jeu pendant l'attente (sur la console,
+  c'est l'écran du système) : aucune image pendant 9 s (« HANG WATCHDOG », pire image 8964 ms), donc l'écran figé et
+  les notices invisibles (elles sont dessinées à chaque présentation) ; annulé au bout de 9 s (B). **Changé** :
+  pendant l'attente, `nvn_present_again` (`nvn_api_obj.c`) remontre la dernière image avec l'overlay toutes les
+  33 ms quand le jeu n'a rien présenté depuis 100 ms.
+- **Essai de `test-67a2358`** (28/12/2026, `logs.7z`, supprimé) : l'écran vit pendant l'attente, le lien en 4,5 s,
+  l'ami rejoint au bout de 13 s, le match se joue. Deux défauts : (1) la **première** session finit aussitôt
+  (`GetConnectionStateChangedEvent` puis `Finalize`, déjà dans `test-1277dc3`) : le jeu essaie l'événement une fois
+  (`nro+0xd36a70`) et, non signalé, quitte GameShare ; l'hôte devait le choisir à nouveau. **Changé** : l'événement
+  est signalé dès sa création si la session est ouverte avec un invité. (2) Le mainteneur : quitter GameShare doit
+  couper le partage navigateur. **Changé** : `Finalize` demande l'arrêt, fait 3 s plus tard sauf si GameShare
+  rouvre, et seulement si c'est GameShare qui l'avait démarré (pas un partage lancé depuis F1).
+- **Démarrer le partage dès le choix de GameShare** (28/12/2026, le mainteneur : « 2, tu as tout, normalement tu devrais
+  trouver facilement ») : le premier appel `nn::streamplay` ne vient qu'après « Commandes par boutons »
+  (`test-5354616`, aucun appel à l'écran des commandes). Le code du jeu n'a ni RTTI ni noms de fichiers en clair. Le
+  bloc des réglages de la partie est à `nro+0x190e0b8` (pointé par `nro+0x175edb0`), remis à zéro par chaque mode du
+  menu principal (`nro+0xb5e360`, dix appelants), GameShare y range « boutons/dynamiques » (+0xd4, lu par
+  `nro+0xc13210`) ; l'objet de session GameShare est pointé par `nro+0x3e17e80`. `MTF_WATCH` sur +0x20..0x3f (log
+  `052511`) : les écritures sont dites « by host » (pas de pile du jeu) et les lignes de soumission ont pris les 4000
+  lignes. **Ajouté** : `MTF_WATCH_GLOBALS=1` (`diag_watch.c`) note chaque mot de `nro+0x190df00..0x190f000` qui change,
+  à chaque présentation, pour voir ce que l'entrée dans GameShare écrit.
+- **Trouvé avec `test-90d4c4c`** (`WATCH_GLOBALS`, log `053358` et vidéo, supprimés) : le mode du menu principal est
+  le mot `nro+0x190edb8` (0 menu principal, 3 Jeu libre, **9 GameShare** du choix jusqu'au retour au menu principal, à
+  travers « en local / via GameChat », les commandes et le match) ; le nom de la séquence en cours est une chaîne à
+  `nro+0x190ed90` (« shuriken » pour GameShare, « free » pour Jeu libre). **Changé** : `stpl_frame` (`ov_net.c`, à
+  chaque présentation) démarre le partage quand le mode passe à 9 et demande l'arrêt 1 s après qu'il le quitte ;
+  `Finalize` ne l'arrête plus (il vient aussi en revenant des commandes à « en local / via GameChat »).
+- **Essai de `test-0bc15c6`** (28/12/2026, mainteneur, 2 amis du navigateur, logs `054107` et `054534` et vidéos,
+  supprimés) : **vérifié**. Le partage démarre au choix de GameShare (« GameShare chosen in the main menu »), le lien en
+  4 s, à l'écran « en local / via GameChat » ; deux navigateurs (joueurs 2 et 3), masque `0x3`, chacun voit la vue de
+  son invité ; en local (`Initialize` type 0) et via GameChat (type 1) ; Double à 3 joueurs et un ORDI. Quitter vers
+  le menu principal coupe le partage (« stream: stopped »), les manettes reviennent. « Commandes dynamiques » :
+  l'avertissement du jeu, puis l'applet manettes refusé (`ov_hid.c`, comme le Mode dynamique) ramène au choix des
+  commandes ; le refus de session de `63ac5a1` n'a pas servi. La notice disait « Mode dynamique » : **changée** pour
+  nommer les deux.
+- **Jeu en ligne → Jeu en local, fait** (28/12/2026, relevé `test-b69b6ac` `WATCH_GLOBALS`, log `123126` et vidéo,
+  supprimés) : Jeu en local = mode 8, séquence « local » ; Jeu en ligne = mode 7, séquence « room » (puis
+  `IsNetworkAvailable` et le retour au menu). Le menu principal choisit sa branche par une table de sauts sur la tuile
+  choisie (`nro+0xc1b4dc` `ldr w19, [x25, #0xe0]`, 0 à 13), chaque branche écrit la chaîne et le mode. **Changé** :
+  un patch (`patches.txt`, set `online_local`, index 2, `MTF_ONLINE_AS_LOCAL`, 1 par défaut) appelle
+  `ov_online_as_local` (`ov_net.c`) à la place de ce chargement : 7 devient 8, avec une notice qui renvoie à F1 > Jeu
+  en local par Internet. Le patch change le code généré : chaque joueur refait la préparation du jeu une fois.
+- **Essai de `test-80f26df` sur deux PC par Internet** (28/12/2026, mainteneur, `pc1.7z` et `pc2.7z` sur
+  `mtf-analysis`, supprimés) : **vérifié**. La préparation a refait le code généré sans erreur (218 s et 532 s). Les
+  deux PC choisissent Jeu en ligne : la notice, puis l'écran du Jeu en local. Le PC 1 crée la partie publique (F1 >
+  Jeu en local par Internet), le PC 2 la trouve et s'y connecte (10.77.0.2). Le salon montre les deux pseudos
+  (« mco2vie », « sined »), puis un match se joue entre les deux PC à 60 images/s.
+- Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
+  (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
+  **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
+- **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
+  `nn::account::EnsureNetworkServiceAccountAvailable` (`nro+0xca8780`) répond « indisponible » (`ov_offline.c`) :
+  « Veuillez patienter... » puis retour au menu. Le passer à 0 mènerait au jeton du compte puis à la connexion aux
+  serveurs du jeu : à étudier avant de le brancher sur le Jeu en local par Internet (jamais les serveurs de Nintendo).
 
 ## Phase 3 : le jeu par Internet (27/12/2026, Kiro, branche `feat/internet-play`)
 

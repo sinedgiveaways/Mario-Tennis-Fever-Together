@@ -28,3 +28,10 @@ double stream_per_browser(int frames, int window_ms);
 // game, a pause) or ahead by four, the cadence starts again from now, so no burst follows. From Orbitals Together's
 // webplay_push_video (b68d334, 22/12/2026). 1: take this frame.
 int stream_cadence_take(uint64_t *due, uint64_t now_ns, int fps);
+
+// GameShare (stream_win.c): the browser in slot n is the game's guest n and sees the picture the game draws for that
+// guest while one came less than STREAM_GUEST_FRESH_NS ago (guest_at_ns[n], 0 never), the host's picture otherwise
+// (outside GameShare, or before the game opened the guest's window). Returns the source: 0 the host, n + 1 guest n.
+#define STREAM_GUESTS 3
+#define STREAM_GUEST_FRESH_NS 1000000000ull
+int stream_source_pick(int slot, const uint64_t guest_at_ns[STREAM_GUESTS], uint64_t now_ns);

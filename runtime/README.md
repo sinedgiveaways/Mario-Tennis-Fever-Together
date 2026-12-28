@@ -19,7 +19,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `cfg.c` | Settings: MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them |
 | `cfg.h` | Settings: the MTF_* environment variables, with mtf.ini next to mtf-recomp.exe behind them (cfg.c) |
 | `cpu.h` | Guest CPU state and helpers used by recompiled code |
-| `diag_watch.c` | MTF_WATCH=<addr>[+<len>] (hex guest address, len in bytes: default 8, at most 32): which code writes a block of guest memory, and when, against the commands that read it |
+| `diag_watch.c` | MTF_WATCH=<addr>[+<len>] (hex guest address, len in bytes: default 8, at most 32): which code writes a block of guest memory, and when, against the commands that read it; MTF_WATCH_GLOBALS=1: the game's settings globals that change, at each present |
 | `diag_watch.h` | MTF_WATCH: which code writes a block of guest memory, and when, against the commands that read it (diag_watch.c) |
 | `dispatch.c` | Indirect-branch dispatch: guest address -> lifted function, O(1) |
 | `dispatch.h` | Guest address -> host function lookup for indirect branches (rt_dispatch, declared in cpu.h) |
@@ -134,6 +134,7 @@ The host runtime: it replaces the console under the lifted game code (Horizon ke
 | `vk_exec_xfer.c` | Transfers of the Vulkan op-stream replay: buffer and texture copies, texture clears, event signals, counter reports and conditional rendering |
 | `vk_formats.c` | NVN format -> VkFormat for the textures of the graphics layer |
 | `vk_fsr.c` | AMD FidelityFX Super Resolution 1 on the present path (gfx_present.c present_image) |
+| `vk_guest_cap.c` | GameShare: each guest's own picture read back for that guest's browser (stream/stream.h) |
 | `vk_hdr.c` | HDR output (MTF_HDR=1, read at start): an HDR10 swapchain (Rec |
 | `vk_headroom.c` | VRAM headroom: the next VMA block of a memory type is allocated on a background thread, not on the render thread |
 | `vk_memory.c` | Vulkan memory of the graphics layer |

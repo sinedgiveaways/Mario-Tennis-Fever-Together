@@ -1,6 +1,6 @@
 """The browser stream's parts that run without Windows (runtime/stream/), and what its code must never do.
 
-- stream_rate.c: the rate goes down when a browser's round trip grows well past its resting value or frames are dropped,
+- stream_rate.c (also the GameShare browser's source): the rate goes down when a browser's round trip grows well past its resting value or frames are dropped,
   back up after calm seconds, between a third of the chosen rate and the chosen rate; the capture cadence takes 30 or
   60 frames a second from the game's presents however they jitter.
 - stream_scale.c: a browser that fell behind steps down to 30 a second, then one resolution at a time; the scaled
@@ -9,7 +9,10 @@
 - log_redact.c: a notice's link (menu_notice logs each notice) reaches the log as "<link>".
 - stream_win.c: the link (the room's secret: whoever has it takes a free player) is never logged, a gamepad refused for
   want of a free player is told once, and the page sends no keyboard (the maintainer, 27/12/2026: the keyboard plays no
-  one). steam_rpt.c: Steam's guest link is never logged either.
+  one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
+  gives its link in a GameShare notice (from the game's mode word, at the choice in the main menu), the host's screen goes on while the game waits for a friend, the connection
+  event is signalled at once when a friend is there, motion controls cancel the session, and leaving GameShare stops
+  the stream it started. patches.txt: Jeu en ligne opens Jeu en local.
 
 The expected values are MKW Together's tests (tests/runtime/stream/, 6d11f17), where this code comes from.
 Usage: python tests/stream/run.py   (CC: a C compiler, default "clang")
@@ -44,6 +47,12 @@ int main(int argc, char **argv) {
         while (f && fgets(line, sizeof line, f)) taken += stream_cadence_take(&due, (uint64_t)strtoll(line, NULL, 10) * 1000, fps);
         if (f) fclose(f);
         printf("%d\n", taken);
+        return 0;
+    }
+    if (!strcmp(argv[1], "source")) {   /* source SLOT NOW_MS AT0_MS AT1_MS AT2_MS (0: never) */
+        uint64_t at[STREAM_GUESTS];
+        for (int g = 0; g < STREAM_GUESTS; g++) at[g] = (uint64_t)strtoll(argv[4 + g], NULL, 10) * 1000000;
+        printf("%d\n", stream_source_pick(atoi(argv[2]), at, (uint64_t)strtoll(argv[3], NULL, 10) * 1000000));
         return 0;
     }
     if (!strcmp(argv[1], "per")) { printf("%d\n", (int)(stream_per_browser(atoi(argv[2]), atoi(argv[3])) + 0.5)); return 0; }
@@ -190,6 +199,12 @@ def test_rate(exe: Path, work: Path) -> None:
     check(297 <= cadence(30, times) <= 301 and 597 <= cadence(60, times) <= 600,
           "cadence: a game at 60 with 4 ms of jitter gives 30 and 60")
     check(cadence(30, presents(25, 10, 3000)) == 250, "cadence: a game at 25 gives every frame at 30")
+    # GameShare: the browser in slot n sees guest n's own picture while it keeps coming, the host's otherwise
+    check(ints(exe, "source", 0, 5000, 4990, 0, 0) == [1] and ints(exe, "source", 2, 5000, 0, 0, 4500) == [3],
+          "source: a browser sees its guest's picture while one came in the last second")
+    check(ints(exe, "source", 1, 5000, 4990, 0, 0) == [0] and ints(exe, "source", 0, 5000, 3900, 0, 0) == [0]
+          and ints(exe, "source", 0, 5000, 0, 0, 0) == [0] and ints(exe, "source", 3, 5000, 4990, 4990, 4990) == [0],
+          "source: the host's picture without its guest's, after a second without one, or past the guests")
     pause = presents(60, 5, 1000) + [t + 7_000_000 for t in presents(60, 5, 1000)]
     check(296 <= cadence(30, pause) <= 302, "cadence: no burst after a pause")
 
@@ -248,6 +263,57 @@ def test_code() -> None:
     block = src[i : src.index("}", i)]
     check("c->pad_told[pad] = 1;" in block and src.count("notice_text(UI_NOTICE_STREAM_FULL, NULL, 6)") == 1,
           "stream: a gamepad refused for want of a free player is told once")
+    # GameShare starts the stream by itself (the maintainer, 28/12/2026) and gives the link in its own notice, which
+    # ov_net.c and stream_win.c format with the link: one %s in every language, nothing else
+    net = (ROOT / "runtime" / "ov_net.c").read_text(encoding="utf-8")
+    disp = net[net.index("static void stpl_displays(Cpu *c) {") :]
+    disp = disp[: disp.index("\n}\n")]
+    texts = re.findall(r"\[UI_NOTICE_GAMESHARE_LINK\] = (\"(?:[^\"\\]|\\.)*\")",
+                       (ROOT / "runtime" / "ui_text.c").read_text(encoding="utf-8"))
+    check("stpl_stream_on();" in disp and "webplay_start_as(UI_NOTICE_GAMESHARE_LINK)" in net and len(texts) >= 2
+          and all(t.count("%") == 1 and "%s" in t for t in texts),
+          "gameshare: choosing it starts the browser stream, its link notice has one %s")
+    # test-6ad0edd: the wait for a friend held the game 9 s without a frame, so its notices never showed
+    wait = net[net.index("static void stpl_open_session(Cpu *c) {") :]
+    wait = wait[: wait.index("\n}\n")]
+    check("nvn_present_again();" in wait[wait.index("for (uint64_t next") :],
+          "gameshare: the host's screen and its notices go on during the wait for a friend")
+
+    def body(name: str) -> str:
+        i = net.find(f"static void {name}(")
+        b = net[i if i >= 0 else net.index(f"\nvoid {name}(") :]
+        return b[: b.index("\n}\n")]
+
+    # the game tries the event once, right after the session opened: not signalled, it left GameShare (28/12/2026)
+    check("kern_signal_system_event(stpl_event)" in body("stpl_conn_event"),
+          "gameshare: the connection event is signalled when a guest is already there")
+    # the browser stream starts when GameShare is chosen in the main menu: the game's mode word is 9 (test-90d4c4c)
+    obj = (ROOT / "runtime" / "nvn_api_obj.c").read_text(encoding="utf-8")
+    check("#define STPL_MODE_OFF 0x190edb8u" in net and "#define STPL_MODE_GAMESHARE 9u" in net
+          and "stpl_stream_on();" in body("stpl_frame") and "stpl_frame();" in obj,
+          "gameshare: the stream starts when the game's mode turns to GameShare")
+    # Jeu en ligne opens Jeu en local (the maintainer, 28/12/2026): the patch set online_local is index 2 (the third
+    # "set" line), calls ov_online_as_local at the menu's dispatch, and the runtime switches that index
+    pt = (ROOT / "profiles" / "0400D4201C6EA000" / "patches.txt").read_text(encoding="utf-8")
+    sets = [l.split()[1] for l in pt.splitlines() if l.startswith("set ")]
+    check(sets.index("online_local") == 2 and "host online_local nro c1b4dc b940e333 ov_online_as_local" in pt
+          and "#define PATCH_ONLINE_LOCAL 2" in net and "c->x[19] = tile;" in body("ov_online_as_local")
+          and "online_patch_sync();" in body("stpl_frame"),
+          "online: Jeu en ligne's tile opens Jeu en local")
+    # motion controls are off in GameShare (the maintainer, 28/12/2026): feature 1 cancels the session
+    check("stpl_features);" in net and "stpl_motion, (f & 1) != 0" in body("stpl_features")
+          and "ret_x(c, STPL_CANCELED)" in body("stpl_open_session").split("uint64_t t0")[0],
+          "gameshare: motion controls cancel the session")
+    # one gamepad per browser in GameShare (the maintainer, 28/12/2026: option 1), up to three outside it
+    gs = src[src.index("if (input_gameshare_on()) {", src.index("static void apply_input(")) :]
+    gs = gs[: gs.index("int p = c->pad_player[pad];")]
+    check("input_remote_detach(had);" in gs and "return;" in gs and "input_remote_attach" not in gs,
+          "gameshare: a browser's second gamepad plays no one")
+    # leaving GameShare stops the stream GameShare started (the maintainer, 28/12/2026), not one started from F1
+    check("stpl_stop_at_ns" in body("stpl_frame") and "stpl_stop_at_ns" not in body("stpl_fini")
+          and "webplay_stop();" in body("stpl_watch")
+          and "stpl_own_stream, 1" in body("stpl_stream_on") and "stpl_stop_at_ns, 0" in body("stpl_stream_on"),
+          "gameshare: leaving it stops the browser stream it started")
     page = src[src.index("static const char k_page[]") : src.index("// ---- the browser's connection")]
     check("keys." not in page and "'keyup'" not in page and "keyboard" not in page.lower(),
           "stream: the page sends no keyboard")

@@ -13,4 +13,5 @@ void diag_watch_uniform(int index, uint64_t addr, uint64_t size);   // a uniform
 void diag_watch_mark_cmd(const void *cmd);           // a command buffer recorded a command that reaches the range
 void diag_watch_end_cmd(const void *cmd, uint64_t handle);   // EndRecording: logs a marked buffer's handle
 void diag_watch_submit(const uint64_t *handles, int n);      // QueueSubmitCommands, before the replay
-void diag_watch_key(void);                           // F12 in the game window (MTF_WATCH_KEY=1)
+void diag_watch_key(void);
+void diag_globals_frame(uint64_t frame);             // MTF_WATCH_GLOBALS=1: the game's settings globals, at each present                           // F12 in the game window (MTF_WATCH_KEY=1)

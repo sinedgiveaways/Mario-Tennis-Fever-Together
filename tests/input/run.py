@@ -27,7 +27,8 @@ static char name[16][8];
 static int n, slot_of[16], nl, ng, nb;
 static uint8_t remote[4];
 static char rname[4][8];
-static void order(void) { input_order(dev, n, remote, 4, slot_of); }
+static int share;
+static void order(void) { input_order(dev, n, remote, 4, slot_of); if (share) input_order_gameshare(n, slot_of); }
 int main(int argc, char **argv) {
     unsigned long long seq = 0;
     for (int a = 1; a < argc; a++) {
@@ -41,6 +42,9 @@ int main(int argc, char **argv) {
             int p = input_order_remote(dev, n, slot_of, remote, 4);
             if (p >= 0) remote[p] = 1, snprintf(rname[p], 8, "B%d", ++nb);
             else ++nb;
+            order();
+        } else if (!strcmp(t, "S") || !strcmp(t, "s")) {   /* GameShare on, off */
+            share = t[0] == 'S';
             order();
         } else if (t[0] == '-') {
             for (int p = 0; p < 4; p++) if (remote[p] && !strcmp(rname[p], t + 1)) remote[p] = 0;
@@ -74,6 +78,10 @@ CASES = [
     (["L", "B", "B", "B", "B"], "L1 B1 B2 B3 |", "a fourth browser finds no player"),
     (["L", "G", "L"], "L1 G1 L2 - |", "a host's gamepad plugged in after a friend comes after it"),
     (["L", "L", "L", "L"], "L1 L2 L3 L4 |", "the host's four gamepads, no friend: as they came"),
+    # GameShare (the maintainer, 28/12/2026): Steam is forgotten and the host's second gamepad disabled
+    (["L", "L", "G", "S", "B"], "L1 B1 - - | L2 G1", "GameShare: a Steam guest and the host's 2nd gamepad play no one"),
+    (["L", "S", "B", "B", "L", "G"], "L1 B1 B2 - | L2 G1", "GameShare: gamepads that come later play no one"),
+    (["L", "L", "S", "B", "s"], "L1 B1 L2 - |", "GameShare left: the host's 2nd gamepad plays again"),
 ]
 
 
