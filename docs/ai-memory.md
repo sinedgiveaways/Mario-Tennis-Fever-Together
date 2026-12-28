@@ -68,6 +68,8 @@ Chaque choix du mainteneur, avec sa date, pour qu'aucune IA ne le redemande ni n
   son nom (chaîne à `nro+0x190ed90`).
 - 27/12/2026 : **la PR #17 (« Vibe », `vibe/lan-loopback-451aea`) attend** : l'autre IA du mainteneur va y ajouter des
   choses ; ne pas la fermer ni en reprendre les parties avant.
+  **Fermée le 28/12/2026** (le mainteneur : « elle nous sert à rien ») ; #18 puis #19 fusionnées dans `main` le même
+  jour (Jeu en local par Internet, GameShare, Jeu en ligne vers le Jeu en local, le menu F1 « Fever »).
 - 27/12/2026 : **le Jeu en local sur le port 7777** (« il faut utiliser 7777 comme les autres projets ») : le port
   de contrôle de `ldn.c` (11452 dans MTF Recomp, les mentions plus bas en parlent), comme la détection des parties LAN
   d'Orbitals Together. `MTF_LDN_PORT` en choisit un autre.
