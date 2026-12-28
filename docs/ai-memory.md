@@ -261,6 +261,17 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   Remote Play Together ; choix du partage navigateur (et les textes anglais de l'onglet Multijoueur) ; l'arrêt de 8 s
   du premier essai ; puis l'étape 2b (`runtime/ldn.c`, jeu entre plusieurs PC).
 
+## Version 1.0.0, première release publique (28/12/2026, Kiro, branche `release/1.0.0`)
+
+- Le mainteneur a passé le dépôt en **public** le 28/12/2026 et demandé la release en **1.0.0** (« plutôt en version
+  1.0.0 », pas 0.1.0). Avant : historique vérifié (aucun fichier du jeu, aucun secret, aucun blob de plus de 1 Mo).
+- `VERSION` = `1.0.0` ; README « Version actuelle » et « Télécharger » pointent vers `releases/latest`.
+- Notes : `docs/releases/1.0.0.md` (anglais, sans nom de build ni onglet Developer, comme MKW et Orbitals).
+- Publication : `test-build.yml` avec l'entrée `release` cochée publie `v<VERSION>` (`--latest`, zip
+  `mario-tennis-fever-together-<VERSION>-windows-x64.zip`, notes du fichier) au lieu de `test-<commit>` ; il refuse une
+  version déjà publiée. Les builds de test `0.1.0-test.*` se voient proposer la 1.0.0 (`update.py version_key`).
+- Ensuite (décision du mainteneur) : l'onglet Together et la section « Together games » dans MKW et Orbitals.
+
 ## Profils (28/12/2026, Kiro, branche `feat/recomplauncher`)
 
 - Statut : **vérifié** par le mainteneur (`test-70d939c`, 28/12/2026 : « les profils sont là », profil « denis » sur

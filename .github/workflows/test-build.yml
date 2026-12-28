@@ -1,7 +1,8 @@
 # A test build for the maintainer: the program (its start screen sets the game up), the runtime built from this commit
 # and the tools the setup needs, in one zip (tools/make_release.py make_windows_zip),
-# published as the pre-release test-<commit> of this (private) repository. Started by hand only (the maintainer's
-# « top »), never on push.
+# published as the pre-release test-<commit> of this repository. Started by hand only (the maintainer's « top »), never on
+# push. With release ticked, the public release v<VERSION> instead: VERSION as it is in the program and the zip's name,
+# its notes from docs/releases/<VERSION>.md, the latest release (what the start screen's update and RecompLauncher take).
 #
 # The compiler, Python, Ninja, the libraries and the shader translator come from MTF Recomp's v1.0.2 Windows zip,
 # pinned by its SHA-256 (docs/research.md « Binaries the build uses »), as MTF Recomp builds its own releases from the
@@ -10,6 +11,11 @@ name: Test build
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish the public release v<VERSION> (notes from docs/releases/<VERSION>.md), not a test build"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -71,12 +77,31 @@ jobs:
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
           $sha = (git rev-parse --short=7 HEAD).Trim()
-          # the runtime's version (mtf.log's first lines, the F1 menu's title line) names the test build
-          Set-Content -Path VERSION -Value "$ver-test.$sha" -NoNewline
-          python tools/make_release.py --version "$ver-test.$sha" --windows-zip --make-runtime-lib --bundle-dir build/release-bundle
+          if ("${{ inputs.release }}" -ne "true") {
+            # the runtime's version (mtf.log's first lines, the F1 menu's title line) names the test build
+            $ver = "$ver-test.$sha"
+            Set-Content -Path VERSION -Value $ver -NoNewline
+          }
+          python tools/make_release.py --version $ver --windows-zip --make-runtime-lib --bundle-dir build/release-bundle
           Get-FileHash build/release/*-windows-x64.zip -Algorithm SHA256 | Format-List
 
+      - name: Publish v<VERSION>
+        if: inputs.release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $tag = "v$ver"
+          $notes = "docs/releases/$ver.md"
+          if (-not (Test-Path $notes)) { throw "no release notes: $notes" }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "$tag is published already: change VERSION for a new release" }
+          gh release create $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --target (git rev-parse HEAD) `
+            --latest --title "Mario Tennis Fever Together $ver" --notes-file $notes
+
       - name: Publish test-<commit>
+        if: ${{ !inputs.release }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,6 +116,7 @@ jobs:
           gh release upload $tag (Get-ChildItem build/release/*-windows-x64.zip).FullName --clobber
 
       - name: Keep the newest test build only
+        if: ${{ !inputs.release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

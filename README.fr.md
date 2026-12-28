@@ -9,7 +9,7 @@ Mario Tennis Fever Together est une recompilation statique de Mario Tennis Fever
 code du jeu est recompilé pour PC à partir de **votre propre copie du jeu**, et il s'affiche par Vulkan. Il n'y a pas
 d'émulateur, et aucun fichier du jeu dans ce dépôt.
 
-- Version actuelle : **0.1.0**, en préparation : aucune version publiée, seulement des builds de test
+- Version actuelle : **1.0.0** ([télécharger](https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together/releases/latest))
 - Jeu pris en charge : **Mario Tennis Fever avec la mise à jour 1.1.1**
 - Système : Windows 10 ou 11, 64 bits
 
@@ -53,8 +53,9 @@ besoin, cité dans [docs/research.md](docs/research.md).
 
 ## 2. Télécharger le build
 
-Aucune version n'est encore publiée : le projet est en préparation. Les builds de test vont aux testeurs du mainteneur,
-par l'écran de démarrage (**Fichiers du jeu > Recevoir les builds de test**, avec un jeton GitHub).
+Téléchargez `mario-tennis-fever-together-1.0.0-windows-x64.zip` dans la [dernière version](https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together/releases/latest) et
+décompressez-le dans un dossier. Ou installez le jeu depuis [RecompLauncher](https://recomplauncher.com)
+([partie 3](#3-installer-et-préparer-le-jeu)).
 
 Un build est un dossier, par exemple `C:\Users\<vous>\Downloads\Mtf-together`. Évitez `C:\Program Files` : le programme
 écrit ses fichiers dans son propre dossier.
@@ -270,7 +271,11 @@ version, sous la GPL-3.0-or-later : ce que vous publiez reste ouvert à tous.
 
 ## 12. Notes de version
 
-Aucune version n'est encore publiée. Ce qu'apportent les builds de test, du plus récent au plus ancien :
+- **1.0.0** (28/12/2026) : la première version publique. Tout ce qui suit, et : **RecompLauncher** (le jeu, ses
+  réglages et ses sauvegardes dans `recompdata`), les **profils** avec leur propre nom et sauvegarde, la nouvelle image
+  de l'écran de démarrage, l'onglet **Together** du menu F1 avec nos trois jeux.
+
+Avant la 1.0.0, les builds de test, du plus récent au plus ancien :
 
 - **28/12/2026** : **GameShare** par le lien du navigateur, chaque ami avec sa propre vue ; le **Jeu en ligne** mène au
   Jeu en local ; le mot de passe du Jeu en local par Internet corrigé ; les nouvelles couleurs du menu F1.

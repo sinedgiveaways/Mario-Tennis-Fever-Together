@@ -9,7 +9,7 @@ Mario Tennis Fever Together is a static recompilation of Mario Tennis Fever (Nin
 code is recompiled for PC from **your own copy of the game**, and it renders through Vulkan. There is no emulator and no
 game file in this repository.
 
-- Current version: **0.1.0**, in preparation: no build is published yet, only test builds
+- Current version: **1.0.0** ([download](https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together/releases/latest))
 - Supported game: **Mario Tennis Fever with update 1.1.1**
 - System: Windows 10 or 11, 64-bit
 
@@ -53,8 +53,8 @@ This repository holds the full source code: anyone can fork it to improve it ([s
 
 ## 2. Download the build
 
-No build is published yet: the project is in preparation. The test builds go to the maintainer's testers, through the
-start screen (**Game files > Receive the test builds**, with a GitHub token).
+Download `mario-tennis-fever-together-1.0.0-windows-x64.zip` from the [latest release](https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together/releases/latest) and unpack it
+into a folder. Or install the game from [RecompLauncher](https://recomplauncher.com) ([part 3](#3-install-and-set-up-the-game)).
 
 A build is one folder, for example `C:\Users\<you>\Downloads\Mtf-together`. Avoid `C:\Program Files`: the program writes
 its files into its own folder.
@@ -291,7 +291,11 @@ version, under the GPL-3.0-or-later: what you publish stays open for everyone.
 
 ## 12. Patch notes
 
-No version is published yet. What the test builds bring, newest first:
+- **1.0.0** (28/12/2026): the first public version. Everything below, and: **RecompLauncher** (the game, its settings
+  and saves in `recompdata`), **profiles** with their own name and save, the start screen's new picture, the F1
+  menu's **Together** tab with our three games.
+
+Before 1.0.0, the test builds, newest first:
 
 - **28/12/2026**: **GameShare** through the browser link, each friend with their own view; **Jeu en ligne** leads to
   Jeu en local; the password of Jeu en local over the internet fixed; the F1 menu's new colours.
