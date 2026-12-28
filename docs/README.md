@@ -6,7 +6,7 @@
 | `browser-play.fr.md` | The same guide in French |
 | `browser-play.md` | Online play in a browser: friends join local multiplayer from their browser through a Cloudflare link |
 | `modes.fr.md` | The same table in French |
-| `modes.md` | The game's modes: how many players each takes, how friends join it, and what phases 2 and 3 bring |
+| `modes.md` | The game's modes: how many players each takes and how friends join it |
 | `remote-play.fr.md` | The same guide in French |
 | `remote-play.md` | Steam Remote Play Together: friends join local multiplayer over Steam; the set-up and what to look for in the log |
 | `research.md` | Every piece of code taken from another project: source, revision, licence, and the binaries the build uses |

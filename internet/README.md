@@ -2,7 +2,7 @@
 
 Internet play: Jeu en local (`runtime/ldn.c`) between friends' PCs over the internet, up to 4 PCs (the host and 3
 friends). Each friend's PC talks to the host's by a direct WebRTC data channel. The players find each other in a public
-list over Nostr's public relays: the host creates a game in F1 > Multiplayer > Internet play, with a password or none,
+list over Nostr's public relays: the host creates a game in F1 > Multiplayer > Jeu en local over the internet, with a password or none,
 the others find it with **Find a game** and join, with its password when it asks one (the maintainer, 27/12/2026: no
 codes to send each other). A public STUN server (`stun.l.google.com`) only tells each PC its own public address: no
 game data goes through it, there is no relay and no server of ours. The list holds no address; the players see each

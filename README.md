@@ -8,15 +8,27 @@ cited in [docs/research.md](docs/research.md).
 
 ## Playing with friends
 
-Friends who are not in the room join local multiplayer by **Steam Remote Play Together** ([docs/remote-play.md](docs/remote-play.md))
-or from their **browser** ([docs/browser-play.md](docs/browser-play.md)), up to four players with your own controllers.
-Player 1 is your first controller, then your friends in the order they came, then your other controllers.
+Four ways, none through Nintendo's servers (every mode: [docs/modes.md](docs/modes.md)):
 
-When a mode asks for players, a question offers local players, Steam or a browser. In **Free play** and **Special
-games**, raise the number of players with RB on the character select, then press Start (Menu on an Xbox controller):
-the same question comes. You can also invite your friends first, from F1 > Multiplayer (Invite friends, or Start and
-copy the link).
-Every mode and how friends join it: [docs/modes.md](docs/modes.md).
+- **Your PC for everyone**: friends who are not in the room join local multiplayer by **Steam Remote Play Together**
+  ([docs/remote-play.md](docs/remote-play.md)) or from their **browser** ([docs/browser-play.md](docs/browser-play.md)),
+  up to four players with your own controllers. Player 1 is your first controller, then your friends in the order they
+  came, then your other controllers. When a mode asks for players, a question offers local players, Steam or a browser.
+  In **Jeu libre** and **Jeux spéciaux**, raise the number of players with RB on the character select, then press Start
+  (Menu on an Xbox controller): the same question comes. You can also invite your friends first, from F1 > Multiplayer.
+- **GameShare** (local or via GameChat): the game's own mode for friends without the game. Choosing it starts the
+  browser stream and copies its link: 1 to 3 friends open it, and each sees their own view and plays their own
+  character with one controller. Steam guests and your second controller do not play in GameShare, and leaving it
+  stops the stream. Button controls only: Commandes dynamiques are turned off.
+- **Jeu en local**: each friend runs their own game on their own PC, on the same network (up to 4 PCs, the same
+  versions of the game and of Mario Tennis Fever Together). The start screen offers to allow the game in Windows'
+  firewall.
+- **Jeu en local over the internet**: the same between PCs anywhere. In F1 > Multiplayer > Jeu en local over the
+  internet, the host types a player name and a password (or none) and clicks **Create a game**; the others click **Find
+  a game**, then **Join**, with the password when the game asks one. Then everyone opens Jeu en local, or **Jeu en
+  ligne**, which leads to Jeu en local here ([internet/README.md](internet/README.md)).
+
+Match classé is not supported: a ranking would need a server, and this project runs none.
 
 ## The repository
 
@@ -26,7 +38,7 @@ Every mode and how friends join it: [docs/modes.md](docs/modes.md).
 | `runtime/` | The host runtime that replaces the console under the lifted code |
 | `profiles/` | What is specific to Mario Tennis Fever 1.1.1 |
 | `installer/` | The setup's steps that build the game from the player's .nup (from MTF Recomp; the start screen runs them) |
-| `internet/` | Playing with friends over the internet (not built yet) |
+| `internet/` | Jeu en local over the internet: the helper that links the players' PCs and its public list |
 | `tools/` | Tools for the setup, the release and diagnostics |
 | `tests/` | Tests |
 | `licenses/` | Licence texts of the third-party code and tools |
