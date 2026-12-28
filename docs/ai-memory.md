@@ -455,6 +455,14 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   `nro+0x190ed90` (« shuriken » pour GameShare, « free » pour Jeu libre). **Changé** : `stpl_frame` (`ov_net.c`, à
   chaque présentation) démarre le partage quand le mode passe à 9 et demande l'arrêt 1 s après qu'il le quitte ;
   `Finalize` ne l'arrête plus (il vient aussi en revenant des commandes à « en local / via GameChat »).
+- **Essai de `test-0bc15c6`** (28/12/2026, mainteneur, 2 amis du navigateur, logs `054107` et `054534` et vidéos,
+  supprimés) : **vérifié**. Le partage démarre au choix de GameShare (« GameShare chosen in the main menu »), le lien en
+  4 s, à l'écran « en local / via GameChat » ; deux navigateurs (joueurs 2 et 3), masque `0x3`, chacun voit la vue de
+  son invité ; en local (`Initialize` type 0) et via GameChat (type 1) ; Double à 3 joueurs et un ORDI. Quitter vers
+  le menu principal coupe le partage (« stream: stopped »), les manettes reviennent. « Commandes dynamiques » :
+  l'avertissement du jeu, puis l'applet manettes refusé (`ov_hid.c`, comme le Mode dynamique) ramène au choix des
+  commandes ; le refus de session de `63ac5a1` n'a pas servi. La notice disait « Mode dynamique » : **changée** pour
+  nommer les deux.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
 - **Essai 2 (Jeu en ligne)** (`try2.7z`) : `IsNetworkAvailable() -> 1`, puis
