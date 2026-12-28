@@ -34,3 +34,8 @@ int input_order_remote(const InputDev *dev, int n, const int *slot_of, const uin
     }
     return -1;
 }
+
+void input_order_gameshare(int n, int *slot_of) {
+    for (int i = 0; i < n; i++)
+        if (slot_of[i] > 0) slot_of[i] = -1;
+}

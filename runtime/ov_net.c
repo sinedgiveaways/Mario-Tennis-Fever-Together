@@ -387,6 +387,7 @@ static void stpl_watch(void *arg) {
         uint64_t stop = stpl_stop_at_ns;
         if (stop && plat_now_ns() >= stop && __atomic_compare_exchange_n(&stpl_stop_at_ns, &stop, 0, 0, __ATOMIC_ACQ_REL,
                                                                           __ATOMIC_RELAXED)) {
+            input_gameshare(0);
             if (plat_xchg32(&stpl_own_stream, 0)) {
                 rt_log("streamplay: GameShare left: the browser stream it started stops");
                 webplay_stop();
@@ -427,6 +428,7 @@ static void stpl_conn_state(Cpu *c) {
 static void stpl_stream_on(void) {
     __atomic_store_n(&stpl_stop_at_ns, 0, __ATOMIC_RELEASE);   // back in GameShare: no stop
     stpl_watch_start();
+    input_gameshare(1);   // no Steam guest nor second local gamepad in GameShare (the maintainer, 28/12/2026)
     static volatile int32_t last_s;
     int32_t now_s = (int32_t)(plat_now_ns() / 1000000000ull) | 1, was = plat_cas32(&last_s, 0, 0);
     if (was && now_s - was < 10) return;   // the game opens the displays twice in a row: one start, one notice
@@ -500,7 +502,7 @@ static void stpl_fini(Cpu *c) {
     (void)c;
     plat_xchg32(&stpl_open, 0);
     rt_log("streamplay: Finalize");
-    if (plat_cas32(&stpl_own_stream, 0, 0)) __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 3000000000ull, __ATOMIC_RELEASE);
+    __atomic_store_n(&stpl_stop_at_ns, plat_now_ns() + 3000000000ull, __ATOMIC_RELEASE);   // GameShare's gamepads, its stream
 }
 static void stpl_init(Cpu *c) {
     rt_log("streamplay: Initialize(type %llu, mode %llu, %#llx bytes)", (unsigned long long)arg_x(c, 0),

@@ -21,6 +21,11 @@ void input_order(const InputDev *dev, int n, const uint8_t *remote, int players,
 // guest's gamepad (a host's other gamepad there moves on); -1 when every player is a friend's or the host's first.
 int input_order_remote(const InputDev *dev, int n, const int *slot_of, const uint8_t *remote, int players);
 
+// GameShare (the maintainer, 28/12/2026: « en gameshare on oublie steam et on désactive la 2e manette branchée en
+// local »): after input_order, only the host's first gamepad keeps its player; the host's other gamepads and Steam
+// guests' play no one, so the players after 1 are the friends of the browser link only.
+void input_order_gameshare(int n, int *slot_of);
+
 #ifdef __cplusplus
 }
 #endif

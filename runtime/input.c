@@ -67,6 +67,7 @@ static uint64_t dev_seq;
 // ---- players fed by a friend's browser (stream/stream_win.c: input_remote_*), under lock: their slot stays without a
 // gamepad. Adapted from MKW Together (sinedgiveaways/mkw-remote-together 6d11f17, runtime/input/input.c, MIT).
 static uint8_t remote_on[INPUT_MAX_PLAYERS];
+static volatile int gameshare_on;   // input_gameshare: only player 1's gamepad and the browsers play
 static struct { uint32_t b; int32_t a[4]; uint64_t at_ns; } remote_pad[INPUT_MAX_PLAYERS];
 
 // ---- Steam Remote Play Together's guests (steam_rpt.c), under lock. Adapted from MKW Together
@@ -211,6 +212,7 @@ static void arrange(void) {
     int slot_of[DEV_MAX];
     for (int i = 0; i < n_devs; i++) d[i] = (InputDev){devs[i].guest, devs[i].seq};
     input_order(d, n_devs, remote_on, INPUT_MAX_PLAYERS, slot_of);
+    if (gameshare_on) input_order_gameshare(n_devs, slot_of);
     SDL_Gamepad *was0 = pads[0];
     for (int s = 0; s < INPUT_MAX_PADS; s++) pads[s] = NULL, pad_ids[s] = 0, pad_names[s][0] = 0;
     int moved = 0;
@@ -222,7 +224,9 @@ static void arrange(void) {
         }
         if (s == devs[i].slot) continue;
         moved = 1;
-        if (s < 0) rt_log("input: \"%s\" plays no one (every player is taken)", devs[i].name);
+        if (s < 0)
+            rt_log("input: \"%s\" plays no one (%s)", devs[i].name,
+                   gameshare_on ? "GameShare: only the browser link's friends join player 1" : "every player is taken");
         else rt_log("input: \"%s\"%s is player %d", devs[i].name, devs[i].guest ? " (a friend's)" : "", s + 1);
         if (s >= 0 && devs[i].guest) {
             char text[160];
@@ -799,6 +803,7 @@ static int auto_pad_connected(int player) {
 int input_player_connected(int player) {
     if (player < 0 || player >= INPUT_MAX_PLAYERS) return 0;
     if (__atomic_load_n(&remote_on[player], __ATOMIC_RELAXED)) return 1;   // a friend's browser
+    if (player > 0 && gameshare_on) return 0;   // GameShare: no gamepad of the host's past player 1
     static int mp_logged;
     int mp_on = cfg_bool("MTF_MULTIPLAYER_INPUT");
     if (!mp_logged) {
@@ -840,6 +845,11 @@ void input_poll_player(int player, uint64_t *buttons, int32_t *lx, int32_t *ly, 
         if (menu_is_open()) b = 0, memset(a, 0, sizeof a);
         *buttons = b;
         *lx = a[0], *ly = a[1], *rx = a[2], *ry = a[3];
+        return;
+    }
+    if (player > 0 && gameshare_on) {   // GameShare: players after 1 are browsers only (a pad:N setting included)
+        *buttons = 0;
+        *lx = *ly = *rx = *ry = 0;
         return;
     }
     if (!cfg_bool("MTF_MULTIPLAYER_INPUT")) {
@@ -1073,6 +1083,17 @@ int input_remote_attach(void) {
     }
     plat_mutex_unlock(&lock);
     return p;
+}
+
+void input_gameshare(int on) {
+    plat_mutex_lock(&lock);
+    if (gameshare_on != !!on) {
+        gameshare_on = !!on;
+        rt_log("input: GameShare %s", on ? "on: player 1's gamepad and the browser link's friends only"
+                                         : "off: every gamepad plays again");
+        arrange();
+    }
+    plat_mutex_unlock(&lock);
 }
 
 void input_remote_detach(int player) {

@@ -408,6 +408,10 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   rejoignent le gameshare via l'invitation du online par navigateur ») : les invités GameShare sont **uniquement** les
   1 à 3 amis du lien du navigateur, pour toutes les variantes ; sans ami du lien, pas de GameShare. C'est ce que fait
   `stpl_open_session` (attente d'un navigateur, B ou 3 min : annulé).
+- **En GameShare, ni Steam ni 2e manette locale** (28/12/2026, le mainteneur : « en gameshare on oublie steam et on
+  désactive la 2e manette branchée en local ») : de son choix à 3 s après sa fin, `input_gameshare(1)` : seul le
+  1er gamepad de l'hôte garde son joueur (`input_order_gameshare`, testé dans `tests/input/run.py`), les joueurs
+  suivants sont seulement les navigateurs. Remplace l'entrée « Steam dans GameShare » ci-dessus.
 - **Le parcours voulu de GameShare** (28/12/2026, le mainteneur) : choisir GameShare dans le jeu suffit, sans passer
   par F1 ; le partage navigateur démarre seul et un message donne le lien à envoyer ; puis « Commandes par boutons »
   (**les commandes dynamiques sont à désactiver**) ; Simple = l'hôte contre un ami du lien ; Double = en plus, au
