@@ -68,6 +68,7 @@ static const struct { const char *key, *def; } defaults[] = {
     {"HDR_UI_NITS", "160"},         // the HUD's and the menus' white
     {"FPS_LIMIT", "60"},
     {"DYNAMIC_FPS", "0"},           // gfx_stubs.c: fixed-timestep accumulator (< 60 FPS keeps 1x speed)
+    {"ONLINE_AS_LOCAL", "1"},       // ov_net.c: the main menu's Jeu en ligne opens Jeu en local (patches.txt online_local)
     {"BACKGROUND_FPS", "15"},       // gfx_present.c: with no focus and no controller in use; 0 for no limit
     {"VK_PRESENT", "mailbox"},       // gfx_present.c: fifo (VSync), mailbox or immediate; the menu changes it live
     {"FRAME_QUEUE", "0"},

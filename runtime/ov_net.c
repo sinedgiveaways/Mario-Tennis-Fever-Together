@@ -448,6 +448,29 @@ static void stpl_wait_notice(void) {
     snprintf(text, sizeof text, menu_text(UI_NOTICE_GAMESHARE_LINK), link);
     menu_notice(text, 22);
 }
+// Jeu en ligne opens Jeu en local (the maintainer, 28/12/2026: choice 1; nothing for Match classé). Jeu en ligne goes
+// through Nintendo's NPLN and PIA, never ours; Jeu en local's nn::ldn goes over the internet with F1 > Jeu en local par
+// Internet (inet.c). The main menu (nro+0xc192e0) dispatches on the chosen tile at nro+0xc1b4dc, ldr w19, [x25,
+// #0xe0]: 7 Jeu en ligne (its sequence "room", the mode word 7), 8 Jeu en local ("local", 8) (test-b69b6ac,
+// MTF_WATCH_GLOBALS, the maintainer's log, 28/12/2026). The patch (profiles/.../patches.txt, set online_local, index
+// 2) calls this in that load's place. MTF_ONLINE_AS_LOCAL=0: the game's own Jeu en ligne.
+#define ONLINE_TILE 7u
+#define LOCAL_TILE 8u
+#define PATCH_ONLINE_LOCAL 2
+void ov_online_as_local(Cpu *c) {
+    uint32_t tile = *(const volatile uint32_t *)(uintptr_t)(c->x[25] + 0xe0);
+    if (tile == ONLINE_TILE) {
+        tile = LOCAL_TILE;
+        rt_log("menu: Jeu en ligne chosen: Jeu en local opens instead (MTF_ONLINE_AS_LOCAL)");
+        menu_notice(menu_text(UI_NOTICE_ONLINE_AS_LOCAL), 10);
+    }
+    c->x[19] = tile;   // a 32-bit load: the upper half is 0
+}
+static void online_patch_sync(void) {
+    extern uint8_t rt_patch_on[];
+    rt_patch_on[PATCH_ONLINE_LOCAL] = (uint8_t)cfg_bool("MTF_ONLINE_AS_LOCAL");
+}
+
 // The main menu's mode (test-90d4c4c, MTF_WATCH_GLOBALS, the maintainer's log and video, 28/12/2026): a 32-bit word at
 // nro+0x190edb8 (the GOT slot nro+0x175fd48; the main menu's entry, nro+0xc192e0, sets it to 0), 9 from the choice of
 // GameShare (its sequence named "shuriken" in the string at nro+0x190ed90) through « en local / via GameChat », the
@@ -458,6 +481,7 @@ static void stpl_wait_notice(void) {
 #define STPL_MODE_OFF 0x190edb8u
 #define STPL_MODE_GAMESHARE 9u
 void stpl_frame(void) {
+    online_patch_sync();
     static uint64_t base;
     static int was = -1;
     if (!base) {

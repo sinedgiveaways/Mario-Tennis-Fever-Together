@@ -12,7 +12,7 @@
   one). steam_rpt.c: Steam's guest link is never logged either. ov_net.c: choosing GameShare starts the stream and
   gives its link in a GameShare notice (from the game's mode word, at the choice in the main menu), the host's screen goes on while the game waits for a friend, the connection
   event is signalled at once when a friend is there, motion controls cancel the session, and leaving GameShare stops
-  the stream it started.
+  the stream it started. patches.txt: Jeu en ligne opens Jeu en local.
 
 The expected values are MKW Together's tests (tests/runtime/stream/, 6d11f17), where this code comes from.
 Usage: python tests/stream/run.py   (CC: a C compiler, default "clang")
@@ -292,6 +292,14 @@ def test_code() -> None:
     check("#define STPL_MODE_OFF 0x190edb8u" in net and "#define STPL_MODE_GAMESHARE 9u" in net
           and "stpl_stream_on();" in body("stpl_frame") and "stpl_frame();" in obj,
           "gameshare: the stream starts when the game's mode turns to GameShare")
+    # Jeu en ligne opens Jeu en local (the maintainer, 28/12/2026): the patch set online_local is index 2 (the third
+    # "set" line), calls ov_online_as_local at the menu's dispatch, and the runtime switches that index
+    pt = (ROOT / "profiles" / "0400D4201C6EA000" / "patches.txt").read_text(encoding="utf-8")
+    sets = [l.split()[1] for l in pt.splitlines() if l.startswith("set ")]
+    check(sets.index("online_local") == 2 and "host online_local nro c1b4dc b940e333 ov_online_as_local" in pt
+          and "#define PATCH_ONLINE_LOCAL 2" in net and "c->x[19] = tile;" in body("ov_online_as_local")
+          and "online_patch_sync();" in body("stpl_frame"),
+          "online: Jeu en ligne's tile opens Jeu en local")
     # motion controls are off in GameShare (the maintainer, 28/12/2026): feature 1 cancels the session
     check("stpl_features);" in net and "stpl_motion, (f & 1) != 0" in body("stpl_features")
           and "ret_x(c, STPL_CANCELED)" in body("stpl_open_session").split("uint64_t t0")[0],

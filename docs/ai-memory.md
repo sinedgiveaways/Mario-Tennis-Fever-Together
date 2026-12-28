@@ -470,6 +470,13 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   l'avertissement du jeu, puis l'applet manettes refusé (`ov_hid.c`, comme le Mode dynamique) ramène au choix des
   commandes ; le refus de session de `63ac5a1` n'a pas servi. La notice disait « Mode dynamique » : **changée** pour
   nommer les deux.
+- **Jeu en ligne → Jeu en local, fait** (28/12/2026, relevé `test-b69b6ac` `WATCH_GLOBALS`, log `123126` et vidéo,
+  supprimés) : Jeu en local = mode 8, séquence « local » ; Jeu en ligne = mode 7, séquence « room » (puis
+  `IsNetworkAvailable` et le retour au menu). Le menu principal choisit sa branche par une table de sauts sur la tuile
+  choisie (`nro+0xc1b4dc` `ldr w19, [x25, #0xe0]`, 0 à 13), chaque branche écrit la chaîne et le mode. **Changé** :
+  un patch (`patches.txt`, set `online_local`, index 2, `MTF_ONLINE_AS_LOCAL`, 1 par défaut) appelle
+  `ov_online_as_local` (`ov_net.c`) à la place de ce chargement : 7 devient 8, avec une notice qui renvoie à F1 > Jeu
+  en local par Internet. Le patch change le code généré : chaque joueur refait la préparation du jeu une fois.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).

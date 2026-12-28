@@ -1,6 +1,10 @@
 # Code patches for Mario Tennis Fever (0400D4201C6EA000 v1.1.1)
 set dynamic_fps MTF_DYNAMIC_FPS 0
 set skip_spin   MTF_DYNAMIC_FPS 0
+# Jeu en ligne opens Jeu en local (the maintainer, 28/12/2026, choice 1): the main menu's dispatch on the chosen tile
+# (ldr w19, [x25, #0xe0]; 7 Jeu en ligne, 8 Jeu en local) goes through ov_online_as_local (ov_net.c). Set index 2.
+set online_local MTF_ONLINE_AS_LOCAL 1
+host online_local nro c1b4dc b940e333 ov_online_as_local
 host dynamic_fps nro 11f8578 97fec002 ov_dynamic_fps_sync
 host dynamic_fps nro 11f9394 97b8b02b ov_dynamic_fps_present
 site skip_spin   nro 11f9658 1400000a 1400002b
