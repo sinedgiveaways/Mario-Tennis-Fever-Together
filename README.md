@@ -229,6 +229,7 @@ PCs. The line under each setting says what it does and when it applies.
 | **Multiplayer** | **Steam Remote Play Together**; **Online play in a browser**; **Jeu en local over the internet** |
 | **Menu** | the menu's language |
 | **Advanced** | the engine's troubleshooting settings |
+| **Together** | our three games, MKW Together, Orbitals Together and Mario Tennis Fever Together, each with the link to its GitHub page |
 
 ## 10. If something goes wrong
 

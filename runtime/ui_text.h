@@ -269,6 +269,10 @@ typedef enum {
     UI_MENU_TAB_MULTIPLAYER,
     UI_MENU_TAB_MENU,
     UI_MENU_TAB_ADVANCED,
+    // the Together tab (ui/menu.cpp tab_together): its name, "Together" in every language (the maintainer, 28/12/2026),
+    // the help of a game's link row and the note when the browser did not open
+    UI_MENU_TAB_TOGETHER, UI_MENU_TOGETHER_INTRO, UI_MENU_TOGETHER_LINK_DESC, UI_MENU_TOGETHER_OPENED,
+    UI_MENU_TOGETHER_FAILED,
     UI_MENU_TITLE,
     UI_MENU_VERSION,
     UI_MENU_RESTART_PENDING,

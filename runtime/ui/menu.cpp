@@ -314,7 +314,8 @@ extern "C" void menu_vk_release(void) {
 // working directory) as menu-test-<frame>-<page>.png; after the last tab the menu closes.
 // MTF_MENU_TEST_SET=<frame>:<key>=<value>[,<key>=<value>...][;<frame>:...]: cfg_set of each key (MTF_ prefix optional)
 // at that presented frame, menu open or not. mtf.ini is written only by the pseudo-key SAVE=1.
-enum { TAB_SCREEN, TAB_GRAPHICS, TAB_GAME, TAB_SOUND, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_MENU, TAB_ADVANCED, TAB_COUNT };
+enum { TAB_SCREEN, TAB_GRAPHICS, TAB_GAME, TAB_SOUND, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_MENU, TAB_ADVANCED, TAB_TOGETHER,
+       TAB_COUNT };
 enum { TEST_PAGE_FRAMES = 30, TEST_SETS = 16 };
 struct TestSet { uint64_t frame; char key[64], value[64]; };
 static struct {
@@ -1250,9 +1251,45 @@ static void restart_confirm(void) {
     ImGui::EndPopup();
 }
 
+// ---- Together: the maintainer's three games, each title and under it the link to its GitHub page (the maintainer,
+// 28/12/2026). A link is a row: A or a click opens it in the browser (ShellExecute), the row says whether it did.
+static bool open_url(const char *url) {
+#ifdef _WIN32
+    wchar_t w[512];
+    if (!MultiByteToWideChar(CP_UTF8, 0, url, -1, w, 512)) return false;
+    return (INT_PTR)ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL) > 32;
+#else
+    (void)url;
+    return false;
+#endif
+}
+
+static void tab_together(float scale) {
+    static const struct { const char *title, *url; } kGames[] = {
+        {"MKW Together", "https://github.com/sinedgiveaways/mkw-remote-together"},
+        {"Orbitals Together", "https://github.com/sinedgiveaways/Orbitals-Together"},
+        {"Mario Tennis Fever Together", "https://github.com/sinedgiveaways/Mario-Tennis-Fever-Together"},
+    };
+    static struct { uint64_t until; int ok; } note[3];   // "Opened" or the failure, 3 s on the row that was pressed
+    opt_begin("##together", scale);
+    opt_text(UI_MENU_TOGETHER_INTRO);
+    for (int i = 0; i < 3; i++) {
+        opt_group_text(kGames[i].title);
+        char id[24];
+        snprintf(id, sizeof id, "##together_%d", i);
+        bool shown = note[i].until > plat_now_ns();
+        const char *value = shown ? menu_text(note[i].ok ? UI_MENU_TOGETHER_OPENED : UI_MENU_TOGETHER_FAILED) : "";
+        if (opt_text_row(id, kGames[i].url, value, NULL, menu_text(UI_MENU_TOGETHER_LINK_DESC), false) == 2) {
+            note[i] = {plat_now_ns() + 3000000000ull, open_url(kGames[i].url) ? 1 : 0};
+            rt_log("menu: Together: %s %s", kGames[i].url, note[i].ok ? "opened" : "did not open");
+        }
+    }
+    opt_end();
+}
+
 static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_SCREEN,   UI_MENU_TAB_GRAPHICS,    UI_MENU_TAB_GAME,
                                               UI_MENU_TAB_SOUND,    UI_MENU_TAB_CONTROLS,    UI_MENU_TAB_MULTIPLAYER,
-                                              UI_MENU_TAB_MENU,     UI_MENU_TAB_ADVANCED};
+                                              UI_MENU_TAB_MENU,     UI_MENU_TAB_ADVANCED,    UI_MENU_TAB_TOGETHER};
 static int g_tab;               // the tab shown
 static int g_tab_request = -1;  // select this tab at the next layout; -1 none
 static int g_focus_page = -1;   // the page whose first row takes the cursor at its next layout
@@ -1306,6 +1343,7 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
             case TAB_MULTIPLAYER: tab_multiplayer(scale); break;
             case TAB_MENU: tab_menu(scale); break;
             case TAB_ADVANCED: tab_advanced(scale); break;
+            case TAB_TOGETHER: tab_together(scale); break;
             }
             ImGui::EndTabItem();
         }

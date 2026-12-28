@@ -238,6 +238,7 @@ moins puissants. La ligne sous chaque réglage dit ce qu'il fait et quand il s'a
 | **Multiplayer** | **Steam Remote Play Together** ; **Partie en ligne dans un navigateur** ; **Jeu en local par Internet** |
 | **Menu** | la langue du menu |
 | **Avancé** | les réglages de dépannage du moteur |
+| **Together** | nos trois jeux, MKW Together, Orbitals Together et Mario Tennis Fever Together, chacun avec le lien vers sa page GitHub |
 
 ## 10. En cas de problème
 
