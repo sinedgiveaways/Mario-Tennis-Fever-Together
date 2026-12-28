@@ -477,6 +477,11 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   un patch (`patches.txt`, set `online_local`, index 2, `MTF_ONLINE_AS_LOCAL`, 1 par défaut) appelle
   `ov_online_as_local` (`ov_net.c`) à la place de ce chargement : 7 devient 8, avec une notice qui renvoie à F1 > Jeu
   en local par Internet. Le patch change le code généré : chaque joueur refait la préparation du jeu une fois.
+- **Essai de `test-80f26df` sur deux PC par Internet** (28/12/2026, mainteneur, `pc1.7z` et `pc2.7z` sur
+  `mtf-analysis`, supprimés) : **vérifié**. La préparation a refait le code généré sans erreur (218 s et 532 s). Les
+  deux PC choisissent Jeu en ligne : la notice, puis l'écran du Jeu en local. Le PC 1 crée la partie publique (F1 >
+  Jeu en local par Internet), le PC 2 la trouve et s'y connecte (10.77.0.2). Le salon montre les deux pseudos
+  (« mco2vie », « sined »), puis un match se joue entre les deux PC à 60 images/s.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
