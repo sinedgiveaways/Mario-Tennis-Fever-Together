@@ -22,7 +22,7 @@ besoin, cité dans [docs/research.md](docs/research.md).
 
 ## Sommaire
 
-1. [Ce qu'il faut](#1-ce-quil-faut)
+1. [Ce qu'il vous faut](#1-ce-quil-vous-faut)
 2. [Télécharger le build](#2-télécharger-le-build)
 3. [Installer et préparer le jeu](#3-installer-et-préparer-le-jeu)
 4. [Fonctionnalités](#4-fonctionnalités)
@@ -38,7 +38,7 @@ besoin, cité dans [docs/research.md](docs/research.md).
 
 ---
 
-## 1. Ce qu'il faut
+## 1. Ce qu'il vous faut
 
 - Un PC sous **Windows 10 ou 11 (64 bits)** avec un processeur x86-64 qui a **AVX2**.
 - Une **carte graphique Vulkan 1.3** (NVIDIA, AMD ou un Intel récent) avec ses derniers pilotes.
