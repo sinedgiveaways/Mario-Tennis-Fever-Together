@@ -482,6 +482,11 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   deux PC choisissent Jeu en ligne : la notice, puis l'écran du Jeu en local. Le PC 1 crée la partie publique (F1 >
   Jeu en local par Internet), le PC 2 la trouve et s'y connecte (10.77.0.2). Le salon montre les deux pseudos
   (« mco2vie », « sined »), puis un match se joue entre les deux PC à 60 images/s.
+- **Mot de passe du Jeu en local par Internet : bug trouvé** (28/12/2026, `test-d83be70`, logs et vidéos des 2 PC,
+  supprimés) : le mot de passe tapé n'arrivait jamais (« create a public game without a password », la partie sans
+  cadenas chez le PC 2). Cause : `menu.cpp` vidait le champ de l'hôte **à chaque image** tant qu'aucune partie
+  n'était créée ; ImGui montrait les points de son propre tampon pendant la frappe. **Corrigé** : les deux champs ne
+  sont vidés qu'à la fin de leur session. `tests/internet/run.py` échoue sans la correction. Pas le réseau commun.
 - Le lanceur dit « GitHub a refusé le jeton » quand la limite de 5000 requêtes/heure du compte est atteinte
   (`tools/prepare/update.py` prend 401/403/404 pour un refus) : la limite était à 0 le 28/12/2026 vers 04:00.
   **Laissé tel quel** (le mainteneur, 28/12/2026 : « oublie le message jeton refusé du lanceur »).
