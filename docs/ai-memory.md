@@ -1126,3 +1126,9 @@ d'identifiants personnels.
 - Scénario, résultat attendu, observation et fréquence.
 - Changement ou essai infructueux, commande ou test effectué, résultat et référence.
 - Incertitude restante et prochain test qui permettrait de trancher.
+
+## Badge RecompLauncher (30/12/2026, Kiro, branche `docs/recomplauncher-badge`)
+
+- Le mainteneur : le jeu est approuvé par RecompLauncher (page https://recomplauncher.com/game/mario-tennis-fever-together,
+  version 1.0.0). Les deux README ont en tête, comme MKW et Orbitals, le badge « Get it on RecompLauncher » (thème clair
+  et sombre) et celui « Verified developer on RecompStore ».
