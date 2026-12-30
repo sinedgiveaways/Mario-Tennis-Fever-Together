@@ -1077,6 +1077,12 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
 - Copies locales de Kiro (hors du dépôt) : `.tools/mtfgame/` (le `.nup`), `.tools/mtfwork/` (worktree : jeu extrait,
   C généré, build), `.tools/mtfcap/` (NRO), `.tools/mtfsh/` (shaders). Rien n'est publié.
 
+## Badge RecompLauncher (30/12/2026, Kiro, branche `docs/recomplauncher-badge`)
+
+- Le mainteneur : le jeu est approuvé par RecompLauncher (page https://recomplauncher.com/game/mario-tennis-fever-together,
+  version 1.0.0). Les deux README ont en tête, comme MKW et Orbitals, le badge « Get it on RecompLauncher » (thème clair
+  et sombre) et celui « Verified developer on RecompStore ».
+
 ## Échanger des données
 
 **Depuis le 28/12/2026 (décision du mainteneur), le dépôt d'analyse unique de nos trois jeux est
@@ -1126,9 +1132,3 @@ d'identifiants personnels.
 - Scénario, résultat attendu, observation et fréquence.
 - Changement ou essai infructueux, commande ou test effectué, résultat et référence.
 - Incertitude restante et prochain test qui permettrait de trancher.
-
-## Badge RecompLauncher (30/12/2026, Kiro, branche `docs/recomplauncher-badge`)
-
-- Le mainteneur : le jeu est approuvé par RecompLauncher (page https://recomplauncher.com/game/mario-tennis-fever-together,
-  version 1.0.0). Les deux README ont en tête, comme MKW et Orbitals, le badge « Get it on RecompLauncher » (thème clair
-  et sombre) et celui « Verified developer on RecompStore ».
