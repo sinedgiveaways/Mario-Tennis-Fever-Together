@@ -1,5 +1,8 @@
 # Mario Tennis Fever Together
 
+<a href="https://recomplauncher.com/game/mario-tennis-fever-together"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recompstore.com/dev/sinedgiveaways"><img alt="Verified developer on RecompStore" src="https://recompstore.com/assets/press/verified-dark.svg" height="48"></a>
+
 [English](README.md) · **Français**
 
 **Mario Tennis Fever sur PC, avec vos amis : sur un seul PC, en GameShare, par Steam Remote Play Together, dans le
