@@ -1083,6 +1083,23 @@ Ce qu'on reprend, validé par le mainteneur le 26/12/2026 (« parfait fait comme
   version 1.0.0). Les deux README ont en tête, comme MKW et Orbitals, le badge « Get it on RecompLauncher » (thème clair
   et sombre) et celui « Verified developer on RecompStore ».
 
+## Les problèmes de MKW et d'Orbitals vérifiés dans Tennis (02/01/2027, Kiro, `main` 4ff4e8a)
+
+- Statut : **hypothèse** (lecture du code, rien d'essayé). Décision du mainteneur : « tant que l'on nous signale pas
+  de problème on fait rien ».
+- Pas concerné : `GetThreadSelectedCpuSets` (MKW #73, Wine) n'est pas appelé ; le compilateur de l'installation est
+  clang (llvm-mingw), pas zig (Orbitals #255) ; le `.nup` est extrait en Python et `fs_host.c` écrit par morceaux de
+  1 Gio, donc pas de fichier de plus de 4 Gio coupé (Orbitals #255) ; sous RecompLauncher (`--play`, l'écran de
+  démarrage sauté), sans `nickname.txt` le jeu prend déjà `MTF_INET_NAME` (`ov_nickname`), comme la correction A de
+  MKW ; la ligne « Profile name » du F1 (B) manque.
+- Risque : AMD GCN (RX 400/500, Vega), groupes de 64 seulement. Le traducteur (Ryujinx par `dmsh_xlate` de nxnative,
+  livré par MTF Recomp) traduit pour 32 lanes (`QueryHostSubgroupSize` non redéfini : 32) ; `vk_caps.c` fixe 32 là où
+  le pilote le permet (NVIDIA, RDNA, Intel), pas sur GCN : les shaders à opérations de warp y seraient faux, comme
+  Orbitals #244. Pas de rapport d'un joueur de Tennis. Correction possible : construire `dmsh_xlate` ici avec une
+  taille de 64 dans le job et traduire une variante pour ces cartes ; le correctif d'Orbitals (PR #254) est dans son
+  propre traducteur et ne se reprend pas tel quel.
+- Pas fait : la comparaison de tous les imports Windows du runtime avec les specs de Wine, faite pour MKW.
+
 ## Échanger des données
 
 **Depuis le 28/12/2026 (décision du mainteneur), le dépôt d'analyse unique de nos trois jeux est
