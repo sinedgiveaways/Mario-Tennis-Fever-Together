@@ -1112,9 +1112,9 @@ ce qui sert à l'analyse) ; ce dépôt n'a aucune règle ni restriction sur ce q
 - Télécharger : `gh api -H "Accept: application/octet-stream" repos/sinedgiveaways/Together-analysis/releases/assets/<id>`
   (`gh release download` échoue dans certains environnements).
 - Supprimer : `gh api -X DELETE repos/sinedgiveaways/Together-analysis/releases/assets/<id>`.
-- **Avant** : release `analysis-data` de `sinedgiveaways/mtf-analysis` (créé le 26/12/2026). Ses fichiers y restent
-  tant qu'ils ne sont pas copiés ou supprimés ; les mêmes commandes avec `mtf-analysis` et `analysis-data`. Les entrées
-  ci-dessous qui citent `mtf-analysis` parlent de ce dépôt-là.
+- **Avant** : release `analysis-data` de `sinedgiveaways/mtf-analysis` (créé le 26/12/2026). **Supprimé par le
+  mainteneur le 02/01/2027**, avec `mkw-analysis` et `orbitals-analysis` (« rien d'important dedans ») : les entrées
+  ci-dessous qui citent `mtf-analysis` parlent de ce dépôt-là, qui n'existe plus.
 - **Builds de test** (étape 2, 28/12/2026, secret `TEST_BUILDS_TOKEN` mis par le mainteneur : Contents lecture/écriture
   sur `Together-analysis` seul) : `test-build.yml` publie `tennis-test-<commit>` dans `Together-analysis` (repère
   `test-builds/tennis-latest.txt`, seul le plus récent de Tennis gardé) ; `update.py` `TEST_REPO`/`TEST_PREFIX` ne
@@ -1123,7 +1123,7 @@ ce qui sert à l'analyse) ; ce dépôt n'a aucune règle ni restriction sur ce q
   système s'installe à la main. Avant : `test-<commit>` de ce dépôt.
 - **Ménage du 28/12/2026** (le mainteneur : « supprime tout ce qui est inutile ») : la release `test-70d939c` de ce
   dépôt et son tag, et dans `mtf-analysis` l'image de fond (dans le code depuis), `log1s.7z`, `loglas.7z`,
-  `logs5.7z`, `logs9.7z` supprimés. Gardé : `logo.7z`. L'ancien dépôt reste pour l'instant (le mainteneur).
+  `logs5.7z`, `logs9.7z` supprimés. Gardé : `logo.7z`. Le dépôt a été supprimé le 02/01/2027 (entrée « Avant » ci-dessus).
 - Un fichier téléchargé reste hors de l'arbre de ce dépôt : il ne reçoit pas les données d'analyse.
 - **Ménage** (demandé par le mainteneur le 27/12/2026 : « supprime les logs s'ils ne sont plus utiles ») : supprimer les
   archives de journaux dont plus rien n'est à étudier. Les journaux du jeu sont cumulatifs (les 10 derniers lancements),
